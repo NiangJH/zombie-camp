@@ -7,6 +7,8 @@ var NightScene = require('./night-scene');
 var StorySystem = require('../systems/story');
 var UI = require('../ui/ui-manager');
 var MemberSystem = require('../systems/member');
+var AvatarLoader = require('../core/avatar-loader');
+var Characters = require('../data/characters');
 var BuildingSystem = require('../systems/building');
 var BuildingData = require('../data/buildings');
 var MissionSystem = require('../systems/mission');
@@ -52,8 +54,67 @@ var NAV_BUTTONS = [
   { id: 'nav_endday',  label: '🌙结束一天' },
 ];
 
+var SPECIALTY_NAMES = {
+  warrior: '战斗', doctor: '医疗', artisan: '工匠',
+  scout: '侦察', chef: '烹饪', leader: '领导',
+  shooter: '射击', lucky: '幸运'
+};
+
+var RARITY_BG = {
+  N: '#555555', R: '#2A5EA8', SR: '#6E3B9E', SSR: '#C77E0A'
+};
+
+function drawRoundedImageCover(image, x, y, w, h, radius) {
+  if (!image) return false;
+  var ctx = Renderer.ctx;
+  if (!ctx) return false;
+  var iw = image.width || 0;
+  var ih = image.height || 0;
+  if (!iw || !ih) return false;
+
+  var srcX = 0;
+  var srcY = 0;
+  var srcW = iw;
+  var srcH = ih;
+  var targetRatio = w / h;
+  var sourceRatio = iw / ih;
+  if (sourceRatio > targetRatio) {
+    srcW = ih * targetRatio;
+    srcX = (iw - srcW) / 2;
+  } else {
+    srcH = iw / targetRatio;
+    srcY = (ih - srcH) / 2;
+  }
+
+  var sx = Renderer.s(x);
+  var sy = Renderer.s(y);
+  var sw = Renderer.s(w);
+  var sh = Renderer.s(h);
+  var sr = Renderer.s(radius || 0);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx + sr, sy);
+  ctx.lineTo(sx + sw - sr, sy);
+  ctx.arcTo(sx + sw, sy, sx + sw, sy + sr, sr);
+  ctx.lineTo(sx + sw, sy + sh - sr);
+  ctx.arcTo(sx + sw, sy + sh, sx + sw - sr, sy + sh, sr);
+  ctx.lineTo(sx + sr, sy + sh);
+  ctx.arcTo(sx, sy + sh, sx, sy + sh - sr, sr);
+  ctx.lineTo(sx, sy + sr);
+  ctx.arcTo(sx, sy, sx + sr, sy, sr);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(image, srcX, srcY, srcW, srcH, sx, sy, sw, sh);
+  ctx.restore();
+  return true;
+}
+
 function create(gameState) {
   var state = gameState;
+  var gachaOverlayRender = null;
+  var gachaOverlayActive = false;
+  var gachaRevealState = null;
 
   // Pre-computed grid slot rects
   var slotWidth = (DW - GRID_PAD_X * 2 - GRID_GAP_X * (GRID_COLS - 1)) / GRID_COLS;
@@ -90,6 +151,12 @@ function create(gameState) {
   }
 
   function update(dt) {
+    if (gachaOverlayActive && gachaRevealState) {
+      gachaRevealState.elapsed += dt || 0;
+      if (gachaRevealState.elapsed >= 1.2) {
+        gachaRevealState.phase = 'reveal';
+      }
+    }
     UI.update(dt);
   }
 
@@ -101,6 +168,9 @@ function create(gameState) {
     renderNavBar();
     if (teamOverlayActive && teamOverlayRender) {
       teamOverlayRender();
+    }
+    if (gachaOverlayActive && gachaOverlayRender) {
+      gachaOverlayRender();
     }
     UI.render();
   }
@@ -439,13 +509,146 @@ function create(gameState) {
       UI.showDialog({ title: '📡 电台', message: '招募失败', buttons: [{ text: '确定' }] });
       return;
     }
-    var char = results[0];
+    var result = results[0];
     Storage.save(state);
-    UI.showDialog({
-      title: '📡 招募成功！',
-      message: '获得 [' + char.rarity + '] ' + char.name + '\n' + (char.desc || ''),
-      buttons: [{ text: '确定' }]
+    showGachaReveal(result);
+  }
+
+  function findCharacterById(charId) {
+    if (!charId) return null;
+    for (var i = 0; i < Characters.length; i++) {
+      if (Characters[i].id === charId) return Characters[i];
+    }
+    return null;
+  }
+
+  function showGachaReveal(result) {
+    closeTeamOverlay();
+    closeGachaOverlay();
+
+    var charId = result.charId || result.id;
+    var source = findCharacterById(charId);
+    var rarity = result.rarity || (source && source.rarity) || 'N';
+    var name = result.name || (source && source.name) || '未知幸存者';
+    var desc = result.desc || (source && source.desc) || '';
+    var age = result.age || (source && source.age) || 25;
+    var specialty = result.specialty || (source && source.specialty) || '';
+    var baseStats = result.baseStats || (source && source.baseStats) || { atk: 0, def: 0, hp: 0 };
+    var fakeMember = {
+      baseStats: baseStats,
+      equipment: { weapon: null, armor: null }
+    };
+    var power = MemberSystem.getCombatPower(fakeMember);
+
+    gachaRevealState = {
+      phase: 'rolling',
+      elapsed: 0,
+      rarity: rarity,
+      name: name,
+      desc: desc,
+      age: age,
+      specialty: specialty,
+      baseStats: baseStats,
+      power: power,
+      duplicate: !!result.duplicate,
+      fragments: result.fragments || 0,
+      charId: charId
+    };
+
+    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, function() {});
+    Input.addTouchRegion('dialog_btn_gacha_ok', DW / 2 - 80, Renderer.designHeight - 220, 160, 64, function() {
+      if (!gachaRevealState || gachaRevealState.phase !== 'reveal') return;
+      closeGachaOverlay();
     });
+
+    gachaOverlayRender = function() {
+      if (!gachaRevealState) return;
+      var cx = DW / 2;
+      var panelW = 660;
+      var panelH = 980;
+      var panelX = (DW - panelW) / 2;
+      var panelY = 160;
+      var rarityColor = RARITY_BG[gachaRevealState.rarity] || '#555555';
+
+      Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.78)');
+      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 16, COLORS.bgDeep, rarityColor);
+      Renderer.drawText('📡 电台招募', cx, panelY + 28, {
+        fontSize: 30, color: COLORS.white, align: 'center', bold: true
+      });
+
+      if (gachaRevealState.phase === 'rolling') {
+        var t = gachaRevealState.elapsed || 0;
+        var dots = '';
+        var n = Math.floor(t * 4) % 4;
+        for (var i = 0; i < n; i++) dots += ' .';
+        var pulse = 0.5 + 0.5 * Math.sin(t * 10);
+        var alpha = 0.35 + pulse * 0.35;
+        var radarY = panelY + 180;
+        var radarSize = 260;
+        Renderer.drawRoundRect(cx - radarSize / 2, radarY, radarSize, radarSize, 130, 'rgba(74,124,89,' + alpha + ')', rarityColor);
+        Renderer.drawRoundRect(cx - 86, radarY + 86, 172, 172, 86, 'rgba(22,33,62,0.95)', 'rgba(255,255,255,0.35)');
+        Renderer.drawText('信号搜索中' + dots, cx, panelY + 500, {
+          fontSize: 30, color: COLORS.amber, align: 'center', bold: true
+        });
+        Renderer.drawText('正在锁定幸存者频段', cx, panelY + 560, {
+          fontSize: 22, color: COLORS.grayLight, align: 'center'
+        });
+        return;
+      }
+
+      var avatarX = cx - 130;
+      var avatarY = panelY + 90;
+      var avatarW = 260;
+      var avatarH = 300;
+      Renderer.drawRoundRect(avatarX, avatarY, avatarW, avatarH, 12, rarityColor, null);
+      var avatar = AvatarLoader.load(gachaRevealState.charId);
+      var hasAvatar = drawRoundedImageCover(avatar, avatarX + 6, avatarY + 6, avatarW - 12, avatarH - 12, 10);
+      if (!hasAvatar) {
+        Renderer.drawText(gachaRevealState.rarity, cx, avatarY + 120, {
+          fontSize: 74, color: '#fff', align: 'center', baseline: 'middle', bold: true
+        });
+        Renderer.drawText((SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || ''), cx, avatarY + 230, {
+          fontSize: 24, color: 'rgba(255,255,255,0.9)', align: 'center'
+        });
+      }
+
+      Renderer.drawText('[' + gachaRevealState.rarity + '] ' + gachaRevealState.name, cx, panelY + 425, {
+        fontSize: 34, color: rarityColor, align: 'center', bold: true
+      });
+      Renderer.drawText('年龄:' + gachaRevealState.age + '  专精:' + (SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || '-'), cx, panelY + 472, {
+        fontSize: 22, color: COLORS.grayLight, align: 'center'
+      });
+
+      var statY = panelY + 530;
+      Renderer.drawRoundRect(panelX + 40, statY, panelW - 80, 190, 10, 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.18)');
+      Renderer.drawText('攻击: ' + (gachaRevealState.baseStats.atk || 0), panelX + 70, statY + 26, { fontSize: 24, color: COLORS.white });
+      Renderer.drawText('防御: ' + (gachaRevealState.baseStats.def || 0), panelX + 300, statY + 26, { fontSize: 24, color: COLORS.white });
+      Renderer.drawText('生命: ' + (gachaRevealState.baseStats.hp || 0), panelX + 70, statY + 76, { fontSize: 24, color: COLORS.white });
+      Renderer.drawText('战力: ' + gachaRevealState.power, panelX + 300, statY + 76, { fontSize: 24, color: COLORS.amber, bold: true });
+
+      if (gachaRevealState.duplicate) {
+        Renderer.drawText('重复角色：转化碎片 +' + gachaRevealState.fragments, cx, statY + 136, {
+          fontSize: 22, color: COLORS.bloodRed, align: 'center', bold: true
+        });
+      } else {
+        Renderer.drawText('已加入小队', cx, statY + 136, {
+          fontSize: 22, color: '#4CAF50', align: 'center', bold: true
+        });
+      }
+
+      if (gachaRevealState.desc) {
+        Renderer.drawText(gachaRevealState.desc, cx, panelY + 752, {
+          fontSize: 20, color: COLORS.grayLight, align: 'center', maxWidth: panelW - 90
+        });
+      }
+
+      Renderer.drawRoundRect(cx - 80, Renderer.designHeight - 220, 160, 64, 10, COLORS.bloodRed, null);
+      Renderer.drawText('收下', cx, Renderer.designHeight - 188, {
+        fontSize: 30, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+      });
+    };
+
+    gachaOverlayActive = true;
   }
 
   function formatCost(cost) {
@@ -531,15 +734,19 @@ function create(gameState) {
         // === Left: avatar block ===
         var avW = 78, avH = cardH - 16;
         Renderer.drawRoundRect(cx + 8, cy + 8, avW, avH, 8, rarBg, null);
-        // Rarity letter centered
-        Renderer.drawText(m.rarity, cx + 8 + avW / 2, cy + 8 + avH * 0.4, {
-          fontSize: 30, color: '#fff', align: 'center', baseline: 'middle', bold: true
-        });
-        // Specialty label under rarity
-        var specLabel = SPECIALTY_NAMES[m.specialty] || m.specialty || '';
-        Renderer.drawText(specLabel, cx + 8 + avW / 2, cy + 8 + avH * 0.72, {
-          fontSize: 14, color: 'rgba(255,255,255,0.85)', align: 'center', baseline: 'middle'
-        });
+        var avatarId = m.charId || m.id;
+        var avatar = AvatarLoader.load(avatarId);
+        var hasAvatar = drawRoundedImageCover(avatar, cx + 8, cy + 8, avW, avH, 8);
+        if (!hasAvatar) {
+          // Fallback when no matching image is provided.
+          Renderer.drawText(m.rarity, cx + 8 + avW / 2, cy + 8 + avH * 0.4, {
+            fontSize: 30, color: '#fff', align: 'center', baseline: 'middle', bold: true
+          });
+          var specLabel = SPECIALTY_NAMES[m.specialty] || m.specialty || '';
+          Renderer.drawText(specLabel, cx + 8 + avW / 2, cy + 8 + avH * 0.72, {
+            fontSize: 14, color: 'rgba(255,255,255,0.85)', align: 'center', baseline: 'middle'
+          });
+        }
 
         // === Right: info rows ===
         var ix = cx + avW + 24;
@@ -629,6 +836,14 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_btn_tprev');
     Input.removeTouchRegion('dialog_btn_tclose');
     Input.removeTouchRegion('dialog_btn_tnext');
+  }
+
+  function closeGachaOverlay() {
+    gachaOverlayActive = false;
+    gachaOverlayRender = null;
+    gachaRevealState = null;
+    Input.removeTouchRegion('dialog_overlay');
+    Input.removeTouchRegion('dialog_btn_gacha_ok');
   }
 
   function handleBag() {

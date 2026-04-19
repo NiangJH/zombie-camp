@@ -19,26 +19,7 @@ function getDefaultState() {
       workshop: { level: 1 },
       wall: { level: 1 },
     },
-    members: [
-      {
-        id: 'char_starter_1', charId: 'char_starter_1',
-        name: '幸存者甲', rarity: 'R', specialty: 'warrior', age: 30,
-        baseStats: { atk: 25, def: 20, hp: 100 },
-        level: 1, exp: 0, stamina: 100, morale: 80,
-        equipment: { weapon: null, armor: null },
-        status: 'idle', injury: null,
-        relationships: { spouse: null, children: [], affinity: {} },
-      },
-      {
-        id: 'char_starter_2', charId: 'char_starter_2',
-        name: '幸存者乙', rarity: 'R', specialty: 'scout', age: 25,
-        baseStats: { atk: 18, def: 15, hp: 80 },
-        level: 1, exp: 0, stamina: 100, morale: 80,
-        equipment: { weapon: null, armor: null },
-        status: 'idle', injury: null,
-        relationships: { spouse: null, children: [], affinity: {} },
-      },
-    ],
+    members: [],
     inventory: {
       wood: 10,
       steel: 0,
@@ -64,7 +45,7 @@ function getDefaultState() {
     stats: {
       maxSurvivalDays: 0,
       totalZombiesKilled: 0,
-      totalMembersRecruited: 2,
+      totalMembersRecruited: 0,
     },
   };
 }
