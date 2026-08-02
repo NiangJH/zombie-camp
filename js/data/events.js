@@ -1,5 +1,8 @@
 var EconomySystem = require('../systems/economy');
 var MemberSystem = require('../systems/member');
+var ResidenceSystem = require('../systems/residence');
+
+var MATERIAL_NAMES = { wood: '木材', steel: '钢铁', food: '食物', cloth: '布料' };
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -23,6 +26,9 @@ module.exports = [
   {
     id: 'wanderer', name: '流浪者来访', weight: 10,
     effect: function(state) {
+      if (!ResidenceSystem.canRecruit(state)) {
+        return '一名流浪者来到营地，但宿舍已满，无法接纳新成员';
+      }
       var pool = [];
       for (var i = 0; i < characters.length; i++) {
         if (characters[i].rarity === 'N' || characters[i].rarity === 'R') pool.push(characters[i]);
@@ -43,7 +49,7 @@ module.exports = [
         var mat = pick(items);
         var amt = randInt(5, 15);
         EconomySystem.addMaterial(state, mat, amt);
-        got.push(mat + '+' + amt);
+        got.push((MATERIAL_NAMES[mat] || mat) + '+' + amt);
       }
       return '发现一个物资空投箱！获得了: ' + got.join(', ');
     }

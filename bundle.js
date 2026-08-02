@@ -368,7 +368,7 @@ __modules["js/core/storage.js"] = function(module, exports, require) {
 var LEGACY_SAVE_KEY = 'saveData';
 var SAVE_KEY_PREFIX = 'saveData_slot_';
 var MAX_SAVE_SLOTS = 3;
-var CURRENT_VERSION = '1.0';
+var CURRENT_VERSION = '2.0';
 
 function getDefaultState() {
   return {
@@ -394,9 +394,16 @@ function getDefaultState() {
       food: 20,
       medkit: 1,
       electronics: 0,
+      lightAmmo: 0,
+      rifleAmmo: 0,
     },
     equipmentBag: [],
+    unlockedBlueprints: ['bp_club', 'bp_bow', 'bp_light_ammo'],
     activeMissions: [],
+    dailyMissions: [],
+    missionRefreshDay: 0,
+    lastMealDay: 0,
+    salvage: { day: 0, runs: 0 },
     merchantAvailable: false,
     merchantShop: [],
     gacha: {
@@ -530,7 +537,9 @@ function getSaveSlots() {
 }
 
 function migrate(state) {
-  if (!state || !state.version) return state;
+  if (!state || typeof state !== 'object') return getDefaultState();
+  mergeMissing(state, getDefaultState());
+
   var buildingKeys = ['tent', 'dormitory', 'command', 'radio', 'tower', 'canteen', 'workshop', 'wall'];
   if (!state.buildings) state.buildings = {};
   for (var i = 0; i < buildingKeys.length; i++) {
@@ -543,6 +552,13 @@ function migrate(state) {
 
   var members = state.members || [];
   for (var j = 0; j < members.length; j++) {
+    if (!members[j].id) members[j].id = members[j].charId;
+    if (!members[j].equipment) members[j].equipment = { weapon: null, armor: null };
+    if (!members[j].relationships) {
+      members[j].relationships = { spouse: null, children: [], affinity: {} };
+    }
+    if (typeof members[j].stamina !== 'number') members[j].stamina = 100;
+    if (typeof members[j].morale !== 'number') members[j].morale = 80;
     if (members[j].injury) {
       members[j].status = 'injured';
     } else if (!members[j].status || members[j].status === 'injured') {
@@ -550,7 +566,37 @@ function migrate(state) {
     }
   }
 
+  var activeMissions = state.activeMissions || [];
+  for (var k = 0; k < activeMissions.length; k++) {
+    if (typeof activeMissions[k].remainingDays !== 'number') activeMissions[k].remainingDays = 1;
+    if (!activeMissions[k].supplies) activeMissions[k].supplies = {};
+  }
+
+  state.version = CURRENT_VERSION;
+
   return state;
+}
+
+function mergeMissing(target, defaults) {
+  var keys = Object.keys(defaults);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var defaultValue = defaults[key];
+    if (typeof target[key] === 'undefined' || target[key] === null) {
+      target[key] = cloneValue(defaultValue);
+    } else if (isPlainObject(target[key]) && isPlainObject(defaultValue)) {
+      mergeMissing(target[key], defaultValue);
+    }
+  }
+}
+
+function isPlainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function cloneValue(value) {
+  if (!value || typeof value !== 'object') return value;
+  return JSON.parse(JSON.stringify(value));
 }
 
 module.exports = {
@@ -1020,48 +1066,8 @@ module.exports = [
 
 };
 
-__modules["js/data/items.js"] = function(module, exports, require) {
-module.exports = {
-  weapons: [
-    // Tier 1 - N
-    { id: 'wpn_001', name: '木棒', tier: 'N', bonus: { atk: 5 }, desc: '聊胜于无' },
-    { id: 'wpn_002', name: '菜刀', tier: 'N', bonus: { atk: 8 }, desc: '厨房里顺来的' },
-    { id: 'wpn_003', name: '简易弓', tier: 'N', bonus: { atk: 7 }, desc: '树枝和绳子做的' },
-    // Tier 2 - R
-    { id: 'wpn_004', name: '铁管', tier: 'R', bonus: { atk: 12 }, desc: '结实耐用的铁管' },
-    { id: 'wpn_005', name: '弩', tier: 'R', bonus: { atk: 15 }, desc: '安静高效的远程武器' },
-    { id: 'wpn_006', name: '匕首', tier: 'R', bonus: { atk: 10, def: 3 }, desc: '近身格斗利器' },
-    // Tier 3 - SR
-    { id: 'wpn_007', name: '武士刀', tier: 'SR', bonus: { atk: 22 }, desc: '锋利无比的冷兵器' },
-    { id: 'wpn_008', name: '改装步枪', tier: 'SR', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
-    { id: 'wpn_009', name: '战斧', tier: 'SR', bonus: { atk: 25, hp: 20 }, desc: '劈僵尸如砍瓜切菜' },
-    // Tier 4 - SSR
-    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', bonus: { atk: 40 }, desc: '制式军用武器' },
-    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
-    { id: 'wpn_012', name: '电锯', tier: 'SSR', bonus: { atk: 45, hp: 30 }, desc: '暴力美学的终极体现' }
-  ],
-
-  armors: [
-    // Tier 1 - N
-    { id: 'arm_001', name: '布衣', tier: 'N', bonus: { def: 5 }, desc: '普通衣服' },
-    { id: 'arm_002', name: '皮外套', tier: 'N', bonus: { def: 8 }, desc: '厚实的皮夹克' },
-    // Tier 2 - R
-    { id: 'arm_003', name: '防刺服', tier: 'R', bonus: { def: 12 }, desc: '能挡住僵尸的抓咬' },
-    { id: 'arm_004', name: '头盔', tier: 'R', bonus: { def: 10, hp: 15 }, desc: '保护要害部位' },
-    // Tier 3 - SR
-    { id: 'arm_005', name: '防弹衣', tier: 'SR', bonus: { def: 22, hp: 20 }, desc: '警用防弹背心' },
-    { id: 'arm_006', name: '军用护甲', tier: 'SR', bonus: { def: 25 }, desc: '正规军事装备' },
-    // Tier 4 - SSR
-    { id: 'arm_007', name: '特种作战服', tier: 'SSR', bonus: { def: 38, hp: 40 }, desc: '特种部队专用装备' },
-    { id: 'arm_008', name: '动力装甲', tier: 'SSR', bonus: { def: 45, hp: 50, atk: 10 }, desc: '传说中的动力外骨骼' }
-  ]
-};
-
-};
-
 __modules["js/systems/member.js"] = function(module, exports, require) {
 var Characters = require('../data/characters');
-var Items = require('../data/items');
 
 var SPECIALTY_BONUS = {
   warrior:  { label: '战斗专精', combatAtkPercent: 15 },
@@ -1109,18 +1115,20 @@ var MemberSystem = {
     };
   },
 
-  getEffectiveStats: function (member) {
+  getEffectiveStats: function (member, gameState) {
     var base = member.baseStats || member.stats || { atk: 10, def: 10, hp: 50 };
     var stats = {
-      atk: base.atk || 10,
-      def: base.def || 10,
-      hp: base.hp || 50
+      atk: typeof base.atk === 'number' ? base.atk : 10,
+      def: typeof base.def === 'number' ? base.def : 10,
+      hp: typeof base.hp === 'number' ? base.hp : 50
     };
 
+    var equipment = member.equipment || {};
     var slots = ['weapon', 'armor'];
     for (var s = 0; s < slots.length; s++) {
-      var item = member.equipment[slots[s]];
+      var item = equipment[slots[s]];
       if (item && item.bonus) {
+        if (item.firearm && (!gameState || !gameState.inventory || !gameState.inventory[item.ammoType])) continue;
         var keys = Object.keys(item.bonus);
         for (var k = 0; k < keys.length; k++) {
           stats[keys[k]] = (stats[keys[k]] || 0) + item.bonus[keys[k]];
@@ -1131,13 +1139,15 @@ var MemberSystem = {
     return stats;
   },
 
-  getCombatPower: function (member) {
-    var s = this.getEffectiveStats(member);
-    return s.atk + s.def + Math.floor(s.hp / 5);
+  getCombatPower: function (member, gameState) {
+    var s = this.getEffectiveStats(member, gameState);
+    var power = s.atk + s.def + Math.floor(s.hp / 5);
+    return Math.floor(power * (1 + (member.mealPowerBonus || 0)));
   },
 
   equipItem: function (member, item, slot) {
     if (slot !== 'weapon' && slot !== 'armor') return null;
+    if (!member.equipment) member.equipment = { weapon: null, armor: null };
     var previous = member.equipment[slot];
     member.equipment[slot] = item;
     return previous;
@@ -1145,6 +1155,7 @@ var MemberSystem = {
 
   unequipItem: function (member, slot) {
     if (slot !== 'weapon' && slot !== 'armor') return null;
+    if (!member.equipment) member.equipment = { weapon: null, armor: null };
     var item = member.equipment[slot];
     member.equipment[slot] = null;
     return item;
@@ -1153,6 +1164,7 @@ var MemberSystem = {
   applyInjury: function (member, type) {
     if (type !== 'light' && type !== 'heavy' && type !== 'infected') return;
     member.injury = type;
+    member.status = 'injured';
     if (type === 'light') {
       member.stamina = Math.max(0, member.stamina - 20);
     } else if (type === 'heavy') {
@@ -1196,10 +1208,10 @@ var MemberSystem = {
     return SPECIALTY_BONUS[specialty] || null;
   },
 
-  getTeamPower: function (members) {
+  getTeamPower: function (members, gameState) {
     var total = 0;
     for (var i = 0; i < members.length; i++) {
-      total += this.getCombatPower(members[i]);
+      total += this.getCombatPower(members[i], gameState);
     }
     return total;
   }
@@ -1257,7 +1269,7 @@ var CombatSystem = {
 
   calculateInjuries: function(members, battleResult) {
     var injuries = [];
-    if (battleResult === 'great_victory') return injuries;
+    if (!members || members.length === 0 || battleResult === 'great_victory') return injuries;
 
     var pool = members.slice();
     if (battleResult === 'narrow_victory') {
@@ -1363,6 +1375,101 @@ module.exports = CombatSystem;
 
 };
 
+__modules["js/systems/economy.js"] = function(module, exports, require) {
+var EconomySystem = {
+  addMoney: function (gameState, amount) {
+    gameState.money = (gameState.money || 0) + amount;
+  },
+
+  spendMoney: function (gameState, amount) {
+    if ((gameState.money || 0) < amount) return false;
+    gameState.money -= amount;
+    return true;
+  },
+
+  addGems: function (gameState, amount) {
+    gameState.gems = (gameState.gems || 0) + amount;
+  },
+
+  spendGems: function (gameState, amount) {
+    if ((gameState.gems || 0) < amount) return false;
+    gameState.gems -= amount;
+    return true;
+  },
+
+  addMaterial: function (gameState, material, amount) {
+    if (!gameState.inventory) gameState.inventory = {};
+    gameState.inventory[material] = (gameState.inventory[material] || 0) + amount;
+  },
+
+  spendMaterials: function (gameState, costs) {
+    if (!this.hasMaterials(gameState, costs)) return false;
+    var keys = Object.keys(costs);
+    for (var i = 0; i < keys.length; i++) {
+      gameState.inventory[keys[i]] -= costs[keys[i]];
+    }
+    return true;
+  },
+
+  hasMaterials: function (gameState, costs) {
+    if (!gameState.inventory) return false;
+    var keys = Object.keys(costs);
+    for (var i = 0; i < keys.length; i++) {
+      if ((gameState.inventory[keys[i]] || 0) < costs[keys[i]]) return false;
+    }
+    return true;
+  },
+
+  addItem: function (gameState, item) {
+    if (!gameState.equipmentBag) gameState.equipmentBag = [];
+    gameState.equipmentBag.push(item);
+  },
+
+  removeItem: function (gameState, itemId) {
+    if (!gameState.equipmentBag) return null;
+    for (var i = 0; i < gameState.equipmentBag.length; i++) {
+      if (gameState.equipmentBag[i].id === itemId || gameState.equipmentBag[i].instanceId === itemId) {
+        return gameState.equipmentBag.splice(i, 1)[0];
+      }
+    }
+    return null;
+  },
+
+  getInventorySummary: function (gameState) {
+    var inv = gameState.inventory || {};
+    var bag = gameState.equipmentBag || [];
+    return {
+      money: gameState.money || 0,
+      gems: gameState.gems || 0,
+      materials: {
+        wood: inv.wood || 0,
+        steel: inv.steel || 0,
+        cloth: inv.cloth || 0,
+        food: inv.food || 0,
+        medkit: inv.medkit || 0,
+        electronics: inv.electronics || 0
+      },
+      equipmentCount: bag.length
+    };
+  },
+
+  consumeFood: function (gameState, memberCount) {
+    if (!gameState.inventory) gameState.inventory = {};
+    var needed = memberCount;
+    var available = gameState.inventory.food || 0;
+    if (available >= needed) {
+      gameState.inventory.food -= needed;
+      return { fed: true, shortage: 0 };
+    }
+    gameState.inventory.food = 0;
+    return { fed: false, shortage: needed - available };
+  }
+};
+
+module.exports = EconomySystem;
+
+};
+
 __modules["js/data/buildings.js"] = function(module, exports, require) {
 module.exports = {
   tent: {
@@ -1371,10 +1478,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '同时治疗1人，轻伤1天/重伤3天', treatSlots: 1, healSpeedMod: 1.0, canTreatInfection: false, cost: null },
-      { desc: '同时治疗2人，速度+20%', treatSlots: 2, healSpeedMod: 1.2, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
-      { desc: '同时治疗3人，速度+40%，可治感染', treatSlots: 3, healSpeedMod: 1.4, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
-      { desc: '同时治疗4人，速度+60%', treatSlots: 4, healSpeedMod: 1.6, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
+      { desc: '同时治疗1人，标准治疗速度', treatSlots: 1, healSpeedMod: 1.0, canTreatInfection: false, cost: null },
+      { desc: '同时治疗2人，治疗速度+30%', treatSlots: 2, healSpeedMod: 1.3, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
+      { desc: '同时治疗3人，治疗速度+70%，可治感染', treatSlots: 3, healSpeedMod: 1.7, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
+      { desc: '同时治疗5人，治疗速度+120%', treatSlots: 5, healSpeedMod: 2.2, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
     ]
   },
 
@@ -1384,10 +1491,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '容纳4人，每晚恢复20体力', capacity: 4, staminaRecovery: 20, moraleBonus: 0, cost: null },
-      { desc: '容纳6人，每晚恢复30体力', capacity: 6, staminaRecovery: 30, moraleBonus: 0, cost: { wood: 15, cloth: 15 } },
-      { desc: '容纳8人，每晚恢复40体力', capacity: 8, staminaRecovery: 40, moraleBonus: 0, cost: { wood: 30, steel: 10 } },
-      { desc: '容纳10人，每晚恢复50体力，士气+5', capacity: 10, staminaRecovery: 50, moraleBonus: 5, cost: { steel: 25 } }
+      { desc: '最多20名成员，每晚恢复20体力', capacity: 20, staminaRecovery: 20, moraleBonus: 0, cost: null },
+      { desc: '最多30名成员，每晚恢复30体力', capacity: 30, staminaRecovery: 30, moraleBonus: 2, cost: { wood: 15, cloth: 15 } },
+      { desc: '最多40名成员，每晚恢复40体力', capacity: 40, staminaRecovery: 40, moraleBonus: 4, cost: { wood: 30, steel: 10 } },
+      { desc: '最多50名成员，每晚恢复50体力，士气+6', capacity: 50, staminaRecovery: 50, moraleBonus: 6, cost: { steel: 25 } }
     ]
   },
 
@@ -1397,10 +1504,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '同时执行1个任务', missionSlots: 1, taskTier: 'easy', cost: null },
-      { desc: '同时2个任务，解锁中级任务', missionSlots: 2, taskTier: 'medium', cost: { wood: 25, steel: 10 } },
-      { desc: '同时3个任务，解锁困难任务', missionSlots: 3, taskTier: 'hard', cost: { steel: 30, electronics: 5 } },
-      { desc: '同时4个任务，解锁特殊任务', missionSlots: 4, taskTier: 'special', cost: { steel: 50, electronics: 15 } }
+      { desc: '每日刷新3个任务，同时执行5个', missionSlots: 5, dailyMissionCount: 3, highRewardChance: 0.05, cost: null },
+      { desc: '同时执行7个，高奖励任务概率+12%', missionSlots: 7, dailyMissionCount: 3, highRewardChance: 0.12, cost: { wood: 25, steel: 10 } },
+      { desc: '同时执行9个，高奖励任务概率+20%', missionSlots: 9, dailyMissionCount: 3, highRewardChance: 0.20, cost: { steel: 30, electronics: 5 } },
+      { desc: '同时执行12个，高奖励任务概率+30%', missionSlots: 12, dailyMissionCount: 3, highRewardChance: 0.30, cost: { steel: 50, electronics: 15 } }
     ]
   },
 
@@ -1410,10 +1517,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '基础招募池(N+R)', pool: ['N', 'R'], freePull: 0, pityBonus: 0, cost: { wood: 10, electronics: 2 } },
-      { desc: '解锁SR招募池', pool: ['N', 'R', 'SR'], freePull: 0, pityBonus: 0, cost: { wood: 20, electronics: 5 } },
-      { desc: '解锁SSR池，每日1次免费招募', pool: ['N', 'R', 'SR', 'SSR'], freePull: 1, pityBonus: 0, cost: { steel: 20, electronics: 15 } },
-      { desc: '改善保底机制，额外碎片奖励', pool: ['N', 'R', 'SR', 'SSR'], freePull: 1, pityBonus: 1, cost: { steel: 40, electronics: 30 } }
+      { desc: '基础概率：SR 6% / SSR 1%', freePull: 0, srRate: 0.06, ssrRate: 0.01, cost: { wood: 10, electronics: 2 } },
+      { desc: '概率提升：SR 12% / SSR 3%', freePull: 0, srRate: 0.12, ssrRate: 0.03, cost: { wood: 20, electronics: 5 } },
+      { desc: 'SR 18% / SSR 7%，每日免费1次', freePull: 1, srRate: 0.18, ssrRate: 0.07, cost: { steel: 20, electronics: 15 } },
+      { desc: '最高概率：SR 23% / SSR 12%', freePull: 1, srRate: 0.23, ssrRate: 0.12, cost: { steel: 40, electronics: 30 } }
     ]
   },
 
@@ -1423,10 +1530,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '1名守卫，防御+100', guardSlots: 1, defense: 100, earlyWarning: false, searchlight: false, autoTraps: false, cost: { wood: 20, steel: 5 } },
-      { desc: '2名守卫，防御+150，预警', guardSlots: 2, defense: 150, earlyWarning: true, searchlight: false, autoTraps: false, cost: { wood: 30, steel: 15 } },
-      { desc: '3名守卫，防御+250，探照灯', guardSlots: 3, defense: 250, earlyWarning: true, searchlight: true, autoTraps: false, cost: { steel: 40, electronics: 10 } },
-      { desc: '4名守卫，防御+450，自动陷阱', guardSlots: 4, defense: 450, earlyWarning: true, searchlight: true, autoTraps: true, cost: { steel: 60, electronics: 20 } }
+      { desc: '可部署3名守卫，基础防御+100', guardSlots: 3, defense: 100, guardPowerRate: 1.0, cost: { wood: 20, steel: 5 } },
+      { desc: '可部署5名守卫，基础防御+170', guardSlots: 5, defense: 170, guardPowerRate: 1.15, cost: { wood: 30, steel: 15 } },
+      { desc: '可部署7名守卫，基础防御+280', guardSlots: 7, defense: 280, guardPowerRate: 1.3, cost: { steel: 40, electronics: 10 } },
+      { desc: '可部署10名守卫，基础防御+450', guardSlots: 10, defense: 450, guardPowerRate: 1.5, cost: { steel: 60, electronics: 20 } }
     ]
   },
 
@@ -1436,10 +1543,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '每人每天消耗1食物', foodRate: 1, canCook: false, storageMod: 1.0, spoilageMod: 1.0, feast: false, cost: null },
-      { desc: '可烹饪增益食物', foodRate: 1, canCook: true, storageMod: 1.0, spoilageMod: 1.0, feast: false, cost: { wood: 15 } },
-      { desc: '储量+50%，减少腐坏', foodRate: 1, canCook: true, storageMod: 1.5, spoilageMod: 0.5, feast: false, cost: { steel: 20 } },
-      { desc: '宴会功能，大幅提升士气', foodRate: 1, canCook: true, storageMod: 1.5, spoilageMod: 0.5, feast: true, cost: { steel: 30 } }
+      { desc: '用餐恢复15体力，战力+5%，士气+3', mealStamina: 15, mealPower: 0.05, mealMorale: 3, cost: null },
+      { desc: '用餐恢复25体力，战力+8%，士气+5', mealStamina: 25, mealPower: 0.08, mealMorale: 5, cost: { wood: 15 } },
+      { desc: '用餐恢复35体力，战力+12%，士气+8', mealStamina: 35, mealPower: 0.12, mealMorale: 8, cost: { steel: 20 } },
+      { desc: '宴会恢复50体力，战力+18%，士气+12', mealStamina: 50, mealPower: 0.18, mealMorale: 12, cost: { steel: 30 } }
     ]
   },
 
@@ -1469,6 +1576,272 @@ module.exports = {
     ]
   }
 };
+
+};
+
+__modules["js/systems/residence.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+var MemberSystem = require('./member');
+
+function getLevelData(gameState) {
+  var building = gameState.buildings && gameState.buildings.dormitory;
+  var level = building && building.level || 0;
+  return level > 0 ? BuildingData.dormitory.levels[level] : null;
+}
+
+var ResidenceSystem = {
+  getCapacity: function (gameState) {
+    var data = getLevelData(gameState);
+    return data ? data.capacity : 0;
+  },
+
+  canRecruit: function (gameState) {
+    return (gameState.members || []).length < this.getCapacity(gameState);
+  },
+
+  recoverAtNight: function (gameState) {
+    var data = getLevelData(gameState);
+    if (!data) return { recovered: 0, stamina: 0, morale: 0 };
+
+    var members = gameState.members || [];
+    var recovered = 0;
+    for (var i = 0; i < members.length; i++) {
+      var member = members[i];
+      if (member.injury || member.status === 'mission' || member.status === 'guard') continue;
+      MemberSystem.recoverStamina(member, data.staminaRecovery);
+      if (data.moraleBonus) MemberSystem.updateMorale(member, data.moraleBonus);
+      recovered++;
+    }
+    return { recovered: recovered, stamina: data.staminaRecovery, morale: data.moraleBonus || 0 };
+  }
+};
+
+module.exports = ResidenceSystem;
+
+};
+
+__modules["js/systems/social.js"] = function(module, exports, require) {
+var Characters = require('../data/characters');
+var MemberSystem = require('./member');
+var ResidenceSystem = require('./residence');
+
+var RARITY_ORDER = ['N', 'R', 'SR', 'SSR'];
+var MARRIAGE_AFFINITY = 100;
+var MARRIAGE_MORALE = 60;
+var PREGNANCY_CHANCE = 0.30;
+var PREGNANCY_MIN_DAYS = 10;
+var CHILD_GROW_DAYS = 5;
+
+function ensureRelationships(member) {
+  if (!member.relationships) {
+    member.relationships = { affinity: {}, spouse: null, children: [] };
+  }
+  if (!member.relationships.affinity) member.relationships.affinity = {};
+  if (!member.relationships.children) member.relationships.children = [];
+}
+
+function pairKey(id1, id2) {
+  return id1 < id2 ? id1 + ':' + id2 : id2 + ':' + id1;
+}
+
+function rarityIndex(rarity) {
+  return RARITY_ORDER.indexOf(rarity);
+}
+
+function randomRange(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+var SocialSystem = {
+  addAffinity: function (member1, member2, amount) {
+    ensureRelationships(member1);
+    ensureRelationships(member2);
+    var id1 = member1.charId;
+    var id2 = member2.charId;
+    member1.relationships.affinity[id2] = (member1.relationships.affinity[id2] || 0) + amount;
+    member2.relationships.affinity[id1] = (member2.relationships.affinity[id1] || 0) + amount;
+  },
+
+  getAffinity: function (member1, member2) {
+    ensureRelationships(member1);
+    return member1.relationships.affinity[member2.charId] || 0;
+  },
+
+  canMarry: function (member1, member2) {
+    ensureRelationships(member1);
+    ensureRelationships(member2);
+    if (member1.relationships.spouse || member2.relationships.spouse) return false;
+    if (member1.morale < MARRIAGE_MORALE || member2.morale < MARRIAGE_MORALE) return false;
+    var affinity = member1.relationships.affinity[member2.charId] || 0;
+    return affinity >= MARRIAGE_AFFINITY;
+  },
+
+  marry: function (member1, member2) {
+    if (!this.canMarry(member1, member2)) return false;
+    ensureRelationships(member1);
+    ensureRelationships(member2);
+    member1.relationships.spouse = member2.charId;
+    member2.relationships.spouse = member1.charId;
+    member1.relationships.marriedDay = member1.relationships.marriedDay || 0;
+    member2.relationships.marriedDay = member2.relationships.marriedDay || 0;
+    return true;
+  },
+
+  checkPregnancy: function (gameState) {
+    var members = gameState.members || [];
+    var currentDay = gameState.day || 1;
+    var pregnancies = [];
+
+    var checked = {};
+    for (var i = 0; i < members.length; i++) {
+      var m = members[i];
+      ensureRelationships(m);
+      if (!m.relationships.spouse) continue;
+
+      var key = pairKey(m.charId, m.relationships.spouse);
+      if (checked[key]) continue;
+      checked[key] = true;
+
+      var spouse = null;
+      for (var j = 0; j < members.length; j++) {
+        if (members[j].charId === m.relationships.spouse) {
+          spouse = members[j];
+          break;
+        }
+      }
+      if (!spouse) continue;
+
+      var marriedDay = m.relationships.marriedDay || 0;
+      if (currentDay - marriedDay < PREGNANCY_MIN_DAYS) continue;
+
+      if (m.relationships.pregnant || spouse.relationships.pregnant) continue;
+
+      if (Math.random() < PREGNANCY_CHANCE) {
+        var mother = m;
+        if (Math.random() < 0.5) mother = spouse;
+        mother.relationships.pregnant = true;
+        mother.relationships.pregnancyDay = currentDay;
+        pregnancies.push(mother);
+      }
+    }
+    return pregnancies;
+  },
+
+  processBirth: function (gameState, mother) {
+    ensureRelationships(mother);
+    if (!mother.relationships.pregnant) return null;
+    if (!ResidenceSystem.canRecruit(gameState)) return null;
+
+    var members = gameState.members || [];
+    var father = null;
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].charId === mother.relationships.spouse) {
+        father = members[i];
+        break;
+      }
+    }
+    if (!father) return null;
+
+    var p1Idx = rarityIndex(mother.rarity);
+    var p2Idx = rarityIndex(father.rarity);
+    var maxIdx = Math.max(p1Idx, p2Idx);
+    var childRarityIdx = Math.max(0, maxIdx - 1);
+    if (Math.random() < 0.10) childRarityIdx = maxIdx;
+    var childRarity = RARITY_ORDER[childRarityIdx];
+
+    var specialty = Math.random() < 0.5 ? mother.specialty : father.specialty;
+
+    var factor1 = randomRange(0.4, 0.6);
+    var factor2 = randomRange(0.4, 0.6);
+    var variance = function () { return Math.floor(randomRange(-3, 3)); };
+
+    var mBase = mother.baseStats || mother.stats || { atk: 10, def: 10, hp: 50 };
+    var fBase = father.baseStats || father.stats || { atk: 10, def: 10, hp: 50 };
+    var childStats = {
+      atk: Math.max(1, Math.floor(mBase.atk * factor1 + fBase.atk * factor2) + variance()),
+      def: Math.max(1, Math.floor(mBase.def * factor1 + fBase.def * factor2) + variance()),
+      hp: Math.max(10, Math.floor(mBase.hp * factor1 + fBase.hp * factor2) + variance())
+    };
+
+    var childId = 'child_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    var child = {
+      charId: childId,
+      name: mother.name.charAt(0) + father.name.charAt(0) + '的孩子',
+      rarity: childRarity,
+      specialty: specialty,
+      desc: mother.name + '和' + father.name + '的孩子',
+      baseStats: childStats,
+      level: 1,
+      exp: 0,
+      stamina: 100,
+      morale: 100,
+      injury: null,
+      equipment: { weapon: null, armor: null },
+      status: 'growing',
+      growDaysLeft: CHILD_GROW_DAYS,
+      parents: [mother.charId, father.charId]
+    };
+
+    ensureRelationships(child);
+
+    gameState.members.push(child);
+    mother.relationships.children.push(childId);
+    ensureRelationships(father);
+    father.relationships.children.push(childId);
+
+    mother.relationships.pregnant = false;
+    delete mother.relationships.pregnancyDay;
+
+    return child;
+  },
+
+  getRelationships: function (gameState) {
+    var members = gameState.members || [];
+    var marriages = [];
+    var children = [];
+    var seen = {};
+
+    for (var i = 0; i < members.length; i++) {
+      var m = members[i];
+      ensureRelationships(m);
+
+      if (m.relationships.spouse) {
+        var key = pairKey(m.charId, m.relationships.spouse);
+        if (!seen[key]) {
+          seen[key] = true;
+          marriages.push({ member1: m.charId, member2: m.relationships.spouse });
+        }
+      }
+
+      if (m.parents) {
+        children.push({ childId: m.charId, parents: m.parents });
+      }
+    }
+
+    return { marriages: marriages, children: children };
+  },
+
+  dailyAffinityUpdate: function (gameState) {
+    var members = gameState.members || [];
+    for (var i = 0; i < members.length; i++) {
+      for (var j = i + 1; j < members.length; j++) {
+        if (members[i].status === 'growing' || members[j].status === 'growing') continue;
+        this.addAffinity(members[i], members[j], 1);
+      }
+    }
+
+    for (var k = 0; k < members.length; k++) {
+      if (members[k].status === 'growing') {
+        members[k].growDaysLeft = (members[k].growDaysLeft || 0) - 1;
+        if (members[k].growDaysLeft <= 0) {
+          members[k].status = 'idle';
+        }
+      }
+    }
+  }
+};
+
+module.exports = SocialSystem;
 
 };
 
@@ -1513,6 +1886,51 @@ var BuildingSystem = {
     var data = building.levels[nextLevel];
     if (!data || !data.cost) return false;
     return this._hasResources(gameState, data.cost);
+  },
+
+  getUpgradePreview: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return null;
+    var currentLevel = this.getLevel(gameState, key);
+    var nextLevel = currentLevel + 1;
+    if (currentLevel < 1 || nextLevel > MAX_LEVEL) {
+      return {
+        key: key,
+        currentLevel: currentLevel,
+        nextLevel: null,
+        current: currentLevel > 0 ? building.levels[currentLevel] : null,
+        next: null,
+        cost: null,
+        materials: [],
+        canUpgrade: false,
+        maxLevel: currentLevel >= MAX_LEVEL
+      };
+    }
+    var next = building.levels[nextLevel];
+    var cost = next && next.cost || {};
+    var inventory = gameState.inventory || {};
+    var materials = [];
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      var owned = inventory[keys[i]] || 0;
+      materials.push({
+        material: keys[i],
+        required: cost[keys[i]],
+        owned: owned,
+        missing: Math.max(0, cost[keys[i]] - owned)
+      });
+    }
+    return {
+      key: key,
+      currentLevel: currentLevel,
+      nextLevel: nextLevel,
+      current: building.levels[currentLevel],
+      next: next,
+      cost: cost,
+      materials: materials,
+      canUpgrade: this._hasResources(gameState, cost),
+      maxLevel: false
+    };
   },
 
   upgrade: function (gameState, key) {
@@ -1635,374 +2053,67 @@ module.exports = BuildingSystem;
 
 };
 
-__modules["js/systems/economy.js"] = function(module, exports, require) {
-var EconomySystem = {
-  addMoney: function (gameState, amount) {
-    gameState.money = (gameState.money || 0) + amount;
-  },
-
-  spendMoney: function (gameState, amount) {
-    if ((gameState.money || 0) < amount) return false;
-    gameState.money -= amount;
-    return true;
-  },
-
-  addGems: function (gameState, amount) {
-    gameState.gems = (gameState.gems || 0) + amount;
-  },
-
-  spendGems: function (gameState, amount) {
-    if ((gameState.gems || 0) < amount) return false;
-    gameState.gems -= amount;
-    return true;
-  },
-
-  addMaterial: function (gameState, material, amount) {
-    if (!gameState.inventory) gameState.inventory = {};
-    gameState.inventory[material] = (gameState.inventory[material] || 0) + amount;
-  },
-
-  spendMaterials: function (gameState, costs) {
-    if (!this.hasMaterials(gameState, costs)) return false;
-    var keys = Object.keys(costs);
-    for (var i = 0; i < keys.length; i++) {
-      gameState.inventory[keys[i]] -= costs[keys[i]];
-    }
-    return true;
-  },
-
-  hasMaterials: function (gameState, costs) {
-    if (!gameState.inventory) return false;
-    var keys = Object.keys(costs);
-    for (var i = 0; i < keys.length; i++) {
-      if ((gameState.inventory[keys[i]] || 0) < costs[keys[i]]) return false;
-    }
-    return true;
-  },
-
-  addItem: function (gameState, item) {
-    if (!gameState.equipmentBag) gameState.equipmentBag = [];
-    gameState.equipmentBag.push(item);
-  },
-
-  removeItem: function (gameState, itemId) {
-    if (!gameState.equipmentBag) return null;
-    for (var i = 0; i < gameState.equipmentBag.length; i++) {
-      if (gameState.equipmentBag[i].id === itemId) {
-        return gameState.equipmentBag.splice(i, 1)[0];
-      }
-    }
-    return null;
-  },
-
-  getInventorySummary: function (gameState) {
-    var inv = gameState.inventory || {};
-    var bag = gameState.equipmentBag || [];
-    return {
-      money: gameState.money || 0,
-      gems: gameState.gems || 0,
-      materials: {
-        wood: inv.wood || 0,
-        steel: inv.steel || 0,
-        cloth: inv.cloth || 0,
-        food: inv.food || 0,
-        medkit: inv.medkit || 0,
-        electronics: inv.electronics || 0
-      },
-      equipmentCount: bag.length
-    };
-  },
-
-  consumeFood: function (gameState, memberCount) {
-    if (!gameState.inventory) gameState.inventory = {};
-    var needed = memberCount;
-    var available = gameState.inventory.food || 0;
-    if (available >= needed) {
-      gameState.inventory.food -= needed;
-      return { fed: true, shortage: 0 };
-    }
-    gameState.inventory.food = 0;
-    return { fed: false, shortage: needed - available };
-  }
-};
-
-module.exports = EconomySystem;
-
-};
-
-__modules["js/systems/social.js"] = function(module, exports, require) {
-var Characters = require('../data/characters');
-var MemberSystem = require('./member');
-
-var RARITY_ORDER = ['N', 'R', 'SR', 'SSR'];
-var MARRIAGE_AFFINITY = 100;
-var MARRIAGE_MORALE = 60;
-var PREGNANCY_CHANCE = 0.30;
-var PREGNANCY_MIN_DAYS = 10;
-var CHILD_GROW_DAYS = 5;
-
-function ensureRelationships(member) {
-  if (!member.relationships) {
-    member.relationships = { affinity: {}, spouse: null, children: [] };
-  }
-  if (!member.relationships.affinity) member.relationships.affinity = {};
-  if (!member.relationships.children) member.relationships.children = [];
-}
-
-function pairKey(id1, id2) {
-  return id1 < id2 ? id1 + ':' + id2 : id2 + ':' + id1;
-}
-
-function rarityIndex(rarity) {
-  return RARITY_ORDER.indexOf(rarity);
-}
-
-function randomRange(min, max) {
-  return min + Math.random() * (max - min);
-}
-
-var SocialSystem = {
-  addAffinity: function (member1, member2, amount) {
-    ensureRelationships(member1);
-    ensureRelationships(member2);
-    var id1 = member1.charId;
-    var id2 = member2.charId;
-    member1.relationships.affinity[id2] = (member1.relationships.affinity[id2] || 0) + amount;
-    member2.relationships.affinity[id1] = (member2.relationships.affinity[id1] || 0) + amount;
-  },
-
-  getAffinity: function (member1, member2) {
-    ensureRelationships(member1);
-    return member1.relationships.affinity[member2.charId] || 0;
-  },
-
-  canMarry: function (member1, member2) {
-    ensureRelationships(member1);
-    ensureRelationships(member2);
-    if (member1.relationships.spouse || member2.relationships.spouse) return false;
-    if (member1.morale < MARRIAGE_MORALE || member2.morale < MARRIAGE_MORALE) return false;
-    var affinity = member1.relationships.affinity[member2.charId] || 0;
-    return affinity >= MARRIAGE_AFFINITY;
-  },
-
-  marry: function (member1, member2) {
-    if (!this.canMarry(member1, member2)) return false;
-    ensureRelationships(member1);
-    ensureRelationships(member2);
-    member1.relationships.spouse = member2.charId;
-    member2.relationships.spouse = member1.charId;
-    member1.relationships.marriedDay = member1.relationships.marriedDay || 0;
-    member2.relationships.marriedDay = member2.relationships.marriedDay || 0;
-    return true;
-  },
-
-  checkPregnancy: function (gameState) {
-    var members = gameState.members || [];
-    var currentDay = gameState.day || 1;
-    var pregnancies = [];
-
-    var checked = {};
-    for (var i = 0; i < members.length; i++) {
-      var m = members[i];
-      ensureRelationships(m);
-      if (!m.relationships.spouse) continue;
-
-      var key = pairKey(m.charId, m.relationships.spouse);
-      if (checked[key]) continue;
-      checked[key] = true;
-
-      var spouse = null;
-      for (var j = 0; j < members.length; j++) {
-        if (members[j].charId === m.relationships.spouse) {
-          spouse = members[j];
-          break;
-        }
-      }
-      if (!spouse) continue;
-
-      var marriedDay = m.relationships.marriedDay || 0;
-      if (currentDay - marriedDay < PREGNANCY_MIN_DAYS) continue;
-
-      if (m.relationships.pregnant || spouse.relationships.pregnant) continue;
-
-      if (Math.random() < PREGNANCY_CHANCE) {
-        var mother = m;
-        if (Math.random() < 0.5) mother = spouse;
-        mother.relationships.pregnant = true;
-        mother.relationships.pregnancyDay = currentDay;
-        pregnancies.push(mother);
-      }
-    }
-    return pregnancies;
-  },
-
-  processBirth: function (gameState, mother) {
-    ensureRelationships(mother);
-    if (!mother.relationships.pregnant) return null;
-
-    var members = gameState.members || [];
-    var father = null;
-    for (var i = 0; i < members.length; i++) {
-      if (members[i].charId === mother.relationships.spouse) {
-        father = members[i];
-        break;
-      }
-    }
-    if (!father) return null;
-
-    var p1Idx = rarityIndex(mother.rarity);
-    var p2Idx = rarityIndex(father.rarity);
-    var maxIdx = Math.max(p1Idx, p2Idx);
-    var childRarityIdx = Math.max(0, maxIdx - 1);
-    if (Math.random() < 0.10) childRarityIdx = maxIdx;
-    var childRarity = RARITY_ORDER[childRarityIdx];
-
-    var specialty = Math.random() < 0.5 ? mother.specialty : father.specialty;
-
-    var factor1 = randomRange(0.4, 0.6);
-    var factor2 = randomRange(0.4, 0.6);
-    var variance = function () { return Math.floor(randomRange(-3, 3)); };
-
-    var mBase = mother.baseStats || mother.stats || { atk: 10, def: 10, hp: 50 };
-    var fBase = father.baseStats || father.stats || { atk: 10, def: 10, hp: 50 };
-    var childStats = {
-      atk: Math.max(1, Math.floor(mBase.atk * factor1 + fBase.atk * factor2) + variance()),
-      def: Math.max(1, Math.floor(mBase.def * factor1 + fBase.def * factor2) + variance()),
-      hp: Math.max(10, Math.floor(mBase.hp * factor1 + fBase.hp * factor2) + variance())
-    };
-
-    var childId = 'child_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-    var child = {
-      charId: childId,
-      name: mother.name.charAt(0) + father.name.charAt(0) + '的孩子',
-      rarity: childRarity,
-      specialty: specialty,
-      desc: mother.name + '和' + father.name + '的孩子',
-      baseStats: childStats,
-      level: 1,
-      exp: 0,
-      stamina: 100,
-      morale: 100,
-      injury: null,
-      equipment: { weapon: null, armor: null },
-      status: 'growing',
-      growDaysLeft: CHILD_GROW_DAYS,
-      parents: [mother.charId, father.charId]
-    };
-
-    ensureRelationships(child);
-
-    gameState.members.push(child);
-    mother.relationships.children.push(childId);
-    ensureRelationships(father);
-    father.relationships.children.push(childId);
-
-    mother.relationships.pregnant = false;
-    delete mother.relationships.pregnancyDay;
-
-    return child;
-  },
-
-  getRelationships: function (gameState) {
-    var members = gameState.members || [];
-    var marriages = [];
-    var children = [];
-    var seen = {};
-
-    for (var i = 0; i < members.length; i++) {
-      var m = members[i];
-      ensureRelationships(m);
-
-      if (m.relationships.spouse) {
-        var key = pairKey(m.charId, m.relationships.spouse);
-        if (!seen[key]) {
-          seen[key] = true;
-          marriages.push({ member1: m.charId, member2: m.relationships.spouse });
-        }
-      }
-
-      if (m.parents) {
-        children.push({ childId: m.charId, parents: m.parents });
-      }
-    }
-
-    return { marriages: marriages, children: children };
-  },
-
-  dailyAffinityUpdate: function (gameState) {
-    var members = gameState.members || [];
-    for (var i = 0; i < members.length; i++) {
-      for (var j = i + 1; j < members.length; j++) {
-        if (members[i].status === 'growing' || members[j].status === 'growing') continue;
-        this.addAffinity(members[i], members[j], 1);
-      }
-    }
-
-    for (var k = 0; k < members.length; k++) {
-      if (members[k].status === 'growing') {
-        members[k].growDaysLeft = (members[k].growDaysLeft || 0) - 1;
-        if (members[k].growDaysLeft <= 0) {
-          members[k].status = 'idle';
-        }
-      }
-    }
-  }
-};
-
-module.exports = SocialSystem;
-
-};
-
 __modules["js/data/missions.js"] = function(module, exports, require) {
 module.exports = [
   {
-    id: 'search_easy', type: 'search', name: '搜索附近街区', difficulty: 'easy',
-    requiredPower: 50, staminaCost: 30, unlockDay: 1,
-    rewards: { wood: [5, 10], food: [3, 5], money: [10, 30] },
-    encounterRate: 0.3, enemyPower: 40,
-    desc: '在营地附近的街区搜寻物资'
+    id: 'search_easy', type: 'collect', name: '搜索附近街区', difficulty: 'easy', durationDays: 1,
+    requiredPower: 45, staminaCost: 20, rewards: { wood: [6, 12], food: [4, 8], money: [15, 30] },
+    encounterRate: 0.25, enemyPower: 35, desc: '收集木材与食物'
   },
   {
-    id: 'search_normal', type: 'search', name: '探索废弃超市', difficulty: 'normal',
-    requiredPower: 100, staminaCost: 40, unlockDay: 3, unlockCommandLevel: 1,
-    rewards: { wood: [10, 20], steel: [3, 5], cloth: [3, 5], money: [30, 60] },
-    encounterRate: 0.5, enemyPower: 80,
-    desc: '超市里或许还有不少物资'
+    id: 'collect_farm', type: 'collect', name: '清理废弃农场', difficulty: 'easy', durationDays: 1,
+    requiredPower: 55, staminaCost: 22, rewards: { food: [8, 14], cloth: [2, 5], money: [10, 25] },
+    encounterRate: 0.28, enemyPower: 42, desc: '收集食物和布料'
   },
   {
-    id: 'search_hard', type: 'search', name: '突入军事仓库', difficulty: 'hard',
-    requiredPower: 200, staminaCost: 50, unlockDay: 7, unlockCommandLevel: 2,
-    rewards: { steel: [10, 15], electronics: [2, 3], money: [60, 100] },
-    encounterRate: 0.7, enemyPower: 180,
-    desc: '军事仓库里有高级物资，但也很危险'
+    id: 'rescue_house', type: 'rescue', name: '营救受困住户', difficulty: 'easy', durationDays: 1,
+    requiredPower: 60, staminaCost: 25, rewards: { medkit: [1, 2], money: [20, 35] },
+    encounterRate: 0.32, enemyPower: 48, specialReward: 'free_recruit', desc: '救出被困的幸存者'
   },
   {
-    id: 'search_extreme', type: 'search', name: '深入地下实验室', difficulty: 'extreme',
-    requiredPower: 350, staminaCost: 60, unlockDay: 15, unlockCommandLevel: 3,
-    rewards: { steel: [15, 25], electronics: [5, 8], medkit: [2, 4], money: [100, 200] },
-    encounterRate: 0.85, enemyPower: 320,
-    desc: '传闻地下有个废弃的研究所'
+    id: 'explore_market', type: 'explore', name: '探索废弃超市', difficulty: 'normal', durationDays: 2,
+    requiredPower: 95, staminaCost: 35, rewards: { food: [12, 22], steel: [3, 7], money: [35, 65] },
+    encounterRate: 0.45, enemyPower: 80, desc: '深入超市搜索稀缺资源'
   },
   {
-    id: 'special_survivor', type: 'special', name: '幸存者求援', difficulty: 'normal',
-    requiredPower: 80, staminaCost: 35, unlockDay: 5,
-    rewards: { money: [20, 40] }, specialReward: 'free_recruit',
-    encounterRate: 0.4, enemyPower: 70,
-    desc: '收到无线电求救信号'
+    id: 'rescue_station', type: 'rescue', name: '车站救援行动', difficulty: 'normal', durationDays: 2,
+    requiredPower: 110, staminaCost: 38, rewards: { cloth: [6, 10], medkit: [1, 3], money: [40, 75] },
+    encounterRate: 0.50, enemyPower: 92, specialReward: 'free_recruit', desc: '响应车站的求救信号'
   },
   {
-    id: 'special_convoy', type: 'special', name: '商队护送', difficulty: 'hard',
-    requiredPower: 180, staminaCost: 45, unlockDay: 10,
-    rewards: { money: [200, 400] },
-    encounterRate: 0.6, enemyPower: 160,
-    desc: '帮流浪商队护送物资换取报酬'
+    id: 'eliminate_block', type: 'eliminate', name: '肃清商业街', difficulty: 'normal', durationDays: 2,
+    requiredPower: 120, staminaCost: 40, rewards: { steel: [5, 9], money: [55, 90] },
+    encounterRate: 0.70, enemyPower: 105, desc: '歼灭盘踞商业街的尸群'
   },
   {
-    id: 'special_base', type: 'special', name: '军事基地探索', difficulty: 'extreme',
-    requiredPower: 300, staminaCost: 55, unlockDay: 10,
-    rewards: { steel: [20, 30], electronics: [8, 12], money: [150, 300] },
-    encounterRate: 0.8, enemyPower: 280,
-    desc: '高风险高回报的军事基地'
+    id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [3, 7], medkit: [2, 4], money: [90, 150] },
+    encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
+  },
+  {
+    id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [14, 24], rifleAmmo: [6, 15], money: [80, 140] },
+    encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
+  },
+  {
+    id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [10, 18], electronics: [2, 5], money: [110, 180] },
+    encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
+  },
+  {
+    id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [25, 40], electronics: [8, 14], money: [180, 300] },
+    encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
+  },
+  {
+    id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 350, staminaCost: 65, rewards: { food: [25, 40], medkit: [4, 8], money: [200, 320] },
+    encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
+  },
+  {
+    id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [22, 36], electronics: [10, 16], money: [240, 380] },
+    encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
   }
 ];
 
@@ -2015,12 +2126,17 @@ var BuildingSystem = require('./building');
 var CombatSystem = require('./combat');
 var missionData = require('../data/missions');
 
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
+var SUPPLY_PLANS = {
+  light: { id: 'light', name: '轻装', costs: { food: 1 }, powerBonus: 0, encounterReduction: 0 },
+  standard: { id: 'standard', name: '标准', costs: { food: 2, medkit: 1 }, powerBonus: 0.10, encounterReduction: 0.08 },
+  full: { id: 'full', name: '充足', costs: { food: 4, medkit: 2 }, powerBonus: 0.20, encounterReduction: 0.16 }
+};
 
-function pick(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
+var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
 }
 
 function getMissionById(id) {
@@ -2030,257 +2146,263 @@ function getMissionById(id) {
   return null;
 }
 
-function hasScout(members) {
+function getMemberMap(members) {
+  var result = {};
+  for (var i = 0; i < members.length; i++) result['$' + members[i].id] = members[i];
+  return result;
+}
+
+function getAssignedMemberIds(activeMissions) {
+  var result = {};
+  for (var i = 0; i < activeMissions.length; i++) {
+    var ids = activeMissions[i].memberIds || [];
+    for (var j = 0; j < ids.length; j++) result['$' + ids[j]] = true;
+  }
+  return result;
+}
+
+function removeActiveMission(gameState, activeMission) {
+  var active = gameState.activeMissions || [];
+  var index = active.indexOf(activeMission);
+  if (index !== -1) active.splice(index, 1);
+}
+
+function pickMission(difficulty, usedTypes) {
+  var pool = [];
+  for (var i = 0; i < missionData.length; i++) {
+    if (missionData[i].difficulty === difficulty) pool.push(missionData[i]);
+  }
+  var preferred = [];
+  for (var j = 0; j < pool.length; j++) {
+    if (!usedTypes[pool[j].type]) preferred.push(pool[j]);
+  }
+  var source = preferred.length > 0 ? preferred : pool;
+  return source[Math.floor(Math.random() * source.length)];
+}
+
+function multiplyRewards(rewards, multiplier) {
+  var result = {};
+  var keys = Object.keys(rewards || {});
+  for (var i = 0; i < keys.length; i++) {
+    result[keys[i]] = [
+      Math.floor(rewards[keys[i]][0] * multiplier),
+      Math.floor(rewards[keys[i]][1] * multiplier)
+    ];
+  }
+  return result;
+}
+
+function hasSpecialty(members, specialty) {
   for (var i = 0; i < members.length; i++) {
-    if (members[i].specialty === 'scout') return true;
+    if (members[i].specialty === specialty) return true;
   }
   return false;
 }
 
-function hasLucky(members) {
+function consumeFirearmAmmo(gameState, members) {
+  var consumed = {};
   for (var i = 0; i < members.length; i++) {
-    if (members[i].specialty === 'lucky') return true;
+    var weapon = members[i].equipment && members[i].equipment.weapon;
+    if (!weapon || !weapon.firearm || !weapon.ammoType) continue;
+    var available = gameState.inventory && gameState.inventory[weapon.ammoType] || 0;
+    if (available <= 0) continue;
+    gameState.inventory[weapon.ammoType]--;
+    consumed[weapon.ammoType] = (consumed[weapon.ammoType] || 0) + 1;
   }
-  return false;
+  return consumed;
 }
 
 var MissionSystem = {
-  getAvailableMissions: function(gameState) {
+  refreshDailyMissions: function (gameState) {
     var day = gameState.day || 1;
-    var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 0;
-    var available = [];
-
-    for (var i = 0; i < missionData.length; i++) {
-      var m = missionData[i];
-      if (day < m.unlockDay) continue;
-      if (m.unlockCommandLevel && commandLevel < m.unlockCommandLevel) continue;
-
-      if (m.type === 'special') {
-        var alreadyActive = false;
-        var actives = gameState.activeMissions || [];
-        for (var j = 0; j < actives.length; j++) {
-          if (actives[j].missionId === m.id) { alreadyActive = true; break; }
-        }
-        if (alreadyActive) continue;
-        if (Math.random() > 0.3) continue;
-      }
-
-      available.push(m);
+    if (gameState.missionRefreshDay === day && gameState.dailyMissions && gameState.dailyMissions.length === 3) {
+      return gameState.dailyMissions;
     }
 
+    var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 1;
+    var commandData = BuildingSystem.getData('command', commandLevel);
+    var difficulties = ['easy', 'normal', 'hard'];
+    if (commandLevel >= 3 && Math.random() < commandData.highRewardChance) difficulties[2] = 'extreme';
+
+    var usedTypes = {};
+    var missions = [];
+    for (var i = 0; i < difficulties.length; i++) {
+      var template = pickMission(difficulties[i], usedTypes);
+      var mission = clone(template);
+      mission.offerId = mission.id + '_day_' + day;
+      mission.accepted = false;
+      if (Math.random() < commandData.highRewardChance) {
+        mission.highReward = true;
+        mission.name = '高收益·' + mission.name;
+        mission.rewards = multiplyRewards(mission.rewards, 1.5);
+      }
+      usedTypes[mission.type] = true;
+      missions.push(mission);
+    }
+    gameState.dailyMissions = missions;
+    gameState.missionRefreshDay = day;
+    return missions;
+  },
+
+  getAvailableMissions: function (gameState) {
+    var missions = this.refreshDailyMissions(gameState);
+    var available = [];
+    for (var i = 0; i < missions.length; i++) {
+      if (!missions[i].accepted) available.push(missions[i]);
+    }
     return available;
   },
 
-  canDispatch: function(gameState, missionId, memberIds) {
-    var mission = getMissionById(missionId);
-    if (!mission) return { ok: false, reason: '任务不存在' };
+  getMissionById: getMissionById,
 
-    var slots = BuildingSystem.getMissionSlots(gameState);
-    var actives = gameState.activeMissions || [];
-    if (actives.length >= slots) return { ok: false, reason: '任务槽已满' };
+  getSupplyPlans: function () {
+    return [SUPPLY_PLANS.light, SUPPLY_PLANS.standard, SUPPLY_PLANS.full];
+  },
 
+  canDispatch: function (gameState, missionId, memberIds, supplyPlanId) {
+    var daily = this.refreshDailyMissions(gameState);
+    var mission = null;
+    for (var i = 0; i < daily.length; i++) {
+      if ((daily[i].offerId === missionId || daily[i].id === missionId) && !daily[i].accepted) mission = daily[i];
+    }
+    if (!mission) return { ok: false, reason: '任务不存在或已被领取' };
+
+    var active = gameState.activeMissions || [];
+    if (active.length >= BuildingSystem.getMissionSlots(gameState)) return { ok: false, reason: '任务槽已满' };
     if (!memberIds || memberIds.length === 0) return { ok: false, reason: '至少需要1名成员' };
     if (memberIds.length > 4) return { ok: false, reason: '最多派遣4名成员' };
 
+    var plan = SUPPLY_PLANS[supplyPlanId] || SUPPLY_PLANS.light;
+    if (!EconomySystem.hasMaterials(gameState, plan.costs)) return { ok: false, reason: '携带物资不足' };
+
+    var memberMap = getMemberMap(gameState.members || []);
+    var assigned = getAssignedMemberIds(active);
+    var selected = {};
     var members = [];
-    for (var i = 0; i < memberIds.length; i++) {
-      var found = null;
-      for (var j = 0; j < (gameState.members || []).length; j++) {
-        if (gameState.members[j].id === memberIds[i]) { found = gameState.members[j]; break; }
-      }
-      if (!found) return { ok: false, reason: '成员不存在: ' + memberIds[i] };
-      if (!MemberSystem.isAvailable(found)) return { ok: false, reason: found.name + '当前无法出战' };
-
-      for (var k = 0; k < actives.length; k++) {
-        var ids = actives[k].memberIds;
-        for (var l = 0; l < ids.length; l++) {
-          if (ids[l] === memberIds[i]) return { ok: false, reason: found.name + '正在执行任务' };
-        }
-      }
-
-      members.push(found);
+    for (var j = 0; j < memberIds.length; j++) {
+      var key = '$' + memberIds[j];
+      if (selected[key]) return { ok: false, reason: '不能重复派遣同一名成员' };
+      selected[key] = true;
+      var member = memberMap[key];
+      if (!member) return { ok: false, reason: '成员不存在: ' + memberIds[j] };
+      if (!MemberSystem.isAvailable(member) || assigned[key]) return { ok: false, reason: member.name + '当前无法出战' };
+      members.push(member);
     }
-
-    var teamPower = MemberSystem.getTeamPower(members);
-    if (teamPower < mission.requiredPower * 0.5) {
-      return { ok: false, reason: '队伍战力过低，太危险了' };
-    }
-
-    return { ok: true, members: members };
+    var power = MemberSystem.getTeamPower(members, gameState) * (1 + plan.powerBonus);
+    if (power < mission.requiredPower * 0.5) return { ok: false, reason: '队伍战力过低，太危险了' };
+    return { ok: true, mission: mission, members: members, plan: plan };
   },
 
-  dispatch: function(gameState, missionId, memberIds) {
-    var check = this.canDispatch(gameState, missionId, memberIds);
+  dispatch: function (gameState, missionId, memberIds, supplyPlanId) {
+    var check = this.canDispatch(gameState, missionId, memberIds, supplyPlanId);
     if (!check.ok) return { success: false, reason: check.reason };
+    if (!EconomySystem.spendMaterials(gameState, check.plan.costs)) return { success: false, reason: '物资扣除失败' };
 
-    var mission = getMissionById(missionId);
     for (var i = 0; i < check.members.length; i++) {
-      MemberSystem.consumeStamina(check.members[i], mission.staminaCost);
+      MemberSystem.consumeStamina(check.members[i], check.mission.staminaCost);
       check.members[i].status = 'mission';
     }
-
+    check.mission.accepted = true;
     if (!gameState.activeMissions) gameState.activeMissions = [];
     gameState.activeMissions.push({
-      missionId: missionId,
-      memberIds: memberIds,
-      startDay: gameState.day || 1
+      missionId: check.mission.id,
+      offerId: check.mission.offerId,
+      mission: clone(check.mission),
+      memberIds: memberIds.slice(),
+      supplies: clone(check.plan),
+      startDay: gameState.day || 1,
+      remainingDays: check.mission.durationDays
     });
-
-    return { success: true, message: '队伍已出发执行: ' + mission.name };
+    return { success: true, mission: check.mission, plan: check.plan };
   },
 
-  getActiveMissions: function(gameState) {
+  getActiveMissions: function (gameState) {
     return gameState.activeMissions || [];
   },
 
-  resolveMission: function(gameState, activeMission) {
-    var mission = getMissionById(activeMission.missionId);
-    if (!mission) return null;
+  advanceMissionDay: function (gameState, activeMission) {
+    activeMission.remainingDays = Math.max(0, (activeMission.remainingDays || 1) - 1);
+    if (activeMission.remainingDays > 0) {
+      return { completed: false, remainingDays: activeMission.remainingDays, mission: activeMission.mission };
+    }
+    return { completed: true, result: this.resolveMission(gameState, activeMission) };
+  },
 
+  resolveMission: function (gameState, activeMission) {
+    var mission = activeMission.mission || getMissionById(activeMission.missionId);
+    if (!mission) {
+      removeActiveMission(gameState, activeMission);
+      return { success: false, log: ['任务数据缺失，任务已终止。'], rewards: {}, injuries: [] };
+    }
+
+    var memberMap = getMemberMap(gameState.members || []);
     var members = [];
-    for (var i = 0; i < activeMission.memberIds.length; i++) {
-      for (var j = 0; j < (gameState.members || []).length; j++) {
-        if (gameState.members[j].id === activeMission.memberIds[i]) {
-          members.push(gameState.members[j]);
-          break;
-        }
-      }
+    var ids = activeMission.memberIds || [];
+    for (var i = 0; i < ids.length; i++) {
+      if (memberMap['$' + ids[i]]) members.push(memberMap['$' + ids[i]]);
+    }
+    if (members.length === 0) {
+      removeActiveMission(gameState, activeMission);
+      return { success: false, log: ['任务队伍已不存在，任务自动终止。'], rewards: {}, injuries: [] };
     }
 
-    var teamPower = MemberSystem.getTeamPower(members);
-    var scoutBonus = hasScout(members) ? 0.15 : 0;
-    var luckyBonus = hasLucky(members);
-    var adjustedEncounterRate = Math.max(0, mission.encounterRate - scoutBonus);
-    var encountered = Math.random() < adjustedEncounterRate;
+    var plan = activeMission.supplies || SUPPLY_PLANS.light;
+    var teamPower = MemberSystem.getTeamPower(members, gameState) * (1 + (plan.powerBonus || 0));
+    var encounterRate = mission.encounterRate - (plan.encounterReduction || 0);
+    if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
+    var encountered = Math.random() < Math.max(0.05, encounterRate);
+    var battleResult = 'great_victory';
+    var result = { success: true, log: [], rewards: {}, injuries: [], battleResult: null };
 
-    var result = {
-      success: true,
-      log: [],
-      rewards: {},
-      injuries: [],
-      battleResult: null
-    };
-
-    if (!encountered) {
-      result.log.push('队伍顺利完成了' + mission.name + '，没有遭遇危险。');
-      result.rewards = CombatSystem.calculateRewards(mission, 'great_victory');
-      if (luckyBonus) {
-        for (var key in result.rewards) {
-          if (result.rewards.hasOwnProperty(key)) {
-            result.rewards[key] = Math.floor(result.rewards[key] * 1.25);
-          }
-        }
-        result.log.push('幸运加成！获得了额外物资。');
-      }
-    } else {
-      var adjustedEnemyPower = mission.enemyPower * (1 + (gameState.day || 1) * 0.02);
-      var winRate = CombatSystem.calculateWinRate(teamPower, adjustedEnemyPower);
-      var battleResult = CombatSystem.rollBattle(winRate);
+    if (encountered) {
+      var ammoUsed = consumeFirearmAmmo(gameState, members);
+      var enemyPower = mission.enemyPower * (1 + (gameState.day || 1) * 0.02);
+      battleResult = CombatSystem.rollBattle(CombatSystem.calculateWinRate(teamPower, enemyPower));
       result.battleResult = battleResult;
-
-      var battleLog = this.generateBattleLog(mission, members, battleResult);
-      for (var i = 0; i < battleLog.length; i++) {
-        result.log.push(battleLog[i]);
-      }
-
-      result.rewards = CombatSystem.calculateRewards(mission, battleResult);
-      if (luckyBonus && (battleResult === 'great_victory' || battleResult === 'narrow_victory')) {
-        for (var key in result.rewards) {
-          if (result.rewards.hasOwnProperty(key)) {
-            result.rewards[key] = Math.floor(result.rewards[key] * 1.25);
-          }
-        }
-      }
-
-      result.injuries = CombatSystem.calculateInjuries(members, battleResult);
       result.success = battleResult === 'great_victory' || battleResult === 'narrow_victory';
+      result.log.push('队伍在' + mission.name + '中遭遇敌情，战斗结果：' + battleResult + '。');
+      var ammoTypes = Object.keys(ammoUsed);
+      for (var au = 0; au < ammoTypes.length; au++) {
+        result.log.push('战斗消耗' + ammoUsed[ammoTypes[au]] + '发' + ammoTypes[au] + '。');
+      }
+      result.injuries = CombatSystem.calculateInjuries(members, battleResult);
+    } else {
+      result.log.push('队伍顺利完成了' + mission.name + '，没有遭遇危险。');
     }
 
-    for (var key in result.rewards) {
-      if (!result.rewards.hasOwnProperty(key)) continue;
-      if (key === 'money') {
-        EconomySystem.addMoney(gameState, result.rewards[key]);
-      } else {
-        EconomySystem.addMaterial(gameState, key, result.rewards[key]);
+    result.rewards = CombatSystem.calculateRewards(mission, battleResult);
+    if (hasSpecialty(members, 'lucky')) {
+      var rewardKeys = Object.keys(result.rewards);
+      for (var r = 0; r < rewardKeys.length; r++) {
+        result.rewards[rewardKeys[r]] = Math.floor(result.rewards[rewardKeys[r]] * 1.25);
       }
     }
-
-    for (var i = 0; i < result.injuries.length; i++) {
-      var inj = result.injuries[i];
-      for (var j = 0; j < members.length; j++) {
-        if (members[j].id === inj.memberId) {
-          MemberSystem.applyInjury(members[j], inj.type);
-          break;
-        }
-      }
+    var keys = Object.keys(result.rewards);
+    for (var k = 0; k < keys.length; k++) {
+      if (keys[k] === 'money') EconomySystem.addMoney(gameState, result.rewards[keys[k]]);
+      else EconomySystem.addMaterial(gameState, keys[k], result.rewards[keys[k]]);
     }
-
-    for (var i = 0; i < members.length; i++) {
-      if (members[i].status === 'mission') {
-        members[i].status = members[i].injury ? 'injured' : 'idle';
-      }
+    for (var n = 0; n < result.injuries.length; n++) {
+      var injured = memberMap['$' + result.injuries[n].memberId];
+      if (injured) MemberSystem.applyInjury(injured, result.injuries[n].type);
     }
-
-    var idx = (gameState.activeMissions || []).indexOf(activeMission);
-    if (idx !== -1) gameState.activeMissions.splice(idx, 1);
-
+    for (var m = 0; m < members.length; m++) {
+      if (members[m].status === 'mission') members[m].status = members[m].injury ? 'injured' : 'idle';
+    }
+    removeActiveMission(gameState, activeMission);
     if (mission.specialReward === 'free_recruit' && result.success) {
-      result.log.push('成功救出了一名幸存者！可以免费招募。');
       gameState.freeRecruit = true;
+      result.log.push('救援行动带回一名幸存者，获得一次免费招募。');
     }
-
     return result;
   },
 
-  generateBattleLog: function(mission, members, battleResult) {
-    var log = [];
-    var leader = members[0];
-    var names = [];
-    for (var i = 0; i < members.length; i++) names.push(members[i].name);
-    var teamStr = names.join('、');
+  getDifficultyLabel: function (difficulty) {
+    return DIFFICULTY_LABELS[difficulty] || difficulty;
+  },
 
-    log.push(teamStr + '抵达了' + mission.name + '的目标区域。');
-
-    var encounterLines = [
-      '前方发现一群丧尸挡住了去路！',
-      '突然从暗处冲出大量丧尸！',
-      '警报！四周出现了丧尸的身影！',
-      '拐角处传来低吼声，丧尸群出现了！'
-    ];
-    log.push(pick(encounterLines));
-
-    if (battleResult === 'great_victory') {
-      log.push(leader.name + '指挥若定，队伍配合默契。');
-      if (members.length > 1) {
-        log.push(members[1].name + '的攻击精准有力，丧尸纷纷倒下。');
-      }
-      log.push('战斗结束，大获全胜！所有人毫发无损。');
-      log.push('队伍搜集了大量物资满载而归。');
-    } else if (battleResult === 'narrow_victory') {
-      log.push('战斗异常激烈，' + leader.name + '拼尽全力抵挡。');
-      if (members.length > 1) {
-        var injured = members[Math.floor(Math.random() * members.length)];
-        log.push(injured.name + '在混战中被丧尸抓伤。');
-      }
-      log.push('经过苦战，终于击退了丧尸群。');
-      log.push('虽然有些狼狈，但任务勉强完成了。');
-    } else if (battleResult === 'narrow_defeat') {
-      log.push('丧尸数量超出预期，' + leader.name + '下令撤退！');
-      if (members.length > 1) {
-        log.push(members[members.length - 1].name + '为掩护队友受了重伤。');
-      }
-      log.push('队伍被迫放弃大部分物资，仓皇撤离。');
-      log.push('任务失败，只带回了少量物资。');
-    } else {
-      log.push('丧尸的数量和力量远超想象！');
-      log.push(leader.name + '拼死抵抗，但防线迅速崩溃。');
-      if (members.length > 1) {
-        log.push('多名队员在混乱中受伤，有人可能被感染...');
-      }
-      log.push('队伍溃败，几乎空手而归。这是一场灾难。');
-    }
-
-    return log;
+  getTypeLabel: function (type) {
+    return TYPE_LABELS[type] || type;
   }
 };
 
@@ -2288,9 +2410,251 @@ module.exports = MissionSystem;
 
 };
 
+__modules["js/systems/treatment.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+var MemberSystem = require('./member');
+
+var REQUIRED_PROGRESS = { light: 1, heavy: 3, infected: 5 };
+
+function getBuilding(gameState) {
+  if (!gameState.buildings) gameState.buildings = {};
+  if (!gameState.buildings.tent) gameState.buildings.tent = { level: 0, patients: [] };
+  if (!gameState.buildings.tent.patients) gameState.buildings.tent.patients = [];
+  return gameState.buildings.tent;
+}
+
+function getMember(gameState, memberId) {
+  var members = gameState.members || [];
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].id === memberId || members[i].charId === memberId) return members[i];
+  }
+  return null;
+}
+
+var TreatmentSystem = {
+  getCapacity: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    return data ? data.treatSlots : 0;
+  },
+
+  getPatients: function (gameState) {
+    var building = getBuilding(gameState);
+    var valid = [];
+    for (var i = 0; i < building.patients.length; i++) {
+      var member = getMember(gameState, building.patients[i]);
+      if (member && member.injury) valid.push(member.id);
+    }
+    building.patients = valid;
+    return valid;
+  },
+
+  admit: function (gameState, memberId) {
+    var member = getMember(gameState, memberId);
+    if (!member || !member.injury) return { success: false, reason: '该成员无需治疗' };
+    if (member.status === 'mission' || member.status === 'guard') {
+      return { success: false, reason: '成员当前无法入院' };
+    }
+    var patients = this.getPatients(gameState);
+    if (patients.indexOf(member.id) !== -1) return { success: false, reason: '成员已在治疗中' };
+    if (patients.length >= this.getCapacity(gameState)) return { success: false, reason: '治疗床位已满' };
+    getBuilding(gameState).patients.push(member.id);
+    member.status = 'injured';
+    member.healProgress = member.healProgress || 0;
+    return { success: true };
+  },
+
+  discharge: function (gameState, memberId) {
+    var patients = this.getPatients(gameState);
+    var index = patients.indexOf(memberId);
+    if (index === -1) return false;
+    getBuilding(gameState).patients.splice(index, 1);
+    return true;
+  },
+
+  processNight: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    if (!data) return [];
+
+    var patientIds = this.getPatients(gameState).slice();
+    var logs = [];
+    for (var i = 0; i < patientIds.length; i++) {
+      var member = getMember(gameState, patientIds[i]);
+      if (!member || !member.injury) continue;
+      if (member.injury === 'infected' && !data.canTreatInfection) {
+        logs.push(member.name + '的感染需要更高级的帐篷。');
+        continue;
+      }
+
+      member.healProgress = (member.healProgress || 0) + data.healSpeedMod;
+      var required = REQUIRED_PROGRESS[member.injury] || 1;
+      if (member.healProgress >= required) {
+        MemberSystem.healMember(member);
+        member.healProgress = 0;
+        this.discharge(gameState, member.id);
+        logs.push(member.name + '治疗完成，已经恢复健康。');
+      } else {
+        logs.push(member.name + '治疗进度 ' + Math.floor(member.healProgress * 10) / 10 + '/' + required + '。');
+      }
+    }
+    return logs;
+  }
+};
+
+module.exports = TreatmentSystem;
+
+};
+
+__modules["js/systems/defense.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+var MemberSystem = require('./member');
+
+function getMember(gameState, memberId) {
+  var members = gameState.members || [];
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].id === memberId || members[i].charId === memberId) return members[i];
+  }
+  return null;
+}
+
+function getTower(gameState) {
+  var tower = gameState.buildings && gameState.buildings.tower;
+  if (!tower) return null;
+  if (!tower.guards) tower.guards = [];
+  return tower;
+}
+
+var DefenseSystem = {
+  getGuardCapacity: function (gameState) {
+    var tower = getTower(gameState);
+    var data = tower && BuildingData.tower.levels[tower.level];
+    return data ? data.guardSlots : 0;
+  },
+
+  getGuards: function (gameState) {
+    var tower = getTower(gameState);
+    if (!tower) return [];
+    var valid = [];
+    for (var i = 0; i < tower.guards.length; i++) {
+      var member = getMember(gameState, tower.guards[i]);
+      if (member && !member.injury) valid.push(member.id);
+    }
+    tower.guards = valid;
+    return valid;
+  },
+
+  assignGuard: function (gameState, memberId) {
+    var tower = getTower(gameState);
+    var member = getMember(gameState, memberId);
+    if (!tower || !member) return { success: false, reason: '成员不存在' };
+    if (!MemberSystem.isAvailable(member)) return { success: false, reason: '成员当前无法站岗' };
+    var guards = this.getGuards(gameState);
+    if (guards.indexOf(member.id) !== -1) return { success: false, reason: '成员已经在站岗' };
+    if (guards.length >= this.getGuardCapacity(gameState)) return { success: false, reason: '哨塔岗位已满' };
+    tower.guards.push(member.id);
+    member.status = 'guard';
+    return { success: true };
+  },
+
+  removeGuard: function (gameState, memberId) {
+    var tower = getTower(gameState);
+    if (!tower) return false;
+    var index = tower.guards.indexOf(memberId);
+    if (index === -1) return false;
+    tower.guards.splice(index, 1);
+    var member = getMember(gameState, memberId);
+    if (member && member.status === 'guard') member.status = member.injury ? 'injured' : 'idle';
+    return true;
+  },
+
+  getDefenseTotal: function (gameState) {
+    var tower = getTower(gameState);
+    var towerData = tower && BuildingData.tower.levels[tower.level];
+    var wall = gameState.buildings && gameState.buildings.wall;
+    var wallData = wall && BuildingData.wall.levels[wall.level];
+    var total = (towerData && towerData.defense || 0) + (wallData && wallData.defense || 0);
+    var guards = this.getGuards(gameState);
+    for (var i = 0; i < guards.length; i++) {
+      var member = getMember(gameState, guards[i]);
+      total += Math.floor(MemberSystem.getCombatPower(member, gameState) * (towerData.guardPowerRate || 1));
+    }
+    return total;
+  },
+
+  processGuardShift: function (gameState) {
+    var guards = this.getGuards(gameState).slice();
+    var logs = [];
+    for (var i = 0; i < guards.length; i++) {
+      var member = getMember(gameState, guards[i]);
+      if (!member) continue;
+      var weapon = member.equipment && member.equipment.weapon;
+      if (weapon && weapon.firearm && weapon.ammoType && gameState.inventory && gameState.inventory[weapon.ammoType] > 0) {
+        gameState.inventory[weapon.ammoType]--;
+        logs.push(member.name + '站岗消耗1发' + weapon.ammoType + '。');
+      }
+      MemberSystem.consumeStamina(member, 30);
+      logs.push(member.name + '完成哨塔值守，消耗30点体力。');
+      if (member.stamina < 30) {
+        this.removeGuard(gameState, member.id);
+        logs.push(member.name + '体力不足，已退出守卫岗位。');
+      }
+    }
+    return logs;
+  }
+};
+
+module.exports = DefenseSystem;
+
+};
+
+__modules["js/systems/canteen.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+var MemberSystem = require('./member');
+
+var CanteenSystem = {
+  serveMeal: function (gameState) {
+    var day = gameState.day || 1;
+    if (gameState.lastMealDay === day) return { success: false, reason: '今天已经用过餐了' };
+    var building = gameState.buildings && gameState.buildings.canteen;
+    var data = building && BuildingData.canteen.levels[building.level];
+    if (!data) return { success: false, reason: '食堂尚未建造' };
+
+    var members = gameState.members || [];
+    var diners = [];
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].status !== 'mission') diners.push(members[i]);
+    }
+    if (diners.length === 0) return { success: false, reason: '当前没有成员可以用餐' };
+    var food = gameState.inventory && gameState.inventory.food || 0;
+    if (food < diners.length) return { success: false, reason: '食物不足，需要' + diners.length + '份' };
+
+    gameState.inventory.food -= diners.length;
+    for (var j = 0; j < diners.length; j++) {
+      MemberSystem.recoverStamina(diners[j], data.mealStamina);
+      MemberSystem.updateMorale(diners[j], data.mealMorale);
+      diners[j].mealPowerBonus = data.mealPower;
+    }
+    gameState.lastMealDay = day;
+    return { success: true, diners: diners.length, food: diners.length, data: data };
+  },
+
+  clearMealBuffs: function (gameState) {
+    var members = gameState.members || [];
+    for (var i = 0; i < members.length; i++) delete members[i].mealPowerBonus;
+  }
+};
+
+module.exports = CanteenSystem;
+
+};
+
 __modules["js/data/events.js"] = function(module, exports, require) {
 var EconomySystem = require('../systems/economy');
 var MemberSystem = require('../systems/member');
+var ResidenceSystem = require('../systems/residence');
+
+var MATERIAL_NAMES = { wood: '木材', steel: '钢铁', food: '食物', cloth: '布料' };
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -2314,6 +2678,9 @@ module.exports = [
   {
     id: 'wanderer', name: '流浪者来访', weight: 10,
     effect: function(state) {
+      if (!ResidenceSystem.canRecruit(state)) {
+        return '一名流浪者来到营地，但宿舍已满，无法接纳新成员';
+      }
       var pool = [];
       for (var i = 0; i < characters.length; i++) {
         if (characters[i].rarity === 'N' || characters[i].rarity === 'R') pool.push(characters[i]);
@@ -2334,7 +2701,7 @@ module.exports = [
         var mat = pick(items);
         var amt = randInt(5, 15);
         EconomySystem.addMaterial(state, mat, amt);
-        got.push(mat + '+' + amt);
+        got.push((MATERIAL_NAMES[mat] || mat) + '+' + amt);
       }
       return '发现一个物资空投箱！获得了: ' + got.join(', ');
     }
@@ -2438,13 +2805,15 @@ module.exports = [
 
 __modules["js/systems/night-event.js"] = function(module, exports, require) {
 var CombatSystem = require('./combat');
-var BuildingSystem = require('./building');
 var MemberSystem = require('./member');
 var EconomySystem = require('./economy');
 var SocialSystem = require('./social');
 var MissionSystem = require('./mission');
+var ResidenceSystem = require('./residence');
+var TreatmentSystem = require('./treatment');
+var DefenseSystem = require('./defense');
+var CanteenSystem = require('./canteen');
 var Events = require('../data/events');
-var MissionData = require('../data/missions');
 var Storage = require('../core/storage');
 
 function pick(arr) {
@@ -2468,7 +2837,7 @@ var NightEventSystem = {
       attackPower = Math.floor(attackPower * 5);
       log.push('⚠️ 超级尸潮来袭！！！');
     }
-    var defenseTotal = BuildingSystem.getDefenseTotal(state);
+    var defenseTotal = DefenseSystem.getDefenseTotal(state);
     var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower);
 
     for (var i = 0; i < defenseResult.log.length; i++) {
@@ -2490,10 +2859,14 @@ var NightEventSystem = {
     }
 
     // 3. Food consumption
-    var foodResult = EconomySystem.consumeFood(state, members.length);
+    var campMemberCount = 0;
+    for (var cm = 0; cm < members.length; cm++) {
+      if (members[cm].status !== 'mission') campMemberCount++;
+    }
+    var foodResult = EconomySystem.consumeFood(state, campMemberCount);
     log.push('');
     if (foodResult.fed) {
-      log.push('消耗了' + members.length + '份食物，所有人吃饱了。');
+      log.push('营地消耗了' + campMemberCount + '份食物。');
     } else {
       log.push('食物不足！缺少' + foodResult.shortage + '份，所有人士气下降。');
       for (var i = 0; i < members.length; i++) {
@@ -2502,57 +2875,16 @@ var NightEventSystem = {
       events.push({ type: 'food_shortage', shortage: foodResult.shortage });
     }
 
-    // 4. Stamina recovery for dormitory residents
-    var staminaAmt = BuildingSystem.getStaminaRecovery(state);
-    if (staminaAmt > 0) {
-      var dormCap = BuildingSystem.getDormCapacity(state);
-      var recovered = 0;
-      for (var i = 0; i < members.length && recovered < dormCap; i++) {
-        if (!members[i].injury && members[i].status !== 'guard') {
-          MemberSystem.recoverStamina(members[i], staminaAmt);
-          recovered++;
-        }
-      }
-      if (recovered > 0) {
-        log.push(recovered + '名成员在宿舍休息，恢复了' + staminaAmt + '点体力。');
-      }
+    // 4. Dormitory recovery
+    var residenceResult = ResidenceSystem.recoverAtNight(state);
+    if (residenceResult.recovered > 0) {
+      log.push(residenceResult.recovered + '名成员在宿舍休息，恢复了' + residenceResult.stamina + '点体力。');
     }
 
-    // 5. Heal check for tent patients
-    var treatSlots = BuildingSystem.getTreatSlots(state);
-    if (treatSlots > 0) {
-      var healed = 0;
-      for (var i = 0; i < members.length && healed < treatSlots; i++) {
-        if (members[i].injury) {
-          if (members[i].injury === 'light') {
-            MemberSystem.healMember(members[i]);
-            log.push(members[i].name + '的轻伤已经痊愈。');
-            healed++;
-          } else if (members[i].injury === 'heavy') {
-            if (!members[i].healProgress) members[i].healProgress = 0;
-            members[i].healProgress++;
-            if (members[i].healProgress >= 3) {
-              MemberSystem.healMember(members[i]);
-              members[i].healProgress = 0;
-              log.push(members[i].name + '的重伤经过治疗已经痊愈。');
-            } else {
-              log.push(members[i].name + '的重伤正在恢复中（' + members[i].healProgress + '/3）。');
-            }
-            healed++;
-          } else if (members[i].injury === 'infected') {
-            if (!members[i].healProgress) members[i].healProgress = 0;
-            members[i].healProgress++;
-            if (members[i].healProgress >= 5) {
-              MemberSystem.healMember(members[i]);
-              members[i].healProgress = 0;
-              log.push(members[i].name + '的感染已被治愈！');
-            } else {
-              log.push(members[i].name + '正在接受感染治疗（' + members[i].healProgress + '/5）。');
-            }
-            healed++;
-          }
-        }
-      }
+    // 5. Tent treatment
+    var treatmentLogs = TreatmentSystem.processNight(state);
+    for (var tl = 0; tl < treatmentLogs.length; tl++) {
+      log.push(treatmentLogs[tl]);
     }
 
     // 6. Social updates
@@ -2577,26 +2909,24 @@ var NightEventSystem = {
       }
     }
 
-    // 7. Guard stamina penalty
-    for (var i = 0; i < members.length; i++) {
-      if (members[i].status === 'guard') {
-        MemberSystem.consumeStamina(members[i], 30);
-        log.push(members[i].name + '值夜班守卫，消耗30点体力。');
-      }
+    // 7. Guard shift
+    var guardLogs = DefenseSystem.processGuardShift(state);
+    for (var gl = 0; gl < guardLogs.length; gl++) {
+      log.push(guardLogs[gl]);
     }
 
     // 8. Resolve active missions
     var activeMissions = MissionSystem.getActiveMissions(state).slice();
     for (var i = 0; i < activeMissions.length; i++) {
       var activeMission = activeMissions[i];
-      var missionName = '未知任务';
-      for (var mi = 0; mi < MissionData.length; mi++) {
-        if (MissionData[mi].id === activeMission.missionId) {
-          missionName = MissionData[mi].name;
-          break;
-        }
+      var missionName = activeMission.mission && activeMission.mission.name || activeMission.missionId || '未知任务';
+      var progress = MissionSystem.advanceMissionDay(state, activeMission);
+      if (!progress.completed) {
+        log.push('【任务进行中: ' + missionName + '】剩余' + progress.remainingDays + '天。');
+        events.push({ type: 'mission_progress', id: activeMission.missionId, remainingDays: progress.remainingDays });
+        continue;
       }
-      var missionResult = MissionSystem.resolveMission(state, activeMission);
+      var missionResult = progress.result;
       if (missionResult && missionResult.log) {
         log.push('');
         log.push('【任务完成: ' + missionName + '】');
@@ -2609,6 +2939,7 @@ var NightEventSystem = {
 
     // 9. Increment day
     state.day = day + 1;
+    CanteenSystem.clearMealBuffs(state);
     if (state.stats) {
       state.stats.maxSurvivalDays = Math.max(state.stats.maxSurvivalDays || 0, state.day);
     }
@@ -2686,6 +3017,27 @@ function clearButtons() {
   state.buttonIds = [];
 }
 
+function getButtonLayout(panelX, panelY, panelW, panelH, btnCount) {
+  var columns = btnCount <= 3 ? Math.max(1, btnCount) : 2;
+  var rows = Math.ceil(btnCount / columns);
+  var gapX = 16;
+  var gapY = 14;
+  var btnH = 64;
+  var btnW = Math.min(200, (panelW - 40 - (columns - 1) * gapX) / columns);
+  var gridW = columns * btnW + (columns - 1) * gapX;
+  var gridH = rows * btnH + (rows - 1) * gapY;
+  return {
+    columns: columns,
+    rows: rows,
+    gapX: gapX,
+    gapY: gapY,
+    btnW: btnW,
+    btnH: btnH,
+    startX: panelX + (panelW - gridW) / 2,
+    startY: panelY + panelH - gridH - 30
+  };
+}
+
 var Dialog = {
   show: function(opts) {
     clearButtons();
@@ -2699,7 +3051,8 @@ var Dialog = {
     var msgLines = state.message ? state.message.split('\n') : [];
     var lineH = 30;
     var msgH = Math.max(80, msgLines.length * lineH + 40);
-    var panelH = Math.min(800, 100 + msgH + 100); // title + message + buttons
+    var btnRows = state.buttons.length <= 3 ? 1 : Math.ceil(state.buttons.length / 2);
+    var panelH = Math.min(900, 100 + msgH + 100 + (btnRows - 1) * 78);
 
     // Full-screen overlay to block clicks on scene behind
     Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, function () {});
@@ -2714,19 +3067,17 @@ var Dialog = {
     state._panelX = panelX;
     state._panelY = panelY;
 
-    var btnCount = state.buttons.length;
-    var btnW = btnCount > 0 ? Math.min(200, (panelW - 40 - (btnCount - 1) * 20) / btnCount) : 0;
-    var btnH = 70;
-    var btnY = panelY + panelH - btnH - 30;
-    var totalBtnW = btnCount * btnW + (btnCount - 1) * 20;
-    var btnStartX = panelX + (panelW - totalBtnW) / 2;
+    var layout = getButtonLayout(panelX, panelY, panelW, panelH, state.buttons.length);
 
     for (var i = 0; i < state.buttons.length; i++) {
       var id = 'dialog_btn_' + i + '_' + Date.now();
-      var bx = btnStartX + i * (btnW + 20);
+      var column = i % layout.columns;
+      var row = Math.floor(i / layout.columns);
+      var bx = layout.startX + column * (layout.btnW + layout.gapX);
+      var by = layout.startY + row * (layout.btnH + layout.gapY);
       state.buttonIds.push(id);
       (function(btnDef, btnId) {
-        Input.addTouchRegion(btnId, bx, btnY, btnW, btnH, function() {
+        Input.addTouchRegion(btnId, bx, by, layout.btnW, layout.btnH, function() {
           if (state.visible) {
             Dialog.hide();
             if (btnDef.callback) btnDef.callback();
@@ -2780,23 +3131,25 @@ var Dialog = {
     var btnCount = state.buttons.length;
     if (btnCount === 0) return;
 
-    var btnW = Math.min(200, (panelW - 40 - (btnCount - 1) * 20) / btnCount);
-    var btnH = 70;
-    var btnY = panelY + panelH - btnH - 30;
-    var totalBtnW = btnCount * btnW + (btnCount - 1) * 20;
-    var btnStartX = panelX + (panelW - totalBtnW) / 2;
+    var layout = getButtonLayout(panelX, panelY, panelW, panelH, btnCount);
 
     for (var i = 0; i < state.buttons.length; i++) {
       var btn = state.buttons[i];
-      var bx = btnStartX + i * (btnW + 20);
+      var column = i % layout.columns;
+      var row = Math.floor(i / layout.columns);
+      var bx = layout.startX + column * (layout.btnW + layout.gapX);
+      var by = layout.startY + row * (layout.btnH + layout.gapY);
       var bgColor = btn.color || Renderer.COLORS.bloodRed;
-      Renderer.drawRoundRect(bx, btnY, btnW, btnH, 8, bgColor, null);
-      Renderer.drawText(btn.text || '', bx + btnW / 2, btnY + btnH / 2, {
-        fontSize: 24,
+      var buttonText = btn.text || '';
+      var fontSize = buttonText.length > 10 ? 18 : (buttonText.length > 7 ? 20 : 24);
+      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 8, bgColor, null);
+      Renderer.drawText(buttonText, bx + layout.btnW / 2, by + layout.btnH / 2, {
+        fontSize: fontSize,
         color: Renderer.COLORS.white,
         align: 'center',
         baseline: 'middle',
-        bold: true
+        bold: true,
+        maxWidth: layout.btnW - 16
       });
     }
   },
@@ -2965,19 +3318,486 @@ module.exports = TextBox;
 
 };
 
+__modules["js/ui/selection-panel.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+
+var state = {
+  visible: false,
+  title: '',
+  items: [],
+  selectedIds: [],
+  multiple: false,
+  minSelect: 1,
+  maxSelect: 1,
+  page: 0,
+  pageSize: 8,
+  columns: 2,
+  cardHeight: 210,
+  confirmText: '确认',
+  notice: '',
+  onConfirm: null,
+  onCancel: null,
+  regionIds: []
+};
+
+var PANEL_X = 24;
+var PANEL_Y = 44;
+var PANEL_W = 702;
+var PANEL_H = 1246;
+var CONTENT_Y = 148;
+var CONTENT_H = 920;
+var CARD_GAP = 16;
+
+function contains(values, value) {
+  return values.indexOf(value) !== -1;
+}
+
+function clearRegions() {
+  for (var i = 0; i < state.regionIds.length; i++) {
+    Input.removeTouchRegion(state.regionIds[i]);
+  }
+  Input.removeTouchRegion('dialog_overlay');
+  state.regionIds = [];
+}
+
+function addRegion(id, x, y, w, h, callback) {
+  state.regionIds.push(id);
+  Input.addTouchRegion(id, x, y, w, h, callback);
+}
+
+function getPageCount() {
+  return Math.max(1, Math.ceil(state.items.length / state.pageSize));
+}
+
+function getCardRect(indexOnPage) {
+  var column = indexOnPage % state.columns;
+  var row = Math.floor(indexOnPage / state.columns);
+  var cardW = (PANEL_W - 48 - (state.columns - 1) * CARD_GAP) / state.columns;
+  return {
+    x: PANEL_X + 24 + column * (cardW + CARD_GAP),
+    y: CONTENT_Y + row * (state.cardHeight + CARD_GAP),
+    w: cardW,
+    h: state.cardHeight
+  };
+}
+
+function toggleItem(item) {
+  if (item.disabled) {
+    state.notice = item.disabledReason || '当前不可选择';
+    return;
+  }
+  var index = state.selectedIds.indexOf(item.id);
+  if (!state.multiple) {
+    state.selectedIds = [item.id];
+    state.notice = '';
+    return;
+  }
+  if (index !== -1) {
+    state.selectedIds.splice(index, 1);
+    state.notice = '';
+    return;
+  }
+  if (state.selectedIds.length >= state.maxSelect) {
+    state.notice = '最多选择' + state.maxSelect + '项';
+    return;
+  }
+  state.selectedIds.push(item.id);
+  state.notice = '';
+}
+
+function registerRegions() {
+  clearRegions();
+  Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, function () {});
+
+  var start = state.page * state.pageSize;
+  var end = Math.min(start + state.pageSize, state.items.length);
+  for (var i = start; i < end; i++) {
+    var rect = getCardRect(i - start);
+    (function (item, itemIndex, cardRect) {
+      addRegion('dialog_btn_select_card_' + itemIndex, cardRect.x, cardRect.y, cardRect.w, cardRect.h, function () {
+        toggleItem(item);
+      });
+    })(state.items[i], i, rect);
+  }
+
+  var pageCount = getPageCount();
+  if (state.page > 0) {
+    addRegion('dialog_btn_select_prev', 48, 1188, 72, 64, function () {
+      state.page--;
+      state.notice = '';
+      registerRegions();
+    });
+  }
+  if (state.page < pageCount - 1) {
+    addRegion('dialog_btn_select_next', 136, 1188, 72, 64, function () {
+      state.page++;
+      state.notice = '';
+      registerRegions();
+    });
+  }
+  addRegion('dialog_btn_select_cancel', 390, 1188, 140, 64, function () {
+    var callback = state.onCancel;
+    SelectionPanel.hide();
+    if (callback) callback();
+  });
+  addRegion('dialog_btn_select_confirm', 546, 1188, 156, 64, function () {
+    if (state.selectedIds.length < state.minSelect) {
+      state.notice = '请至少选择' + state.minSelect + '项';
+      return;
+    }
+    var selected = [];
+    for (var i = 0; i < state.items.length; i++) {
+      if (contains(state.selectedIds, state.items[i].id)) selected.push(state.items[i]);
+    }
+    var callback = state.onConfirm;
+    SelectionPanel.hide();
+    if (callback) callback(selected);
+  });
+}
+
+function drawButton(x, y, w, h, text, color, enabled) {
+  Renderer.drawRoundRect(x, y, w, h, 8, enabled ? color : Renderer.COLORS.grayDark, null);
+  Renderer.drawText(text, x + w / 2, y + h / 2, {
+    fontSize: 23,
+    color: enabled ? Renderer.COLORS.white : Renderer.COLORS.grayMid,
+    align: 'center',
+    baseline: 'middle',
+    bold: true,
+    maxWidth: w - 16
+  });
+}
+
+function drawCard(item, rect) {
+  var selected = contains(state.selectedIds, item.id);
+  var bg = item.disabled ? 'rgba(35,35,48,0.92)' : (selected ? 'rgba(74,124,89,0.42)' : 'rgba(22,33,62,0.96)');
+  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? '#68b684' : Renderer.COLORS.panelBorder);
+  Renderer.drawRoundRect(rect.x, rect.y, rect.w, rect.h, 8, bg, border);
+
+  if (item.badge) {
+    Renderer.drawRoundRect(rect.x + 14, rect.y + 14, 48, 42, 6, item.badgeColor || Renderer.COLORS.grayDark, null);
+    Renderer.drawText(item.badge, rect.x + 38, rect.y + 35, {
+      fontSize: 18, color: Renderer.COLORS.white, align: 'center', baseline: 'middle', bold: true,
+      maxWidth: 42
+    });
+  }
+
+  var titleX = rect.x + (item.badge ? 76 : 16);
+  var titleWidth = rect.w - (item.badge ? 126 : 66);
+  Renderer.drawText(item.title || '', titleX, rect.y + 18, {
+    fontSize: 23, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.white,
+    bold: true, maxWidth: titleWidth
+  });
+  Renderer.drawText(selected ? '☑' : '□', rect.x + rect.w - 24, rect.y + 31, {
+    fontSize: 30, color: selected ? '#68b684' : Renderer.COLORS.grayMid,
+    align: 'center', baseline: 'middle'
+  });
+
+  if (item.subtitle) {
+    Renderer.drawText(item.subtitle, rect.x + 16, rect.y + 62, {
+      fontSize: 19, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.amber,
+      maxWidth: rect.w - 32
+    });
+  }
+  var lines = item.lines || [];
+  var lineY = rect.y + 94;
+  var lineHeight = 27;
+  var maxLines = Math.floor((rect.h - 105) / lineHeight);
+  for (var i = 0; i < Math.min(lines.length, maxLines); i++) {
+    Renderer.drawText(lines[i], rect.x + 16, lineY + i * lineHeight, {
+      fontSize: 18,
+      color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.grayLight,
+      maxWidth: rect.w - 32
+    });
+  }
+}
+
+var SelectionPanel = {
+  show: function (opts) {
+    SelectionPanel.hide();
+    state.visible = true;
+    state.title = opts.title || '选择';
+    state.items = opts.items || [];
+    state.selectedIds = (opts.selectedIds || []).slice();
+    state.multiple = !!opts.multiple;
+    state.minSelect = opts.minSelect === undefined ? 1 : opts.minSelect;
+    state.maxSelect = opts.maxSelect || (state.multiple ? state.items.length : 1);
+    state.page = 0;
+    state.columns = opts.columns || 2;
+    state.pageSize = opts.pageSize || (state.columns === 1 ? 3 : 8);
+    state.cardHeight = opts.cardHeight || (state.columns === 1 ? 250 : 210);
+    state.confirmText = opts.confirmText || '确认';
+    state.notice = opts.notice || '';
+    state.onConfirm = opts.onConfirm || null;
+    state.onCancel = opts.onCancel || null;
+    registerRegions();
+  },
+
+  hide: function () {
+    clearRegions();
+    state.visible = false;
+  },
+
+  render: function () {
+    if (!state.visible) return;
+    Renderer.fillRect(0, 0, Renderer.designWidth, Renderer.designHeight, 'rgba(0,0,0,0.72)');
+    Renderer.drawPanel(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, {
+      bg: 'rgba(16,24,46,0.98)', border: Renderer.COLORS.panelBorder, radius: 8
+    });
+    Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 28, {
+      fontSize: 30, color: Renderer.COLORS.white, bold: true, maxWidth: 480
+    });
+    var maxText = state.multiple ? '/' + state.maxSelect : '';
+    Renderer.drawText('已选 ' + state.selectedIds.length + maxText, PANEL_X + PANEL_W - 28, PANEL_Y + 32, {
+      fontSize: 20, color: Renderer.COLORS.grayLight, align: 'right'
+    });
+
+    if (state.items.length === 0) {
+      Renderer.drawText('没有符合条件的选项', Renderer.designWidth / 2, 560, {
+        fontSize: 24, color: Renderer.COLORS.grayMid, align: 'center'
+      });
+    } else {
+      var start = state.page * state.pageSize;
+      var end = Math.min(start + state.pageSize, state.items.length);
+      for (var i = start; i < end; i++) drawCard(state.items[i], getCardRect(i - start));
+    }
+
+    var pageCount = getPageCount();
+    if (state.page > 0) drawButton(48, 1188, 72, 64, '‹', Renderer.COLORS.panelBg, true);
+    if (state.page < pageCount - 1) drawButton(136, 1188, 72, 64, '›', Renderer.COLORS.panelBg, true);
+    if (pageCount > 1) {
+      Renderer.drawText((state.page + 1) + '/' + pageCount, 250, 1220, {
+        fontSize: 20, color: Renderer.COLORS.grayLight, align: 'center', baseline: 'middle'
+      });
+    }
+    if (state.notice) {
+      Renderer.drawText(state.notice, PANEL_X + 26, 1138, {
+        fontSize: 19, color: Renderer.COLORS.amber, maxWidth: 330
+      });
+    }
+    drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.grayDark, true);
+    drawButton(546, 1188, 156, 64, state.confirmText, Renderer.COLORS.bloodRed, true);
+  },
+
+  isVisible: function () {
+    return state.visible;
+  }
+};
+
+module.exports = SelectionPanel;
+
+};
+
+__modules["js/ui/upgrade-panel.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+
+var state = {
+  visible: false,
+  title: '',
+  currentLevel: 0,
+  nextLevel: 0,
+  materials: [],
+  effects: [],
+  canUpgrade: false,
+  salvageRemaining: 0,
+  onUpgrade: null,
+  onSalvage: null,
+  onSources: null,
+  onClose: null,
+  regionIds: []
+};
+
+function addRegion(id, x, y, w, h, callback) {
+  state.regionIds.push(id);
+  Input.addTouchRegion(id, x, y, w, h, callback);
+}
+
+function clearRegions() {
+  for (var i = 0; i < state.regionIds.length; i++) Input.removeTouchRegion(state.regionIds[i]);
+  Input.removeTouchRegion('dialog_overlay');
+  state.regionIds = [];
+}
+
+function finish(callback) {
+  UpgradePanel.hide();
+  if (callback) callback();
+}
+
+function registerRegions() {
+  clearRegions();
+  Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, function () {});
+  if (state.canUpgrade) {
+    addRegion('dialog_btn_upgrade_action', 48, 1166, 316, 68, function () { finish(state.onUpgrade); });
+  } else {
+    addRegion('dialog_btn_upgrade_salvage', 48, 1166, 316, 68, function () { finish(state.onSalvage); });
+  }
+  addRegion('dialog_btn_upgrade_sources', 386, 1166, 148, 68, function () { finish(state.onSources); });
+  addRegion('dialog_btn_upgrade_close', 552, 1166, 150, 68, function () { finish(state.onClose); });
+}
+
+function drawButton(x, y, w, h, text, color) {
+  Renderer.drawRoundRect(x, y, w, h, 8, color, null);
+  Renderer.drawText(text, x + w / 2, y + h / 2, {
+    fontSize: 22, color: Renderer.COLORS.white, align: 'center', baseline: 'middle', bold: true,
+    maxWidth: w - 18
+  });
+}
+
+function drawProgressBar(x, y, w, progress) {
+  Renderer.drawRoundRect(x, y, w, 10, 5, Renderer.COLORS.grayDark, null);
+  if (progress > 0) {
+    Renderer.drawRoundRect(x, y, Math.max(10, w * Math.min(1, progress)), 10, 5,
+      progress >= 1 ? '#68b684' : Renderer.COLORS.amber, null);
+  }
+}
+
+var UpgradePanel = {
+  show: function (opts) {
+    UpgradePanel.hide();
+    state.visible = true;
+    state.title = opts.title || '建筑升级';
+    state.currentLevel = opts.currentLevel || 0;
+    state.nextLevel = opts.nextLevel || state.currentLevel + 1;
+    state.materials = opts.materials || [];
+    state.effects = opts.effects || [];
+    state.canUpgrade = !!opts.canUpgrade;
+    state.salvageRemaining = opts.salvageRemaining || 0;
+    state.onUpgrade = opts.onUpgrade || null;
+    state.onSalvage = opts.onSalvage || null;
+    state.onSources = opts.onSources || null;
+    state.onClose = opts.onClose || null;
+    registerRegions();
+  },
+
+  hide: function () {
+    clearRegions();
+    state.visible = false;
+  },
+
+  render: function () {
+    if (!state.visible) return;
+    Renderer.fillRect(0, 0, Renderer.designWidth, Renderer.designHeight, 'rgba(0,0,0,0.74)');
+    Renderer.drawPanel(24, 44, 702, 1246, {
+      bg: 'rgba(16,24,46,0.98)', border: Renderer.COLORS.panelBorder, radius: 8
+    });
+    Renderer.drawText(state.title, 48, 72, {
+      fontSize: 30, color: Renderer.COLORS.white, bold: true, maxWidth: 630
+    });
+
+    Renderer.drawRoundRect(48, 122, 654, 132, 8, 'rgba(22,33,62,0.96)', Renderer.COLORS.panelBorder);
+    Renderer.drawText('Lv.' + state.currentLevel, 190, 188, {
+      fontSize: 38, color: Renderer.COLORS.grayLight, align: 'center', baseline: 'middle', bold: true
+    });
+    Renderer.drawText('→', 375, 188, {
+      fontSize: 40, color: Renderer.COLORS.amber, align: 'center', baseline: 'middle', bold: true
+    });
+    Renderer.drawText('Lv.' + state.nextLevel, 560, 188, {
+      fontSize: 38, color: '#68b684', align: 'center', baseline: 'middle', bold: true
+    });
+
+    Renderer.drawText('升级材料', 48, 286, {
+      fontSize: 23, color: Renderer.COLORS.white, bold: true
+    });
+    var materialY = 326;
+    for (var i = 0; i < state.materials.length; i++) {
+      var material = state.materials[i];
+      var ready = material.owned >= material.required;
+      Renderer.drawRoundRect(48, materialY, 654, 86, 8,
+        ready ? 'rgba(74,124,89,0.28)' : 'rgba(22,33,62,0.96)',
+        ready ? '#68b684' : Renderer.COLORS.panelBorder);
+      Renderer.drawText(material.name, 68, materialY + 17, {
+        fontSize: 21, color: Renderer.COLORS.white, bold: true
+      });
+      Renderer.drawText(material.owned + '/' + material.required, 682, materialY + 17, {
+        fontSize: 21, color: ready ? '#68b684' : Renderer.COLORS.amber, align: 'right', bold: true
+      });
+      drawProgressBar(68, materialY + 60, 614, material.required > 0 ? material.owned / material.required : 1);
+      materialY += 102;
+    }
+
+    var effectsTitleY = materialY + 10;
+    Renderer.drawText('升级效果', 48, effectsTitleY, {
+      fontSize: 23, color: Renderer.COLORS.white, bold: true
+    });
+    var effectY = effectsTitleY + 40;
+    for (var e = 0; e < state.effects.length; e++) {
+      var effect = state.effects[e];
+      Renderer.drawRoundRect(48, effectY, 654, 92, 8, 'rgba(22,33,62,0.96)', Renderer.COLORS.panelBorder);
+      Renderer.drawText(effect.label, 68, effectY + 20, {
+        fontSize: 21, color: Renderer.COLORS.grayLight, maxWidth: 220
+      });
+      Renderer.drawText(effect.current, 370, effectY + 46, {
+        fontSize: 25, color: Renderer.COLORS.grayLight, align: 'right', baseline: 'middle', bold: true,
+        maxWidth: 130
+      });
+      Renderer.drawText('→', 410, effectY + 46, {
+        fontSize: 27, color: Renderer.COLORS.amber, align: 'center', baseline: 'middle'
+      });
+      Renderer.drawText(effect.next, 450, effectY + 46, {
+        fontSize: 25, color: '#68b684', baseline: 'middle', bold: true, maxWidth: 220
+      });
+      effectY += 108;
+    }
+
+    if (!state.canUpgrade) {
+      Renderer.drawText('今日营地回收剩余 ' + state.salvageRemaining + ' 次', 48, 1122, {
+        fontSize: 19, color: Renderer.COLORS.grayLight
+      });
+      drawButton(48, 1166, 316, 68, '回收缺少材料', Renderer.COLORS.militaryGreen);
+    } else {
+      drawButton(48, 1166, 316, 68, '立即升级', Renderer.COLORS.bloodRed);
+    }
+    drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.panelBg);
+    drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
+  },
+
+  isVisible: function () {
+    return state.visible;
+  }
+};
+
+module.exports = UpgradePanel;
+
+};
+
 __modules["js/ui/ui-manager.js"] = function(module, exports, require) {
 var Dialog = require('./dialog');
 var TextBox = require('./text-box');
+var SelectionPanel = require('./selection-panel');
+var UpgradePanel = require('./upgrade-panel');
 
 var activeTextBox = null;
 
 var UI = {
   showDialog: function(opts) {
+    SelectionPanel.hide();
+    UpgradePanel.hide();
     Dialog.show(opts);
   },
 
   hideDialog: function() {
     Dialog.hide();
+  },
+
+  showSelectionPanel: function(opts) {
+    Dialog.hide();
+    UpgradePanel.hide();
+    SelectionPanel.show(opts);
+  },
+
+  hideSelectionPanel: function() {
+    SelectionPanel.hide();
+  },
+
+  showUpgradePanel: function(opts) {
+    Dialog.hide();
+    SelectionPanel.hide();
+    UpgradePanel.show(opts);
+  },
+
+  hideUpgradePanel: function() {
+    UpgradePanel.hide();
   },
 
   showTextBox: function(opts) {
@@ -3021,15 +3841,19 @@ var UI = {
       activeTextBox.render();
     }
     Dialog.render();
+    SelectionPanel.render();
+    UpgradePanel.render();
   },
 
   hasOverlay: function() {
     var hasTextBox = activeTextBox && activeTextBox.isVisible();
-    return Dialog.isVisible() || hasTextBox;
+    return Dialog.isVisible() || SelectionPanel.isVisible() || UpgradePanel.isVisible() || hasTextBox;
   },
 
   clear: function() {
     Dialog.hide();
+    SelectionPanel.hide();
+    UpgradePanel.hide();
     if (activeTextBox) {
       activeTextBox.destroy();
       activeTextBox = null;
@@ -3555,13 +4379,19 @@ __modules["js/systems/gacha.js"] = function(module, exports, require) {
 var Characters = require('../data/characters');
 var MemberSystem = require('./member');
 var EconomySystem = require('./economy');
+var ResidenceSystem = require('./residence');
 
-var RATES = { N: 0.60, R: 0.25, SR: 0.12, SSR: 0.03 };
 var RARITY_ORDER = ['N', 'R', 'SR', 'SSR'];
+var RADIO_RATES = {
+  1: { N: 0.64, R: 0.29, SR: 0.06, SSR: 0.01 },
+  2: { N: 0.55, R: 0.30, SR: 0.12, SSR: 0.03 },
+  3: { N: 0.45, R: 0.30, SR: 0.18, SSR: 0.07 },
+  4: { N: 0.35, R: 0.30, SR: 0.23, SSR: 0.12 }
+};
 var SINGLE_COST = 10;
 var TEN_PULL_COST = 90;
-var SR_PITY = 5;
-var SSR_PITY = 10;
+var SR_PITY = 10;
+var SSR_PITY = 50;
 
 function getCharsByRarity(rarity) {
   var result = [];
@@ -3571,43 +4401,72 @@ function getCharsByRarity(rarity) {
   return result;
 }
 
-function getAvailableRarities(gameState) {
-  var radioLevel = (gameState.buildings && gameState.buildings.radio) || 1;
-  if (radioLevel >= 3) return ['N', 'R', 'SR', 'SSR'];
-  if (radioLevel === 2) return ['N', 'R', 'SR'];
-  return ['N', 'R'];
+function getRadioLevel(gameState) {
+  var radio = gameState.buildings && gameState.buildings.radio;
+  if (typeof radio === 'number') return radio;
+  if (radio && typeof radio.level === 'number') return radio.level;
+  return 1;
+}
+
+function getRates(gameState) {
+  return RADIO_RATES[getRadioLevel(gameState)] || RADIO_RATES[1];
 }
 
 function initGachaState(gameState) {
   if (!gameState.gacha) {
     gameState.gacha = { totalPulls: 0, srPity: 0, ssrPity: 0, lastFreePullDay: 0 };
   }
+  if (typeof gameState.gacha.totalPulls !== 'number') gameState.gacha.totalPulls = 0;
+  if (typeof gameState.gacha.srPity !== 'number') gameState.gacha.srPity = 0;
+  if (typeof gameState.gacha.ssrPity !== 'number') gameState.gacha.ssrPity = 0;
+  if (typeof gameState.gacha.lastFreePullDay !== 'number') gameState.gacha.lastFreePullDay = 0;
   if (!gameState.members) gameState.members = [];
   if (!gameState.fragments) gameState.fragments = {};
 }
 
-function rollRarity(gameState) {
-  var available = getAvailableRarities(gameState);
-  var gacha = gameState.gacha;
+function isValidPullCount(count) {
+  return typeof count === 'number' && isFinite(count) && count >= 1 && count === Math.floor(count);
+}
 
-  if (gacha.ssrPity >= SSR_PITY - 1 && available.indexOf('SSR') !== -1) return 'SSR';
-  if (gacha.srPity >= SR_PITY - 1 && available.indexOf('SR') !== -1) return 'SR';
+function rollRarity(gameState, minimumRarity) {
+  var gacha = gameState.gacha;
+  var rates = getRates(gameState);
+
+  if (gacha.ssrPity >= SSR_PITY - 1) return 'SSR';
+  if (gacha.srPity >= SR_PITY - 1) minimumRarity = 'SR';
+
+  if (minimumRarity === 'SR') {
+    var highRate = rates.SR + rates.SSR;
+    return Math.random() < rates.SSR / highRate ? 'SSR' : 'SR';
+  }
 
   var rand = Math.random();
   var cumulative = 0;
-
-  for (var i = RARITY_ORDER.length - 1; i >= 0; i--) {
+  for (var i = 0; i < RARITY_ORDER.length; i++) {
     var r = RARITY_ORDER[i];
-    if (available.indexOf(r) === -1) continue;
-    cumulative += RATES[r];
+    cumulative += rates[r];
     if (rand < cumulative) return r;
   }
-  return available[0];
+  return 'N';
 }
 
-function doPull(gameState) {
+function addFragments(gameState, char, rarity, capacityFull) {
+  var fragCount = { N: 5, R: 10, SR: 30, SSR: 80 };
+  var count = fragCount[rarity] || 5;
+  gameState.fragments[char.id] = (gameState.fragments[char.id] || 0) + count;
+  return {
+    duplicate: true,
+    capacityFull: !!capacityFull,
+    charId: char.id,
+    name: char.name,
+    rarity: rarity,
+    fragments: count
+  };
+}
+
+function doPull(gameState, minimumRarity) {
   var gacha = gameState.gacha;
-  var rarity = rollRarity(gameState);
+  var rarity = rollRarity(gameState, minimumRarity);
   var pool = getCharsByRarity(rarity);
   var char = pool[Math.floor(Math.random() * pool.length)];
 
@@ -3633,9 +4492,10 @@ function doPull(gameState) {
   }
 
   if (isDuplicate) {
-    var fragCount = { N: 5, R: 10, SR: 30, SSR: 80 };
-    gameState.fragments[char.id] = (gameState.fragments[char.id] || 0) + (fragCount[rarity] || 5);
-    return { duplicate: true, charId: char.id, name: char.name, rarity: rarity, fragments: fragCount[rarity] };
+    return addFragments(gameState, char, rarity, false);
+  }
+  if (!ResidenceSystem.canRecruit(gameState)) {
+    return addFragments(gameState, char, rarity, true);
   }
 
   var member = MemberSystem.createMember(char.id);
@@ -3645,33 +4505,37 @@ function doPull(gameState) {
 
 var GachaSystem = {
   canPull: function (gameState, count) {
+    if (!isValidPullCount(count)) return false;
     initGachaState(gameState);
     var cost = count === 10 ? TEN_PULL_COST : SINGLE_COST * count;
     return (gameState.gems || 0) >= cost;
   },
 
   pull: function (gameState, count) {
+    if (!isValidPullCount(count)) return null;
     initGachaState(gameState);
     var cost = count === 10 ? TEN_PULL_COST : SINGLE_COST * count;
     if (!EconomySystem.spendGems(gameState, cost)) return null;
 
     var results = [];
+    var hasHighRarity = false;
     for (var i = 0; i < count; i++) {
-      results.push(doPull(gameState));
+      var guarantee = count === 10 && i === 9 && !hasHighRarity ? 'SR' : null;
+      var result = doPull(gameState, guarantee);
+      results.push(result);
+      if (result.rarity === 'SR' || result.rarity === 'SSR') hasHighRarity = true;
     }
     return results;
   },
 
   getPoolInfo: function (gameState) {
     initGachaState(gameState);
-    var available = getAvailableRarities(gameState);
-    var rates = {};
-    for (var i = 0; i < available.length; i++) {
-      rates[available[i]] = RATES[available[i]];
-    }
+    var rates = getRates(gameState);
     return {
       rates: rates,
-      availableRarities: available,
+      availableRarities: RARITY_ORDER.slice(),
+      singleCost: SINGLE_COST,
+      tenPullCost: TEN_PULL_COST,
       pityInfo: {
         srPity: gameState.gacha.srPity,
         srPityMax: SR_PITY,
@@ -3683,7 +4547,7 @@ var GachaSystem = {
 
   hasFreePull: function (gameState) {
     initGachaState(gameState);
-    var radioLevel = (gameState.buildings && gameState.buildings.radio) || 1;
+    var radioLevel = getRadioLevel(gameState);
     if (radioLevel < 3) return false;
     return gameState.gacha.lastFreePullDay !== (gameState.day || 1);
   },
@@ -3692,10 +4556,343 @@ var GachaSystem = {
     if (!this.hasFreePull(gameState)) return null;
     gameState.gacha.lastFreePullDay = gameState.day || 1;
     return doPull(gameState);
+  },
+
+  useMissionRecruit: function (gameState) {
+    initGachaState(gameState);
+    if (!gameState.freeRecruit) return null;
+    gameState.freeRecruit = false;
+    return doPull(gameState);
   }
 };
 
 module.exports = GachaSystem;
+
+};
+
+__modules["js/data/items.js"] = function(module, exports, require) {
+module.exports = {
+  weapons: [
+    // Tier 1 - N
+    { id: 'wpn_001', name: '木棒', tier: 'N', bonus: { atk: 5 }, desc: '聊胜于无' },
+    { id: 'wpn_002', name: '菜刀', tier: 'N', bonus: { atk: 8 }, desc: '厨房里顺来的' },
+    { id: 'wpn_003', name: '简易弓', tier: 'N', bonus: { atk: 7 }, desc: '树枝和绳子做的' },
+    // Tier 2 - R
+    { id: 'wpn_004', name: '铁管', tier: 'R', bonus: { atk: 12 }, desc: '结实耐用的铁管' },
+    { id: 'wpn_005', name: '弩', tier: 'R', bonus: { atk: 15 }, desc: '安静高效的远程武器' },
+    { id: 'wpn_006', name: '匕首', tier: 'R', bonus: { atk: 10, def: 3 }, desc: '近身格斗利器' },
+    // Tier 3 - SR
+    { id: 'wpn_007', name: '武士刀', tier: 'SR', bonus: { atk: 22 }, desc: '锋利无比的冷兵器' },
+    { id: 'wpn_008', name: '改装步枪', tier: 'SR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
+    { id: 'wpn_009', name: '战斧', tier: 'SR', bonus: { atk: 25, hp: 20 }, desc: '劈僵尸如砍瓜切菜' },
+    // Tier 4 - SSR
+    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 40 }, desc: '制式军用武器' },
+    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
+    { id: 'wpn_012', name: '电锯', tier: 'SSR', bonus: { atk: 45, hp: 30 }, desc: '暴力美学的终极体现' }
+  ],
+
+  armors: [
+    // Tier 1 - N
+    { id: 'arm_001', name: '布衣', tier: 'N', bonus: { def: 5 }, desc: '普通衣服' },
+    { id: 'arm_002', name: '皮外套', tier: 'N', bonus: { def: 8 }, desc: '厚实的皮夹克' },
+    // Tier 2 - R
+    { id: 'arm_003', name: '防刺服', tier: 'R', bonus: { def: 12 }, desc: '能挡住僵尸的抓咬' },
+    { id: 'arm_004', name: '头盔', tier: 'R', bonus: { def: 10, hp: 15 }, desc: '保护要害部位' },
+    // Tier 3 - SR
+    { id: 'arm_005', name: '防弹衣', tier: 'SR', bonus: { def: 22, hp: 20 }, desc: '警用防弹背心' },
+    { id: 'arm_006', name: '军用护甲', tier: 'SR', bonus: { def: 25 }, desc: '正规军事装备' },
+    // Tier 4 - SSR
+    { id: 'arm_007', name: '特种作战服', tier: 'SSR', bonus: { def: 38, hp: 40 }, desc: '特种部队专用装备' },
+    { id: 'arm_008', name: '动力装甲', tier: 'SSR', bonus: { def: 45, hp: 50, atk: 10 }, desc: '传说中的动力外骨骼' }
+  ]
+};
+
+};
+
+__modules["js/systems/merchant.js"] = function(module, exports, require) {
+var Items = require('../data/items');
+var EconomySystem = require('./economy');
+
+var BASE_PRICES = {
+  weapon: { N: 50, R: 120, SR: 300, SSR: 800 },
+  armor: { N: 40, R: 100, SR: 250, SSR: 700 }
+};
+
+var MATERIAL_ITEMS = [
+  { id: 'mat_food', name: '罐头食品×10', type: 'material', material: 'food', amount: 10, basePrice: 30 },
+  { id: 'mat_medkit', name: '医疗包×2', type: 'material', material: 'medkit', amount: 2, basePrice: 80 },
+  { id: 'mat_electronics', name: '电子元件×1', type: 'material', material: 'electronics', amount: 1, basePrice: 150 }
+];
+
+function randomVariance(base) {
+  var factor = 0.8 + Math.random() * 0.4;
+  return Math.round(base * factor);
+}
+
+function randomInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function buildPool() {
+  var pool = [];
+  for (var i = 0; i < Items.weapons.length; i++) {
+    var w = Items.weapons[i];
+    pool.push({ item: w, category: 'weapon', basePrice: BASE_PRICES.weapon[w.tier] || 50 });
+  }
+  for (var j = 0; j < Items.armors.length; j++) {
+    var a = Items.armors[j];
+    pool.push({ item: a, category: 'armor', basePrice: BASE_PRICES.armor[a.tier] || 40 });
+  }
+  for (var k = 0; k < MATERIAL_ITEMS.length; k++) {
+    var m = MATERIAL_ITEMS[k];
+    pool.push({ item: m, category: 'material', basePrice: m.basePrice });
+  }
+  return pool;
+}
+
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i];
+    arr[i] = arr[j];
+    arr[j] = t;
+  }
+  return arr;
+}
+
+var MerchantSystem = {
+  generateShop: function (gameState) {
+    var pool = buildPool();
+    shuffle(pool);
+    var count = randomInt(3, 6);
+    var shop = [];
+
+    for (var i = 0; i < count && i < pool.length; i++) {
+      var entry = pool[i];
+      shop.push({
+        item: entry.item,
+        price: randomVariance(entry.basePrice),
+        sold: false
+      });
+    }
+
+    gameState.merchantShop = shop;
+    gameState.merchantAvailable = true;
+    return shop;
+  },
+
+  canBuy: function (gameState, shopIndex) {
+    if (!gameState.merchantShop) return false;
+    var entry = gameState.merchantShop[shopIndex];
+    if (!entry || entry.sold) return false;
+    return (gameState.money || 0) >= entry.price;
+  },
+
+  buy: function (gameState, shopIndex) {
+    if (!this.canBuy(gameState, shopIndex)) return false;
+    var entry = gameState.merchantShop[shopIndex];
+
+    if (!EconomySystem.spendMoney(gameState, entry.price)) return false;
+    entry.sold = true;
+
+    var item = entry.item;
+    if (item.type === 'material') {
+      EconomySystem.addMaterial(gameState, item.material, item.amount);
+    } else {
+      EconomySystem.addItem(gameState, item);
+    }
+    return true;
+  },
+
+  isAvailable: function (gameState) {
+    return !!gameState.merchantAvailable;
+  },
+
+  dismiss: function (gameState) {
+    gameState.merchantAvailable = false;
+  }
+};
+
+module.exports = MerchantSystem;
+
+};
+
+__modules["js/data/blueprints.js"] = function(module, exports, require) {
+module.exports = [
+  { id: 'bp_club', name: '木棒', workshopLevel: 1, itemId: 'wpn_001', cost: { wood: 5 } },
+  { id: 'bp_bow', name: '简易弓', workshopLevel: 1, itemId: 'wpn_003', cost: { wood: 8, cloth: 3 } },
+  { id: 'bp_light_ammo', name: '轻型子弹×12', workshopLevel: 1, material: 'lightAmmo', amount: 12, cost: { steel: 1 } },
+  { id: 'bp_iron_pipe', name: '铁管', workshopLevel: 2, itemId: 'wpn_004', cost: { steel: 6 } },
+  { id: 'bp_crossbow', name: '弩', workshopLevel: 2, itemId: 'wpn_005', cost: { wood: 8, steel: 5, cloth: 4 } },
+  { id: 'bp_rifle_ammo', name: '步枪子弹×10', workshopLevel: 2, material: 'rifleAmmo', amount: 10, cost: { steel: 3, electronics: 1 } },
+  { id: 'bp_rifle', name: '改装步枪', workshopLevel: 3, itemId: 'wpn_008', cost: { steel: 18, electronics: 5 } },
+  { id: 'bp_assault_rifle', name: '军用突击步枪', workshopLevel: 4, itemId: 'wpn_010', cost: { steel: 35, electronics: 12 } }
+];
+
+};
+
+__modules["js/systems/workshop.js"] = function(module, exports, require) {
+var Blueprints = require('../data/blueprints');
+var Items = require('../data/items');
+var EconomySystem = require('./economy');
+
+function findItem(itemId) {
+  var groups = [Items.weapons, Items.armors];
+  for (var g = 0; g < groups.length; g++) {
+    for (var i = 0; i < groups[g].length; i++) {
+      if (groups[g][i].id === itemId) return groups[g][i];
+    }
+  }
+  return null;
+}
+
+var WorkshopSystem = {
+  syncBlueprints: function (gameState) {
+    if (!gameState.unlockedBlueprints) gameState.unlockedBlueprints = [];
+    var building = gameState.buildings && gameState.buildings.workshop;
+    var level = building && building.level || 0;
+    for (var i = 0; i < Blueprints.length; i++) {
+      if (Blueprints[i].workshopLevel <= level && gameState.unlockedBlueprints.indexOf(Blueprints[i].id) === -1) {
+        gameState.unlockedBlueprints.push(Blueprints[i].id);
+      }
+    }
+    return gameState.unlockedBlueprints;
+  },
+
+  getBlueprints: function (gameState) {
+    var unlocked = this.syncBlueprints(gameState);
+    var result = [];
+    for (var i = 0; i < Blueprints.length; i++) {
+      if (unlocked.indexOf(Blueprints[i].id) !== -1) result.push(Blueprints[i]);
+    }
+    return result;
+  },
+
+  canCraft: function (gameState, blueprintId) {
+    var blueprints = this.getBlueprints(gameState);
+    for (var i = 0; i < blueprints.length; i++) {
+      if (blueprints[i].id === blueprintId) {
+        return EconomySystem.hasMaterials(gameState, blueprints[i].cost);
+      }
+    }
+    return false;
+  },
+
+  craft: function (gameState, blueprintId) {
+    var blueprints = this.getBlueprints(gameState);
+    var blueprint = null;
+    for (var i = 0; i < blueprints.length; i++) {
+      if (blueprints[i].id === blueprintId) blueprint = blueprints[i];
+    }
+    if (!blueprint || !EconomySystem.spendMaterials(gameState, blueprint.cost)) return null;
+
+    if (blueprint.material) {
+      EconomySystem.addMaterial(gameState, blueprint.material, blueprint.amount);
+      return { type: 'material', name: blueprint.name, amount: blueprint.amount };
+    }
+    var item = findItem(blueprint.itemId);
+    if (!item) return null;
+    var crafted = JSON.parse(JSON.stringify(item));
+    crafted.instanceId = item.id + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    EconomySystem.addItem(gameState, crafted);
+    return crafted;
+  }
+};
+
+module.exports = WorkshopSystem;
+
+};
+
+__modules["js/systems/salvage.js"] = function(module, exports, require) {
+var MemberSystem = require('./member');
+var EconomySystem = require('./economy');
+
+var MAX_DAILY_RUNS = 2;
+var FOOD_COST = 1;
+var STAMINA_COST = 20;
+
+var MATERIALS = {
+  wood: { name: '木材', min: 6, max: 10, source: '拆解废弃家具与木制品' },
+  cloth: { name: '布料', min: 4, max: 7, source: '整理旧衣物与帐篷布' },
+  steel: { name: '钢铁', min: 3, max: 5, source: '回收车辆与金属构件' },
+  electronics: { name: '电子元件', min: 1, max: 2, source: '拆解损坏电器与终端' },
+  medkit: { name: '医疗包', min: 1, max: 2, source: '整理废弃医疗用品' }
+};
+
+function findMember(state, memberId) {
+  var members = state.members || [];
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].id === memberId) return members[i];
+  }
+  return null;
+}
+
+function getTracker(state) {
+  if (!state.salvage || state.salvage.day !== (state.day || 1)) {
+    state.salvage = { day: state.day || 1, runs: 0 };
+  }
+  return state.salvage;
+}
+
+var SalvageSystem = {
+  getMaterialInfo: function (material) {
+    return MATERIALS[material] || null;
+  },
+
+  getRemainingRuns: function (state) {
+    var tracker = getTracker(state);
+    return Math.max(0, MAX_DAILY_RUNS - (tracker.runs || 0));
+  },
+
+  getEligibleMembers: function (state) {
+    var members = state.members || [];
+    var result = [];
+    for (var i = 0; i < members.length; i++) {
+      if (MemberSystem.isAvailable(members[i]) && members[i].stamina >= STAMINA_COST) result.push(members[i]);
+    }
+    return result;
+  },
+
+  canSalvage: function (state, memberId, material) {
+    if (!MATERIALS[material]) return { success: false, reason: '未知材料类型' };
+    if (this.getRemainingRuns(state) <= 0) return { success: false, reason: '今日回收次数已用完' };
+    if (!state.inventory || (state.inventory.food || 0) < FOOD_COST) {
+      return { success: false, reason: '食物不足，需要1份食物' };
+    }
+    var member = findMember(state, memberId);
+    if (!member || !MemberSystem.isAvailable(member) || member.stamina < STAMINA_COST) {
+      return { success: false, reason: '成员当前无法执行回收' };
+    }
+    return { success: true, member: member };
+  },
+
+  salvage: function (state, memberId, material) {
+    var check = this.canSalvage(state, memberId, material);
+    if (!check.success) return check;
+    var info = MATERIALS[material];
+    var amount = info.min + Math.floor(Math.random() * (info.max - info.min + 1));
+    MemberSystem.consumeStamina(check.member, STAMINA_COST);
+    EconomySystem.spendMaterials(state, { food: FOOD_COST });
+    EconomySystem.addMaterial(state, material, amount);
+    getTracker(state).runs++;
+    return {
+      success: true,
+      member: check.member,
+      material: material,
+      materialName: info.name,
+      amount: amount,
+      staminaCost: STAMINA_COST,
+      foodCost: FOOD_COST,
+      remainingRuns: this.getRemainingRuns(state)
+    };
+  },
+
+  getRules: function () {
+    return { maxDailyRuns: MAX_DAILY_RUNS, foodCost: FOOD_COST, staminaCost: STAMINA_COST };
+  }
+};
+
+module.exports = SalvageSystem;
 
 };
 
@@ -3715,6 +4912,14 @@ var BuildingSystem = require('../systems/building');
 var BuildingData = require('../data/buildings');
 var MissionSystem = require('../systems/mission');
 var GachaSystem = require('../systems/gacha');
+var MerchantSystem = require('../systems/merchant');
+var ResidenceSystem = require('../systems/residence');
+var TreatmentSystem = require('../systems/treatment');
+var DefenseSystem = require('../systems/defense');
+var CanteenSystem = require('../systems/canteen');
+var WorkshopSystem = require('../systems/workshop');
+var EconomySystem = require('../systems/economy');
+var SalvageSystem = require('../systems/salvage');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
@@ -3764,6 +4969,19 @@ var SPECIALTY_NAMES = {
 
 var RARITY_BG = {
   N: '#555555', R: '#2A5EA8', SR: '#6E3B9E', SSR: '#C77E0A'
+};
+
+var MEMBER_STATUS_NAMES = {
+  idle: '空闲', mission: '任务中', guard: '守卫中',
+  injured: '受伤', growing: '成长中', resting: '休息中'
+};
+
+var INJURY_NAMES = { light: '轻伤', heavy: '重伤', infected: '感染' };
+var EQUIPMENT_BONUS_NAMES = { atk: '攻击', def: '防御', hp: '生命' };
+var MATERIAL_NAMES = {
+  wood: '木材', steel: '钢铁', cloth: '布料', food: '食物',
+  medkit: '医疗包', electronics: '电子元件',
+  lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币'
 };
 
 function drawRoundedImageCover(image, x, y, w, h, radius) {
@@ -3846,6 +5064,9 @@ function create(gameState) {
     registerBuildingRegions();
     registerNavRegions();
     registerSettingsButton();
+    if (MerchantSystem.isAvailable(state)) {
+      handleMerchant(0);
+    }
   }
 
   function onExit() {
@@ -4026,29 +5247,47 @@ function create(gameState) {
 
     // Specific building actions
     if (key === 'tent') {
-      var patients = (building.patients || []).length;
+      var patients = TreatmentSystem.getPatients(state).length;
       lines.push('治疗中: ' + patients + ' / ' + (levelData.treatSlots || 1));
+      buttons.push({ text: '管理治疗', callback: function () { handleTreatment(); } });
+    } else if (key === 'dormitory') {
+      lines.push('小队人数: ' + (state.members || []).length + ' / ' + ResidenceSystem.getCapacity(state));
+      lines.push('每晚恢复体力: ' + levelData.staminaRecovery);
     } else if (key === 'command') {
       var active = (state.activeMissions || []).length;
-      var slots = levelData.missionSlots || 1;
+      var slots = levelData.missionSlots || 5;
       lines.push('进行中: ' + active + ' / ' + slots);
+      lines.push('今日剩余任务: ' + MissionSystem.getAvailableMissions(state).length + ' / 3');
       buttons.push({ text: '派遣', callback: function () { handleMissionDispatch(); } });
     } else if (key === 'radio') {
-      buttons.push({ text: '招募(10💎)', callback: function () { handleGachaPull(); } });
+      var hasFreeRecruit = !!state.freeRecruit || GachaSystem.hasFreePull(state);
+      buttons.push({ text: hasFreeRecruit ? '免费单抽' : '单抽(10💎)', callback: function () {
+        handleGachaPull(1);
+      }});
+      buttons.push({ text: '十连(90💎)', callback: function () { handleGachaPull(10); } });
     } else if (key === 'canteen') {
-      lines.push('存粮: ' + (building.food || 0));
+      lines.push('库存食物: ' + (state.inventory && state.inventory.food || 0));
+      lines.push(state.lastMealDay === (state.day || 1) ? '今日已用餐' : '今日尚未用餐');
+      buttons.push({ text: '集体用餐', callback: function () { handleMeal(); } });
     } else if (key === 'tower') {
-      var guards = (building.guards || []).length;
-      lines.push('守卫: ' + guards + '人');
+      var guards = DefenseSystem.getGuards(state).length;
+      lines.push('守卫: ' + guards + ' / ' + DefenseSystem.getGuardCapacity(state));
+      lines.push('当前营地防御: ' + DefenseSystem.getDefenseTotal(state));
+      buttons.push({ text: '管理驻防', callback: function () { handleGuards(); } });
+    } else if (key === 'workshop') {
+      lines.push('已解锁图纸: ' + WorkshopSystem.getBlueprints(state).length);
+      buttons.push({ text: '制造', callback: function () { handleWorkshop(0); } });
+      if ((state.equipmentBag || []).length > 0) {
+        buttons.push({ text: '装备', callback: function () { handleEquipmentBag(0); } });
+      }
+    } else if (key === 'wall') {
+      lines.push('当前营地防御: ' + DefenseSystem.getDefenseTotal(state));
     }
 
-    // Upgrade button
-    if (level < 4 && BuildingSystem.canUpgrade(state, key)) {
-      var nextCost = data.levels[level + 1].cost;
-      buttons.push({ text: '升级(' + formatCost(nextCost) + ')', callback: function () {
-        BuildingSystem.upgrade(state, key);
-        Storage.save(state);
-      }});
+    if (level < 4) {
+      buttons.push({ text: '升级预览', callback: function () { showUpgradePreview(key); } });
+    } else {
+      lines.push('建筑已达到最高等级');
     }
 
     buttons.push({ text: '关闭' });
@@ -4057,6 +5296,487 @@ function create(gameState) {
       title: data.emoji + ' ' + data.name + ' Lv.' + level,
       message: lines.join('\n'),
       buttons: buttons
+    });
+  }
+
+  function getBuildingEffectLines(key, levelData) {
+    if (!levelData) return [];
+    if (key === 'tent') {
+      return [
+        '治疗床位: ' + levelData.treatSlots + '人',
+        '治疗速度: ' + Math.round(levelData.healSpeedMod * 100) + '% · 感染治疗: ' + (levelData.canTreatInfection ? '可用' : '不可用')
+      ];
+    }
+    if (key === 'dormitory') {
+      return [
+        '成员上限: ' + levelData.capacity + '人',
+        '每晚体力: +' + levelData.staminaRecovery + ' · 士气: +' + (levelData.moraleBonus || 0)
+      ];
+    }
+    if (key === 'command') {
+      return [
+        '同时任务: ' + levelData.missionSlots + '个 · 每日刷新: ' + levelData.dailyMissionCount + '个',
+        '高奖励概率: ' + Math.round(levelData.highRewardChance * 100) + '%'
+      ];
+    }
+    if (key === 'radio') {
+      return [
+        'SR概率: ' + Math.round(levelData.srRate * 100) + '% · SSR概率: ' + Math.round(levelData.ssrRate * 100) + '%',
+        '每日免费招募: ' + (levelData.freePull || 0) + '次'
+      ];
+    }
+    if (key === 'tower') {
+      return [
+        '守卫岗位: ' + levelData.guardSlots + '人 · 基础防御: ' + levelData.defense,
+        '守卫战力系数: ' + Math.round(levelData.guardPowerRate * 100) + '%'
+      ];
+    }
+    if (key === 'canteen') {
+      return [
+        '用餐体力: +' + levelData.mealStamina + ' · 士气: +' + levelData.mealMorale,
+        '临时战力: +' + Math.round(levelData.mealPower * 100) + '%'
+      ];
+    }
+    if (key === 'workshop') {
+      var tiers = { basic: '基础', medium: '中级', advanced: '高级', special: '特殊' };
+      return [
+        '制造等级: ' + (tiers[levelData.craftTier] || levelData.craftTier),
+        '强化: ' + (levelData.canEnhance ? '已解锁' : '未解锁') + ' · 升星: ' + (levelData.canStarUp ? '已解锁' : '未解锁')
+      ];
+    }
+    if (key === 'wall') {
+      return [
+        '基础防御: ' + levelData.defense,
+        '自动伤害: ' + (levelData.autoDamage ? '已启用' : '未启用')
+      ];
+    }
+    return [levelData.desc || ''];
+  }
+
+  function getBuildingEffectChanges(key, current, next) {
+    if (!current || !next) return [];
+    if (key === 'tent') {
+      return [
+        { label: '治疗床位', current: current.treatSlots + '人', next: next.treatSlots + '人' },
+        { label: '治疗速度', current: Math.round(current.healSpeedMod * 100) + '%', next: Math.round(next.healSpeedMod * 100) + '%' },
+        { label: '感染治疗', current: current.canTreatInfection ? '已解锁' : '未解锁', next: next.canTreatInfection ? '已解锁' : '未解锁' }
+      ];
+    }
+    if (key === 'dormitory') {
+      return [
+        { label: '成员上限', current: current.capacity + '人', next: next.capacity + '人' },
+        { label: '每晚体力', current: '+' + current.staminaRecovery, next: '+' + next.staminaRecovery },
+        { label: '每晚士气', current: '+' + (current.moraleBonus || 0), next: '+' + (next.moraleBonus || 0) }
+      ];
+    }
+    if (key === 'command') {
+      return [
+        { label: '同时任务', current: current.missionSlots + '个', next: next.missionSlots + '个' },
+        { label: '每日刷新', current: current.dailyMissionCount + '个', next: next.dailyMissionCount + '个' },
+        { label: '高奖励概率', current: Math.round(current.highRewardChance * 100) + '%', next: Math.round(next.highRewardChance * 100) + '%' }
+      ];
+    }
+    if (key === 'radio') {
+      return [
+        { label: 'SR概率', current: Math.round(current.srRate * 100) + '%', next: Math.round(next.srRate * 100) + '%' },
+        { label: 'SSR概率', current: Math.round(current.ssrRate * 100) + '%', next: Math.round(next.ssrRate * 100) + '%' },
+        { label: '每日免费招募', current: (current.freePull || 0) + '次', next: (next.freePull || 0) + '次' }
+      ];
+    }
+    if (key === 'tower') {
+      return [
+        { label: '守卫岗位', current: current.guardSlots + '人', next: next.guardSlots + '人' },
+        { label: '基础防御', current: current.defense, next: next.defense },
+        { label: '战力系数', current: Math.round(current.guardPowerRate * 100) + '%', next: Math.round(next.guardPowerRate * 100) + '%' }
+      ];
+    }
+    if (key === 'canteen') {
+      return [
+        { label: '用餐体力', current: '+' + current.mealStamina, next: '+' + next.mealStamina },
+        { label: '临时战力', current: '+' + Math.round(current.mealPower * 100) + '%', next: '+' + Math.round(next.mealPower * 100) + '%' },
+        { label: '用餐士气', current: '+' + current.mealMorale, next: '+' + next.mealMorale }
+      ];
+    }
+    if (key === 'workshop') {
+      var tiers = { basic: '基础', medium: '中级', advanced: '高级', special: '特殊' };
+      return [
+        { label: '制造等级', current: tiers[current.craftTier] || current.craftTier, next: tiers[next.craftTier] || next.craftTier },
+        { label: '装备强化', current: current.canEnhance ? '已解锁' : '未解锁', next: next.canEnhance ? '已解锁' : '未解锁' },
+        { label: '装备升星', current: current.canStarUp ? '已解锁' : '未解锁', next: next.canStarUp ? '已解锁' : '未解锁' }
+      ];
+    }
+    if (key === 'wall') {
+      return [
+        { label: '基础防御', current: current.defense, next: next.defense },
+        { label: '自动伤害', current: current.autoDamage ? '已启用' : '未启用', next: next.autoDamage ? '已启用' : '未启用' }
+      ];
+    }
+    return [{ label: '建筑效果', current: current.desc || '-', next: next.desc || '-' }];
+  }
+
+  function showUpgradePreview(key) {
+    var data = BuildingData[key];
+    var preview = BuildingSystem.getUpgradePreview(state, key);
+    if (!data || !preview) return;
+    if (preview.maxLevel || !preview.next) {
+      UI.showDialog({
+        title: data.emoji + ' ' + data.name,
+        message: '当前等级: Lv.' + preview.currentLevel + '\n建筑已达到最高等级。',
+        buttons: [{ text: '确定' }]
+      });
+      return;
+    }
+
+    var materials = [];
+    for (var m = 0; m < preview.materials.length; m++) {
+      var material = preview.materials[m];
+      materials.push({
+        material: material.material,
+        name: MATERIAL_NAMES[material.material] || material.material,
+        owned: material.owned,
+        required: material.required,
+        missing: material.missing
+      });
+    }
+
+    UI.showUpgradePanel({
+      title: data.emoji + ' ' + data.name + '升级预览',
+      currentLevel: preview.currentLevel,
+      nextLevel: preview.nextLevel,
+      materials: materials,
+      effects: getBuildingEffectChanges(key, preview.current, preview.next),
+      canUpgrade: preview.canUpgrade,
+      salvageRemaining: SalvageSystem.getRemainingRuns(state),
+      onUpgrade: function () { performBuildingUpgrade(key); },
+      onSalvage: function () {
+        if (SalvageSystem.getRemainingRuns(state) > 0) {
+          showSalvageMaterialSelect(key);
+          return;
+        }
+        UI.showDialog({
+          title: '♻️ 今日回收已完成',
+          message: '营地每天最多回收' + SalvageSystem.getRules().maxDailyRuns + '次材料。\n可通过指挥所任务继续获取升级材料。',
+          buttons: [
+            { text: '返回预览', callback: function () { showUpgradePreview(key); } },
+            { text: '关闭' }
+          ]
+        });
+      },
+      onSources: function () { showUpgradeMaterialSources(key); }
+    });
+  }
+
+  function performBuildingUpgrade(key) {
+    var data = BuildingData[key];
+    var upgraded = BuildingSystem.upgrade(state, key);
+    if (!upgraded) {
+      showUpgradePreview(key);
+      return;
+    }
+    if (key === 'workshop') WorkshopSystem.syncBlueprints(state);
+    Storage.save(state);
+    var level = BuildingSystem.getLevel(state, key);
+    var effects = getBuildingEffectLines(key, BuildingSystem.getData(key, level));
+    UI.showDialog({
+      title: data.emoji + ' 升级完成',
+      message: data.name + '已升至 Lv.' + level + '\n' + effects.join('\n'),
+      buttons: [{ text: '确定' }]
+    });
+  }
+
+  function showUpgradeMaterialSources(key) {
+    var lines = [
+      '木材、布料: 收集类任务、物资空投、营地回收',
+      '钢铁: 探索或歼灭任务、军事仓库、营地回收',
+      '电子元件: 困难探索或歼灭任务、营地回收',
+      '医疗包: 救援或探索任务、营地回收',
+      '',
+      '指挥所任务卡会显示具体奖励范围。'
+    ];
+    UI.showDialog({
+      title: '📦 升级材料来源',
+      message: lines.join('\n'),
+      buttons: [
+        { text: '返回预览', callback: function () { showUpgradePreview(key); } },
+        { text: '关闭' }
+      ]
+    });
+  }
+
+  function showSalvageMaterialSelect(key) {
+    var preview = BuildingSystem.getUpgradePreview(state, key);
+    var items = [];
+    if (!preview || !preview.materials) return;
+    for (var i = 0; i < preview.materials.length; i++) {
+      var material = preview.materials[i];
+      if (material.missing <= 0) continue;
+      var info = SalvageSystem.getMaterialInfo(material.material);
+      if (!info) continue;
+      items.push({
+        id: material.material,
+        value: material.material,
+        title: info.name,
+        badge: '缺' + material.missing,
+        badgeColor: COLORS.bloodRed,
+        subtitle: '库存 ' + material.owned + ' / 需求 ' + material.required,
+        lines: [
+          '预计获得 ' + info.min + '-' + info.max,
+          info.source,
+          '消耗 20体力 · 1食物'
+        ]
+      });
+    }
+    if (items.length === 0) {
+      showUpgradePreview(key);
+      return;
+    }
+    UI.showSelectionPanel({
+      title: '♻️ 营地材料回收',
+      items: items,
+      confirmText: '选择成员',
+      onConfirm: function (selected) {
+        showSalvageMemberSelect(key, selected[0].value);
+      }
+    });
+  }
+
+  function showSalvageMemberSelect(key, material) {
+    var candidates = SalvageSystem.getEligibleMembers(state);
+    if (candidates.length === 0) {
+      UI.showDialog({
+        title: '♻️ 营地回收',
+        message: '没有体力充足的空闲成员。',
+        buttons: [{ text: '返回预览', callback: function () { showUpgradePreview(key); } }]
+      });
+      return;
+    }
+    showMemberPicker('♻️ 选择回收成员', candidates, 0, function (member) {
+      var result = SalvageSystem.salvage(state, member.id, material);
+      if (result.success) Storage.save(state);
+      UI.showDialog({
+        title: '♻️ 回收结果',
+        message: result.success
+          ? member.name + '完成了材料回收。\n获得' + result.materialName + '×' + result.amount + '\n今日剩余回收' + result.remainingRuns + '次'
+          : result.reason,
+        buttons: [{ text: '返回升级', callback: function () { showUpgradePreview(key); } }]
+      });
+    });
+  }
+
+  function findMember(memberId) {
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].id === memberId || members[i].charId === memberId) return members[i];
+    }
+    return null;
+  }
+
+  function getMemberCard(member) {
+    var status = MEMBER_STATUS_NAMES[member.status || 'idle'] || member.status || '空闲';
+    var specialty = SPECIALTY_NAMES[member.specialty] || member.specialty || '无';
+    var equipment = member.equipment || {};
+    var weapon = equipment.weapon ? equipment.weapon.name : '无';
+    var armor = equipment.armor ? equipment.armor.name : '无';
+    if (member.injury) status += ' · ' + (INJURY_NAMES[member.injury] || member.injury);
+    return {
+      id: member.id,
+      value: member,
+      title: member.name,
+      badge: member.rarity || 'N',
+      badgeColor: RARITY_BG[member.rarity] || RARITY_BG.N,
+      subtitle: status + ' · ' + specialty,
+      lines: [
+        '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0),
+        '战力 ' + MemberSystem.getCombatPower(member, state),
+        '装备 ' + weapon + ' / ' + armor
+      ]
+    };
+  }
+
+  function getMemberCards(members) {
+    var items = [];
+    for (var i = 0; i < members.length; i++) items.push(getMemberCard(members[i]));
+    return items;
+  }
+
+  function showMemberPicker(title, members, index, onSelect) {
+    if (!members || members.length === 0) {
+      UI.showDialog({ title: title, message: '没有符合条件的成员。', buttons: [{ text: '确定' }] });
+      return;
+    }
+    UI.showSelectionPanel({
+      title: title,
+      items: getMemberCards(members),
+      confirmText: '选择',
+      onConfirm: function (selected) {
+        onSelect(selected[0].value);
+      }
+    });
+  }
+
+  function handleTreatment() {
+    var patients = TreatmentSystem.getPatients(state);
+    var patientMembers = [];
+    var candidates = [];
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if (patients.indexOf(members[i].id) !== -1) patientMembers.push(members[i]);
+      else if (members[i].injury && members[i].status !== 'mission' && members[i].status !== 'guard') candidates.push(members[i]);
+    }
+    var buttons = [];
+    if (candidates.length > 0 && patients.length < TreatmentSystem.getCapacity(state)) {
+      buttons.push({ text: '收治', callback: function () {
+        showMemberPicker('⛺ 选择患者', candidates, 0, function (member) {
+          var result = TreatmentSystem.admit(state, member.id);
+          Storage.save(state);
+          UI.showDialog({ title: '⛺ 帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
+        });
+      }});
+    }
+    if (patientMembers.length > 0) {
+      buttons.push({ text: '办理出院', callback: function () {
+        showMemberPicker('⛺ 选择出院成员', patientMembers, 0, function (member) {
+          TreatmentSystem.discharge(state, member.id);
+          Storage.save(state);
+          UI.showDialog({ title: '⛺ 帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
+        });
+      }});
+    }
+    buttons.push({ text: '关闭' });
+    UI.showDialog({
+      title: '⛺ 治疗管理',
+      message: '床位: ' + patients.length + '/' + TreatmentSystem.getCapacity(state) + '\n待治疗成员: ' + candidates.length,
+      buttons: buttons
+    });
+  }
+
+  function handleGuards() {
+    var guardIds = DefenseSystem.getGuards(state);
+    var eligible = [];
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if (guardIds.indexOf(members[i].id) !== -1 || MemberSystem.isAvailable(members[i])) eligible.push(members[i]);
+    }
+    UI.showSelectionPanel({
+      title: '🗼 驻防管理',
+      items: getMemberCards(eligible),
+      selectedIds: guardIds,
+      multiple: true,
+      minSelect: 0,
+      maxSelect: DefenseSystem.getGuardCapacity(state),
+      confirmText: '保存驻防',
+      onConfirm: function (selected) {
+        var nextIds = [];
+        for (var i = 0; i < selected.length; i++) nextIds.push(selected[i].id);
+        for (var g = 0; g < guardIds.length; g++) {
+          if (nextIds.indexOf(guardIds[g]) === -1) DefenseSystem.removeGuard(state, guardIds[g]);
+        }
+        for (var n = 0; n < nextIds.length; n++) {
+          if (guardIds.indexOf(nextIds[n]) === -1) DefenseSystem.assignGuard(state, nextIds[n]);
+        }
+        Storage.save(state);
+        UI.showDialog({
+          title: '🗼 驻防已更新',
+          message: '守卫: ' + nextIds.length + '/' + DefenseSystem.getGuardCapacity(state) + '\n营地防御: ' + DefenseSystem.getDefenseTotal(state),
+          buttons: [{ text: '确定' }]
+        });
+      }
+    });
+  }
+
+  function handleMeal() {
+    var result = CanteenSystem.serveMeal(state);
+    if (result.success) Storage.save(state);
+    var message = result.success
+      ? result.diners + '名成员完成用餐，消耗' + result.food + '份食物。\n体力、士气和战斗力获得临时提升。'
+      : result.reason;
+    UI.showDialog({ title: '🍲 食堂', message: message, buttons: [{ text: '确定' }] });
+  }
+
+  function handleWorkshop(index) {
+    var blueprints = WorkshopSystem.getBlueprints(state);
+    if (blueprints.length === 0) {
+      UI.showDialog({ title: '🔨 工坊', message: '当前没有已解锁图纸。', buttons: [{ text: '确定' }] });
+      return;
+    }
+    var items = [];
+    for (var i = 0; i < blueprints.length; i++) {
+      var canCraft = WorkshopSystem.canCraft(state, blueprints[i].id);
+      items.push({
+        id: blueprints[i].id,
+        value: blueprints[i],
+        title: blueprints[i].name,
+        badge: 'Lv.' + blueprints[i].workshopLevel,
+        badgeColor: Renderer.COLORS.militaryGreen,
+        subtitle: canCraft ? '材料充足' : '材料不足',
+        lines: ['消耗 ' + formatCost(blueprints[i].cost)],
+        disabled: !canCraft,
+        disabledReason: '制造材料不足'
+      });
+    }
+    UI.showSelectionPanel({
+      title: '🔨 工坊制造',
+      items: items,
+      confirmText: '制造',
+      onConfirm: function (selected) {
+        var blueprint = selected[0].value;
+        var crafted = WorkshopSystem.craft(state, blueprint.id);
+        Storage.save(state);
+        UI.showDialog({
+          title: '🔨 制造完成',
+          message: crafted ? '获得: ' + (crafted.name || blueprint.name) : '制造失败',
+          buttons: [{ text: '继续制造', callback: function () { handleWorkshop(0); } }]
+        });
+      }
+    });
+  }
+
+  function handleEquipmentBag(index) {
+    var bag = state.equipmentBag || [];
+    if (bag.length === 0) {
+      UI.showDialog({ title: '🧰 装备', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
+      return;
+    }
+    var equipmentItems = [];
+    for (var b = 0; b < bag.length; b++) {
+      var bagItem = bag[b];
+      var bonusParts = [];
+      var bonusKeys = Object.keys(bagItem.bonus || {});
+      for (var k = 0; k < bonusKeys.length; k++) {
+        bonusParts.push((EQUIPMENT_BONUS_NAMES[bonusKeys[k]] || bonusKeys[k]) + '+' + bagItem.bonus[bonusKeys[k]]);
+      }
+      var ammoLine = bagItem.firearm ? '弹药 ' + (state.inventory[bagItem.ammoType] || 0) : '无需弹药';
+      equipmentItems.push({
+        id: bagItem.instanceId || bagItem.id + '_' + b,
+        value: bagItem,
+        title: bagItem.name,
+        badge: bagItem.tier || 'N',
+        badgeColor: RARITY_BG[bagItem.tier] || RARITY_BG.N,
+        subtitle: bagItem.desc || '',
+        lines: [bonusParts.join('  '), ammoLine]
+      });
+    }
+    UI.showSelectionPanel({
+      title: '🧰 装备选择',
+      items: equipmentItems,
+      confirmText: '分配装备',
+      onConfirm: function (selected) {
+        var item = selected[0].value;
+        var slot = item.type === 'armor' || item.id.indexOf('arm_') === 0 ? 'armor' : 'weapon';
+        var equipmentCandidates = [];
+        var members = state.members || [];
+        for (var i = 0; i < members.length; i++) {
+          if (members[i].status !== 'mission') equipmentCandidates.push(members[i]);
+        }
+        showMemberPicker('🧰 分配' + item.name, equipmentCandidates, 0, function (member) {
+          var removed = EconomySystem.removeItem(state, item.instanceId || item.id);
+          if (!removed) return;
+          var previous = MemberSystem.equipItem(member, removed, slot);
+          if (previous) EconomySystem.addItem(state, previous);
+          Storage.save(state);
+          UI.showDialog({ title: '🧰 装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
+        });
+      }
     });
   }
 
@@ -4070,24 +5790,47 @@ function create(gameState) {
     showMissionSelect(missions);
   }
 
-  function showMissionSelect(missions) {
-    var lines = [];
-    var buttons = [];
-    var maxShow = Math.min(missions.length, 3);
-    for (var i = 0; i < maxShow; i++) {
-      var m = missions[i];
-      lines.push((i + 1) + '. ' + m.name + ' (难度:' + m.difficulty + ')');
-      lines.push('   ' + m.desc);
+  function formatMissionRewards(rewards) {
+    var parts = [];
+    var keys = Object.keys(rewards || {});
+    for (var i = 0; i < keys.length; i++) {
+      var range = rewards[keys[i]];
+      var amount = Array.isArray(range) ? range[0] + '-' + range[1] : range;
+      parts.push((MATERIAL_NAMES[keys[i]] || keys[i]) + amount);
     }
-    for (var i = 0; i < maxShow; i++) {
-      (function(mission) {
-        buttons.push({ text: mission.name, callback: function() {
-          showMemberSelect(mission, []);
-        }});
-      })(missions[i]);
+    return parts.join(' · ');
+  }
+
+  function showMissionSelect(missions, index) {
+    var items = [];
+    for (var i = 0; i < missions.length; i++) {
+      var difficulty = MissionSystem.getDifficultyLabel(missions[i].difficulty);
+      items.push({
+        id: missions[i].offerId || missions[i].id,
+        value: missions[i],
+        title: missions[i].name,
+        badge: difficulty,
+        badgeColor: missions[i].difficulty === 'hard' || missions[i].difficulty === 'extreme'
+          ? Renderer.COLORS.bloodRed : Renderer.COLORS.militaryGreen,
+        subtitle: MissionSystem.getTypeLabel(missions[i].type) + '任务',
+        lines: [
+          '耗时 ' + missions[i].durationDays + '天  建议战力 ' + missions[i].requiredPower,
+          '奖励 ' + formatMissionRewards(missions[i].rewards),
+          missions[i].desc
+        ]
+      });
     }
-    buttons.push({ text: '取消' });
-    UI.showDialog({ title: '📋 选择任务', message: lines.join('\n'), buttons: buttons });
+    UI.showSelectionPanel({
+      title: '📋 今日任务',
+      items: items,
+      columns: 1,
+      pageSize: 3,
+      cardHeight: 270,
+      confirmText: '选择任务',
+      onConfirm: function (selected) {
+        showMemberSelect(selected[0].value, []);
+      }
+    });
   }
 
   function showMemberSelect(mission, selectedIds) {
@@ -4096,7 +5839,7 @@ function create(gameState) {
       var m = state.members[i];
       var isIdle = !m.status || m.status === 'idle';
       var isAvail = MemberSystem.isAvailable(m);
-      if (isIdle && isAvail && selectedIds.indexOf(m.id) === -1) {
+      if (isIdle && isAvail) {
         idleMembers.push(m);
       }
     }
@@ -4105,77 +5848,53 @@ function create(gameState) {
       return;
     }
 
-    var lines = ['任务: ' + mission.name, '难度: ' + mission.difficulty, ''];
-    if (selectedIds.length > 0) {
-      var names = [];
-      for (var i = 0; i < selectedIds.length; i++) {
-        for (var j = 0; j < state.members.length; j++) {
-          if (state.members[j].id === selectedIds[i]) {
-            names.push(state.members[j].name);
-            break;
-          }
-        }
+    UI.showSelectionPanel({
+      title: '📋 ' + mission.name,
+      items: getMemberCards(idleMembers),
+      selectedIds: selectedIds,
+      multiple: true,
+      maxSelect: 4,
+      confirmText: '选择补给',
+      onConfirm: function (selected) {
+        var memberIds = [];
+        for (var i = 0; i < selected.length; i++) memberIds.push(selected[i].id);
+        showSupplySelect(mission, memberIds);
       }
-      lines.push('已选: ' + names.join('、'));
-      lines.push('');
-    }
-    lines.push('选择队员:');
-
-    var buttons = [];
-    var maxShow = Math.min(idleMembers.length, 3);
-    for (var i = 0; i < maxShow; i++) {
-      (function(member) {
-        var cp = MemberSystem.getCombatPower(member);
-        buttons.push({
-          text: member.name + '(' + cp + ')',
-          callback: function() {
-            var newSelected = selectedIds.slice();
-            newSelected.push(member.id);
-            if (newSelected.length < 4 && idleMembers.length > 1) {
-              showMemberConfirm(mission, newSelected);
-            } else {
-              doDispatch(mission, newSelected);
-            }
-          }
-        });
-      })(idleMembers[i]);
-    }
-    buttons.push({ text: '取消' });
-    UI.showDialog({ title: '📋 选择队员', message: lines.join('\n'), buttons: buttons });
-  }
-
-  function showMemberConfirm(mission, selectedIds) {
-    var names = [];
-    var totalPower = 0;
-    for (var i = 0; i < selectedIds.length; i++) {
-      for (var j = 0; j < state.members.length; j++) {
-        if (state.members[j].id === selectedIds[i]) {
-          names.push(state.members[j].name);
-          totalPower += MemberSystem.getCombatPower(state.members[j]);
-          break;
-        }
-      }
-    }
-    var lines = [
-      '任务: ' + mission.name,
-      '队伍: ' + names.join('、'),
-      '总战力: ' + totalPower,
-      '',
-      '继续添加队员还是出发？'
-    ];
-    UI.showDialog({
-      title: '📋 确认派遣',
-      message: lines.join('\n'),
-      buttons: [
-        { text: '出发', callback: function() { doDispatch(mission, selectedIds); } },
-        { text: '加人', callback: function() { showMemberSelect(mission, selectedIds); } },
-        { text: '取消' }
-      ]
     });
   }
 
-  function doDispatch(mission, memberIds) {
-    var result = MissionSystem.dispatch(state, mission.id, memberIds);
+  function showSupplySelect(mission, memberIds) {
+    var plans = MissionSystem.getSupplyPlans();
+    var items = [];
+    for (var i = 0; i < plans.length; i++) {
+      items.push({
+        id: plans[i].id,
+        value: plans[i],
+        title: plans[i].name + '补给',
+        badge: '🎒',
+        badgeColor: Renderer.COLORS.militaryGreen,
+        subtitle: '消耗 ' + formatCost(plans[i].costs),
+        lines: [
+          '战力加成 ' + Math.round((plans[i].powerBonus || 0) * 100) + '%',
+          '危险降低 ' + Math.round((plans[i].encounterReduction || 0) * 100) + '%'
+        ]
+      });
+    }
+    UI.showSelectionPanel({
+      title: '🎒 任务补给',
+      items: items,
+      columns: 1,
+      pageSize: 3,
+      cardHeight: 250,
+      confirmText: '确认派遣',
+      onConfirm: function (selected) {
+        doDispatch(mission, memberIds, selected[0].id);
+      }
+    });
+  }
+
+  function doDispatch(mission, memberIds, supplyPlanId) {
+    var result = MissionSystem.dispatch(state, mission.offerId || mission.id, memberIds, supplyPlanId);
     if (result && result.success) {
       Storage.save(state);
       var names = [];
@@ -4189,7 +5908,7 @@ function create(gameState) {
       }
       UI.showDialog({
         title: '📋 派遣成功',
-        message: names.join('、') + ' 已出发执行\n' + mission.name + '！',
+        message: names.join('、') + ' 已出发执行\n' + mission.name + '！\n预计耗时: ' + mission.durationDays + '天',
         buttons: [{ text: '确定' }]
       });
     } else {
@@ -4201,19 +5920,85 @@ function create(gameState) {
     }
   }
 
-  function handleGachaPull() {
-    if (state.gems < 10) {
-      UI.showDialog({ title: '📡 电台', message: '宝石不足(需要10💎)', buttons: [{ text: '确定' }] });
+  function handleGachaPull(count) {
+    count = count === 10 ? 10 : 1;
+    var hasMissionRecruit = count === 1 && !!state.freeRecruit;
+    var hasDailyRecruit = count === 1 && GachaSystem.hasFreePull(state);
+    var cost = count === 10 ? 90 : 10;
+    if (!hasMissionRecruit && !hasDailyRecruit && state.gems < cost) {
+      UI.showDialog({ title: '📡 电台', message: '宝石不足(需要' + cost + '💎)', buttons: [{ text: '确定' }] });
       return;
     }
-    var results = GachaSystem.pull(state, 1);
-    if (!results || results.length === 0) {
+
+    var results = null;
+    if (hasMissionRecruit) {
+      results = [GachaSystem.useMissionRecruit(state)];
+    } else if (hasDailyRecruit) {
+      results = [GachaSystem.useFreePull(state)];
+    } else {
+      results = GachaSystem.pull(state, count);
+    }
+    if (!results || results.length === 0 || !results[0]) {
       UI.showDialog({ title: '📡 电台', message: '招募失败', buttons: [{ text: '确定' }] });
       return;
     }
-    var result = results[0];
     Storage.save(state);
-    showGachaReveal(result);
+    showGachaResults(results, 0);
+  }
+
+  function findNextMerchantItem(shop, startIndex) {
+    if (!shop || shop.length === 0) return -1;
+    for (var offset = 0; offset < shop.length; offset++) {
+      var index = (startIndex + offset) % shop.length;
+      if (!shop[index].sold) return index;
+    }
+    return -1;
+  }
+
+  function handleMerchant(startIndex) {
+    var shop = state.merchantShop || [];
+    if (shop.length === 0) shop = MerchantSystem.generateShop(state);
+
+    var index = findNextMerchantItem(shop, startIndex || 0);
+    if (index === -1) {
+      MerchantSystem.dismiss(state);
+      Storage.save(state);
+      UI.showDialog({ title: '🧳 流浪商人', message: '商品已经售罄。', buttons: [{ text: '确定' }] });
+      return;
+    }
+
+    var entry = shop[index];
+    var item = entry.item;
+    var remaining = 0;
+    for (var i = 0; i < shop.length; i++) {
+      if (!shop[i].sold) remaining++;
+    }
+
+    var lines = [
+      '金币: ' + (state.money || 0),
+      '商品: ' + item.name,
+      '价格: ' + entry.price + '金币',
+      '剩余商品: ' + remaining
+    ];
+    var buttons = [];
+    if (MerchantSystem.canBuy(state, index)) {
+      buttons.push({ text: '购买', callback: function () {
+        MerchantSystem.buy(state, index);
+        Storage.save(state);
+        handleMerchant(index + 1);
+      }});
+    }
+    if (remaining > 1) {
+      buttons.push({ text: '下一件', callback: function () {
+        handleMerchant(index + 1);
+      }});
+    }
+    buttons.push({ text: '离开', callback: function () {
+      MerchantSystem.dismiss(state);
+      Storage.save(state);
+    }});
+
+    UI.showDialog({ title: '🧳 流浪商人', message: lines.join('\n'), buttons: buttons });
   }
 
   function findCharacterById(charId) {
@@ -4224,7 +6009,16 @@ function create(gameState) {
     return null;
   }
 
-  function showGachaReveal(result) {
+  function showGachaResults(results, index) {
+    var current = index || 0;
+    var isLast = current >= results.length - 1;
+    var label = isLast ? '完成' : '下一个 ' + (current + 1) + '/' + results.length;
+    showGachaReveal(results[current], function () {
+      if (!isLast) showGachaResults(results, current + 1);
+    }, label);
+  }
+
+  function showGachaReveal(result, onClose, actionLabel) {
     closeTeamOverlay();
     closeGachaOverlay();
 
@@ -4253,14 +6047,17 @@ function create(gameState) {
       baseStats: baseStats,
       power: power,
       duplicate: !!result.duplicate,
+      capacityFull: !!result.capacityFull,
       fragments: result.fragments || 0,
-      charId: charId
+      charId: charId,
+      actionLabel: actionLabel || '收下'
     };
 
     Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, function() {});
     Input.addTouchRegion('dialog_btn_gacha_ok', DW / 2 - 80, Renderer.designHeight - 220, 160, 64, function() {
       if (!gachaRevealState || gachaRevealState.phase !== 'reveal') return;
       closeGachaOverlay();
+      if (onClose) onClose();
     });
 
     gachaOverlayRender = function() {
@@ -4329,7 +6126,8 @@ function create(gameState) {
       Renderer.drawText('战力: ' + gachaRevealState.power, panelX + 300, statY + 76, { fontSize: 24, color: COLORS.amber, bold: true });
 
       if (gachaRevealState.duplicate) {
-        Renderer.drawText('重复角色：转化碎片 +' + gachaRevealState.fragments, cx, statY + 136, {
+        var fragmentReason = gachaRevealState.capacityFull ? '宿舍已满' : '重复角色';
+        Renderer.drawText(fragmentReason + '：转化碎片 +' + gachaRevealState.fragments, cx, statY + 136, {
           fontSize: 22, color: COLORS.bloodRed, align: 'center', bold: true
         });
       } else {
@@ -4345,7 +6143,7 @@ function create(gameState) {
       }
 
       Renderer.drawRoundRect(cx - 80, Renderer.designHeight - 220, 160, 64, 10, COLORS.bloodRed, null);
-      Renderer.drawText('收下', cx, Renderer.designHeight - 188, {
+      Renderer.drawText(gachaRevealState.actionLabel, cx, Renderer.designHeight - 188, {
         fontSize: 30, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
       });
     };
@@ -4354,14 +6152,10 @@ function create(gameState) {
   }
 
   function formatCost(cost) {
-    var COST_NAMES = {
-      wood: '木材', steel: '钢铁', cloth: '布料',
-      food: '食物', medkit: '医疗包', electronics: '电子元件'
-    };
     var parts = [];
     var keys = Object.keys(cost);
     for (var i = 0; i < keys.length; i++) {
-      var label = COST_NAMES[keys[i]] || keys[i];
+      var label = MATERIAL_NAMES[keys[i]] || keys[i];
       parts.push(label + '×' + cost[keys[i]]);
     }
     return parts.join(' ');
@@ -4382,11 +6176,6 @@ function create(gameState) {
     if (page < 0) page = 0;
     if (page >= totalPages) page = totalPages - 1;
 
-    var STATUS_NAMES = {
-      idle: '空闲', mission: '任务中', guard: '守卫中',
-      injured: '受伤', growing: '成长中', resting: '休息中'
-    };
-    var INJURY_NAMES = { light: '轻伤', heavy: '重伤', infected: '感染' };
     var SPECIALTY_NAMES = {
       warrior: '战斗', doctor: '医疗', artisan: '工匠',
       scout: '侦察', chef: '烹饪', leader: '领导',
@@ -4420,7 +6209,7 @@ function create(gameState) {
       Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 16, COLORS.bgDeep, COLORS.panelBorder);
 
       // Title
-      Renderer.drawText('小队（' + members.length + '人）',
+      Renderer.drawText('小队（' + members.length + '/' + ResidenceSystem.getCapacity(state) + '人）',
         DW / 2, panelY + 36, { fontSize: 28, color: COLORS.white, align: 'center', bold: true });
 
       for (var i = 0; i < pageMembers.length; i++) {
@@ -4465,7 +6254,7 @@ function create(gameState) {
         var normalizedStatus = m.status || 'idle';
         if (hasInjury) normalizedStatus = 'injured';
         if (!hasInjury && normalizedStatus === 'injured') normalizedStatus = 'idle';
-        var sText = STATUS_NAMES[normalizedStatus] || normalizedStatus || '空闲';
+        var sText = MEMBER_STATUS_NAMES[normalizedStatus] || normalizedStatus || '空闲';
         if (hasInjury) sText += '（' + (INJURY_NAMES[m.injury] || m.injury) + '）';
         var sColor = normalizedStatus === 'idle' ? '#4CAF50' : (hasInjury ? '#F44336' : '#FFC107');
         Renderer.drawText('状态:' + sText + '  体力:' + Math.floor(m.stamina || 0) + '/100  士气:' + Math.floor(m.morale || 0) + '/100', ix, cy + 14 + rowH, {
@@ -4473,8 +6262,8 @@ function create(gameState) {
         });
 
         // Row 3: Combat stats
-        var es = MemberSystem.getEffectiveStats(m);
-        var cp = MemberSystem.getCombatPower(m);
+        var es = MemberSystem.getEffectiveStats(m, state);
+        var cp = MemberSystem.getCombatPower(m, state);
         Renderer.drawText('攻:' + es.atk + '  防:' + es.def + '  血:' + es.hp + '  战力:' + cp, ix, cy + 14 + rowH * 2, {
           fontSize: 17, color: COLORS.grayLight
         });
@@ -4551,7 +6340,8 @@ function create(gameState) {
   function handleBag() {
     var MATERIAL_NAMES = {
       wood: '🪵木材', steel: '⚙️钢铁', cloth: '🧵布料',
-      food: '🍖食物', medkit: '💊医疗包', electronics: '📱电子元件'
+      food: '🍖食物', medkit: '💊医疗包', electronics: '📱电子元件',
+      lightAmmo: '🔸轻型子弹', rifleAmmo: '🔹步枪子弹'
     };
     var inv = state.inventory || {};
     var keys = Object.keys(inv);
@@ -4564,6 +6354,7 @@ function create(gameState) {
         lines.push(label + ': ' + inv[keys[i]]);
       }
     }
+    lines.push('🧰装备: ' + (state.equipmentBag || []).length + '件');
     if (lines.length === 2 && keys.length === 0) {
       lines.push('背包空空如也...');
     }

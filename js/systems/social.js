@@ -1,5 +1,6 @@
 var Characters = require('../data/characters');
 var MemberSystem = require('./member');
+var ResidenceSystem = require('./residence');
 
 var RARITY_ORDER = ['N', 'R', 'SR', 'SSR'];
 var MARRIAGE_AFFINITY = 100;
@@ -106,6 +107,7 @@ var SocialSystem = {
   processBirth: function (gameState, mother) {
     ensureRelationships(mother);
     if (!mother.relationships.pregnant) return null;
+    if (!ResidenceSystem.canRecruit(gameState)) return null;
 
     var members = gameState.members || [];
     var father = null;

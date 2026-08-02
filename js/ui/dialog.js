@@ -17,6 +17,27 @@ function clearButtons() {
   state.buttonIds = [];
 }
 
+function getButtonLayout(panelX, panelY, panelW, panelH, btnCount) {
+  var columns = btnCount <= 3 ? Math.max(1, btnCount) : 2;
+  var rows = Math.ceil(btnCount / columns);
+  var gapX = 16;
+  var gapY = 14;
+  var btnH = 64;
+  var btnW = Math.min(200, (panelW - 40 - (columns - 1) * gapX) / columns);
+  var gridW = columns * btnW + (columns - 1) * gapX;
+  var gridH = rows * btnH + (rows - 1) * gapY;
+  return {
+    columns: columns,
+    rows: rows,
+    gapX: gapX,
+    gapY: gapY,
+    btnW: btnW,
+    btnH: btnH,
+    startX: panelX + (panelW - gridW) / 2,
+    startY: panelY + panelH - gridH - 30
+  };
+}
+
 var Dialog = {
   show: function(opts) {
     clearButtons();
@@ -30,7 +51,8 @@ var Dialog = {
     var msgLines = state.message ? state.message.split('\n') : [];
     var lineH = 30;
     var msgH = Math.max(80, msgLines.length * lineH + 40);
-    var panelH = Math.min(800, 100 + msgH + 100); // title + message + buttons
+    var btnRows = state.buttons.length <= 3 ? 1 : Math.ceil(state.buttons.length / 2);
+    var panelH = Math.min(900, 100 + msgH + 100 + (btnRows - 1) * 78);
 
     // Full-screen overlay to block clicks on scene behind
     Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, function () {});
@@ -45,19 +67,17 @@ var Dialog = {
     state._panelX = panelX;
     state._panelY = panelY;
 
-    var btnCount = state.buttons.length;
-    var btnW = btnCount > 0 ? Math.min(200, (panelW - 40 - (btnCount - 1) * 20) / btnCount) : 0;
-    var btnH = 70;
-    var btnY = panelY + panelH - btnH - 30;
-    var totalBtnW = btnCount * btnW + (btnCount - 1) * 20;
-    var btnStartX = panelX + (panelW - totalBtnW) / 2;
+    var layout = getButtonLayout(panelX, panelY, panelW, panelH, state.buttons.length);
 
     for (var i = 0; i < state.buttons.length; i++) {
       var id = 'dialog_btn_' + i + '_' + Date.now();
-      var bx = btnStartX + i * (btnW + 20);
+      var column = i % layout.columns;
+      var row = Math.floor(i / layout.columns);
+      var bx = layout.startX + column * (layout.btnW + layout.gapX);
+      var by = layout.startY + row * (layout.btnH + layout.gapY);
       state.buttonIds.push(id);
       (function(btnDef, btnId) {
-        Input.addTouchRegion(btnId, bx, btnY, btnW, btnH, function() {
+        Input.addTouchRegion(btnId, bx, by, layout.btnW, layout.btnH, function() {
           if (state.visible) {
             Dialog.hide();
             if (btnDef.callback) btnDef.callback();
@@ -111,23 +131,25 @@ var Dialog = {
     var btnCount = state.buttons.length;
     if (btnCount === 0) return;
 
-    var btnW = Math.min(200, (panelW - 40 - (btnCount - 1) * 20) / btnCount);
-    var btnH = 70;
-    var btnY = panelY + panelH - btnH - 30;
-    var totalBtnW = btnCount * btnW + (btnCount - 1) * 20;
-    var btnStartX = panelX + (panelW - totalBtnW) / 2;
+    var layout = getButtonLayout(panelX, panelY, panelW, panelH, btnCount);
 
     for (var i = 0; i < state.buttons.length; i++) {
       var btn = state.buttons[i];
-      var bx = btnStartX + i * (btnW + 20);
+      var column = i % layout.columns;
+      var row = Math.floor(i / layout.columns);
+      var bx = layout.startX + column * (layout.btnW + layout.gapX);
+      var by = layout.startY + row * (layout.btnH + layout.gapY);
       var bgColor = btn.color || Renderer.COLORS.bloodRed;
-      Renderer.drawRoundRect(bx, btnY, btnW, btnH, 8, bgColor, null);
-      Renderer.drawText(btn.text || '', bx + btnW / 2, btnY + btnH / 2, {
-        fontSize: 24,
+      var buttonText = btn.text || '';
+      var fontSize = buttonText.length > 10 ? 18 : (buttonText.length > 7 ? 20 : 24);
+      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 8, bgColor, null);
+      Renderer.drawText(buttonText, bx + layout.btnW / 2, by + layout.btnH / 2, {
+        fontSize: fontSize,
         color: Renderer.COLORS.white,
         align: 'center',
         baseline: 'middle',
-        bold: true
+        bold: true,
+        maxWidth: layout.btnW - 16
       });
     }
   },

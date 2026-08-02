@@ -45,7 +45,7 @@ var CombatSystem = {
 
   calculateInjuries: function(members, battleResult) {
     var injuries = [];
-    if (battleResult === 'great_victory') return injuries;
+    if (!members || members.length === 0 || battleResult === 'great_victory') return injuries;
 
     var pool = members.slice();
     if (battleResult === 'narrow_victory') {

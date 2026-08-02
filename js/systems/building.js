@@ -40,6 +40,51 @@ var BuildingSystem = {
     return this._hasResources(gameState, data.cost);
   },
 
+  getUpgradePreview: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return null;
+    var currentLevel = this.getLevel(gameState, key);
+    var nextLevel = currentLevel + 1;
+    if (currentLevel < 1 || nextLevel > MAX_LEVEL) {
+      return {
+        key: key,
+        currentLevel: currentLevel,
+        nextLevel: null,
+        current: currentLevel > 0 ? building.levels[currentLevel] : null,
+        next: null,
+        cost: null,
+        materials: [],
+        canUpgrade: false,
+        maxLevel: currentLevel >= MAX_LEVEL
+      };
+    }
+    var next = building.levels[nextLevel];
+    var cost = next && next.cost || {};
+    var inventory = gameState.inventory || {};
+    var materials = [];
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      var owned = inventory[keys[i]] || 0;
+      materials.push({
+        material: keys[i],
+        required: cost[keys[i]],
+        owned: owned,
+        missing: Math.max(0, cost[keys[i]] - owned)
+      });
+    }
+    return {
+      key: key,
+      currentLevel: currentLevel,
+      nextLevel: nextLevel,
+      current: building.levels[currentLevel],
+      next: next,
+      cost: cost,
+      materials: materials,
+      canUpgrade: this._hasResources(gameState, cost),
+      maxLevel: false
+    };
+  },
+
   upgrade: function (gameState, key) {
     var building = BuildingData[key];
     if (!building) return false;

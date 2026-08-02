@@ -1,7 +1,7 @@
 var LEGACY_SAVE_KEY = 'saveData';
 var SAVE_KEY_PREFIX = 'saveData_slot_';
 var MAX_SAVE_SLOTS = 3;
-var CURRENT_VERSION = '1.0';
+var CURRENT_VERSION = '2.0';
 
 function getDefaultState() {
   return {
@@ -27,9 +27,16 @@ function getDefaultState() {
       food: 20,
       medkit: 1,
       electronics: 0,
+      lightAmmo: 0,
+      rifleAmmo: 0,
     },
     equipmentBag: [],
+    unlockedBlueprints: ['bp_club', 'bp_bow', 'bp_light_ammo'],
     activeMissions: [],
+    dailyMissions: [],
+    missionRefreshDay: 0,
+    lastMealDay: 0,
+    salvage: { day: 0, runs: 0 },
     merchantAvailable: false,
     merchantShop: [],
     gacha: {
@@ -163,7 +170,9 @@ function getSaveSlots() {
 }
 
 function migrate(state) {
-  if (!state || !state.version) return state;
+  if (!state || typeof state !== 'object') return getDefaultState();
+  mergeMissing(state, getDefaultState());
+
   var buildingKeys = ['tent', 'dormitory', 'command', 'radio', 'tower', 'canteen', 'workshop', 'wall'];
   if (!state.buildings) state.buildings = {};
   for (var i = 0; i < buildingKeys.length; i++) {
@@ -176,6 +185,13 @@ function migrate(state) {
 
   var members = state.members || [];
   for (var j = 0; j < members.length; j++) {
+    if (!members[j].id) members[j].id = members[j].charId;
+    if (!members[j].equipment) members[j].equipment = { weapon: null, armor: null };
+    if (!members[j].relationships) {
+      members[j].relationships = { spouse: null, children: [], affinity: {} };
+    }
+    if (typeof members[j].stamina !== 'number') members[j].stamina = 100;
+    if (typeof members[j].morale !== 'number') members[j].morale = 80;
     if (members[j].injury) {
       members[j].status = 'injured';
     } else if (!members[j].status || members[j].status === 'injured') {
@@ -183,7 +199,37 @@ function migrate(state) {
     }
   }
 
+  var activeMissions = state.activeMissions || [];
+  for (var k = 0; k < activeMissions.length; k++) {
+    if (typeof activeMissions[k].remainingDays !== 'number') activeMissions[k].remainingDays = 1;
+    if (!activeMissions[k].supplies) activeMissions[k].supplies = {};
+  }
+
+  state.version = CURRENT_VERSION;
+
   return state;
+}
+
+function mergeMissing(target, defaults) {
+  var keys = Object.keys(defaults);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var defaultValue = defaults[key];
+    if (typeof target[key] === 'undefined' || target[key] === null) {
+      target[key] = cloneValue(defaultValue);
+    } else if (isPlainObject(target[key]) && isPlainObject(defaultValue)) {
+      mergeMissing(target[key], defaultValue);
+    }
+  }
+}
+
+function isPlainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function cloneValue(value) {
+  if (!value || typeof value !== 'object') return value;
+  return JSON.parse(JSON.stringify(value));
 }
 
 module.exports = {

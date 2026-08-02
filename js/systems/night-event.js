@@ -1,11 +1,13 @@
 var CombatSystem = require('./combat');
-var BuildingSystem = require('./building');
 var MemberSystem = require('./member');
 var EconomySystem = require('./economy');
 var SocialSystem = require('./social');
 var MissionSystem = require('./mission');
+var ResidenceSystem = require('./residence');
+var TreatmentSystem = require('./treatment');
+var DefenseSystem = require('./defense');
+var CanteenSystem = require('./canteen');
 var Events = require('../data/events');
-var MissionData = require('../data/missions');
 var Storage = require('../core/storage');
 
 function pick(arr) {
@@ -29,7 +31,7 @@ var NightEventSystem = {
       attackPower = Math.floor(attackPower * 5);
       log.push('⚠️ 超级尸潮来袭！！！');
     }
-    var defenseTotal = BuildingSystem.getDefenseTotal(state);
+    var defenseTotal = DefenseSystem.getDefenseTotal(state);
     var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower);
 
     for (var i = 0; i < defenseResult.log.length; i++) {
@@ -51,10 +53,14 @@ var NightEventSystem = {
     }
 
     // 3. Food consumption
-    var foodResult = EconomySystem.consumeFood(state, members.length);
+    var campMemberCount = 0;
+    for (var cm = 0; cm < members.length; cm++) {
+      if (members[cm].status !== 'mission') campMemberCount++;
+    }
+    var foodResult = EconomySystem.consumeFood(state, campMemberCount);
     log.push('');
     if (foodResult.fed) {
-      log.push('消耗了' + members.length + '份食物，所有人吃饱了。');
+      log.push('营地消耗了' + campMemberCount + '份食物。');
     } else {
       log.push('食物不足！缺少' + foodResult.shortage + '份，所有人士气下降。');
       for (var i = 0; i < members.length; i++) {
@@ -63,57 +69,16 @@ var NightEventSystem = {
       events.push({ type: 'food_shortage', shortage: foodResult.shortage });
     }
 
-    // 4. Stamina recovery for dormitory residents
-    var staminaAmt = BuildingSystem.getStaminaRecovery(state);
-    if (staminaAmt > 0) {
-      var dormCap = BuildingSystem.getDormCapacity(state);
-      var recovered = 0;
-      for (var i = 0; i < members.length && recovered < dormCap; i++) {
-        if (!members[i].injury && members[i].status !== 'guard') {
-          MemberSystem.recoverStamina(members[i], staminaAmt);
-          recovered++;
-        }
-      }
-      if (recovered > 0) {
-        log.push(recovered + '名成员在宿舍休息，恢复了' + staminaAmt + '点体力。');
-      }
+    // 4. Dormitory recovery
+    var residenceResult = ResidenceSystem.recoverAtNight(state);
+    if (residenceResult.recovered > 0) {
+      log.push(residenceResult.recovered + '名成员在宿舍休息，恢复了' + residenceResult.stamina + '点体力。');
     }
 
-    // 5. Heal check for tent patients
-    var treatSlots = BuildingSystem.getTreatSlots(state);
-    if (treatSlots > 0) {
-      var healed = 0;
-      for (var i = 0; i < members.length && healed < treatSlots; i++) {
-        if (members[i].injury) {
-          if (members[i].injury === 'light') {
-            MemberSystem.healMember(members[i]);
-            log.push(members[i].name + '的轻伤已经痊愈。');
-            healed++;
-          } else if (members[i].injury === 'heavy') {
-            if (!members[i].healProgress) members[i].healProgress = 0;
-            members[i].healProgress++;
-            if (members[i].healProgress >= 3) {
-              MemberSystem.healMember(members[i]);
-              members[i].healProgress = 0;
-              log.push(members[i].name + '的重伤经过治疗已经痊愈。');
-            } else {
-              log.push(members[i].name + '的重伤正在恢复中（' + members[i].healProgress + '/3）。');
-            }
-            healed++;
-          } else if (members[i].injury === 'infected') {
-            if (!members[i].healProgress) members[i].healProgress = 0;
-            members[i].healProgress++;
-            if (members[i].healProgress >= 5) {
-              MemberSystem.healMember(members[i]);
-              members[i].healProgress = 0;
-              log.push(members[i].name + '的感染已被治愈！');
-            } else {
-              log.push(members[i].name + '正在接受感染治疗（' + members[i].healProgress + '/5）。');
-            }
-            healed++;
-          }
-        }
-      }
+    // 5. Tent treatment
+    var treatmentLogs = TreatmentSystem.processNight(state);
+    for (var tl = 0; tl < treatmentLogs.length; tl++) {
+      log.push(treatmentLogs[tl]);
     }
 
     // 6. Social updates
@@ -138,26 +103,24 @@ var NightEventSystem = {
       }
     }
 
-    // 7. Guard stamina penalty
-    for (var i = 0; i < members.length; i++) {
-      if (members[i].status === 'guard') {
-        MemberSystem.consumeStamina(members[i], 30);
-        log.push(members[i].name + '值夜班守卫，消耗30点体力。');
-      }
+    // 7. Guard shift
+    var guardLogs = DefenseSystem.processGuardShift(state);
+    for (var gl = 0; gl < guardLogs.length; gl++) {
+      log.push(guardLogs[gl]);
     }
 
     // 8. Resolve active missions
     var activeMissions = MissionSystem.getActiveMissions(state).slice();
     for (var i = 0; i < activeMissions.length; i++) {
       var activeMission = activeMissions[i];
-      var missionName = '未知任务';
-      for (var mi = 0; mi < MissionData.length; mi++) {
-        if (MissionData[mi].id === activeMission.missionId) {
-          missionName = MissionData[mi].name;
-          break;
-        }
+      var missionName = activeMission.mission && activeMission.mission.name || activeMission.missionId || '未知任务';
+      var progress = MissionSystem.advanceMissionDay(state, activeMission);
+      if (!progress.completed) {
+        log.push('【任务进行中: ' + missionName + '】剩余' + progress.remainingDays + '天。');
+        events.push({ type: 'mission_progress', id: activeMission.missionId, remainingDays: progress.remainingDays });
+        continue;
       }
-      var missionResult = MissionSystem.resolveMission(state, activeMission);
+      var missionResult = progress.result;
       if (missionResult && missionResult.log) {
         log.push('');
         log.push('【任务完成: ' + missionName + '】');
@@ -170,6 +133,7 @@ var NightEventSystem = {
 
     // 9. Increment day
     state.day = day + 1;
+    CanteenSystem.clearMealBuffs(state);
     if (state.stats) {
       state.stats.maxSurvivalDays = Math.max(state.stats.maxSurvivalDays || 0, state.day);
     }

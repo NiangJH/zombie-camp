@@ -50,7 +50,7 @@ var EconomySystem = {
   removeItem: function (gameState, itemId) {
     if (!gameState.equipmentBag) return null;
     for (var i = 0; i < gameState.equipmentBag.length; i++) {
-      if (gameState.equipmentBag[i].id === itemId) {
+      if (gameState.equipmentBag[i].id === itemId || gameState.equipmentBag[i].instanceId === itemId) {
         return gameState.equipmentBag.splice(i, 1)[0];
       }
     }

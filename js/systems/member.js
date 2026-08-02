@@ -1,5 +1,4 @@
 var Characters = require('../data/characters');
-var Items = require('../data/items');
 
 var SPECIALTY_BONUS = {
   warrior:  { label: '战斗专精', combatAtkPercent: 15 },
@@ -47,18 +46,20 @@ var MemberSystem = {
     };
   },
 
-  getEffectiveStats: function (member) {
+  getEffectiveStats: function (member, gameState) {
     var base = member.baseStats || member.stats || { atk: 10, def: 10, hp: 50 };
     var stats = {
-      atk: base.atk || 10,
-      def: base.def || 10,
-      hp: base.hp || 50
+      atk: typeof base.atk === 'number' ? base.atk : 10,
+      def: typeof base.def === 'number' ? base.def : 10,
+      hp: typeof base.hp === 'number' ? base.hp : 50
     };
 
+    var equipment = member.equipment || {};
     var slots = ['weapon', 'armor'];
     for (var s = 0; s < slots.length; s++) {
-      var item = member.equipment[slots[s]];
+      var item = equipment[slots[s]];
       if (item && item.bonus) {
+        if (item.firearm && (!gameState || !gameState.inventory || !gameState.inventory[item.ammoType])) continue;
         var keys = Object.keys(item.bonus);
         for (var k = 0; k < keys.length; k++) {
           stats[keys[k]] = (stats[keys[k]] || 0) + item.bonus[keys[k]];
@@ -69,13 +70,15 @@ var MemberSystem = {
     return stats;
   },
 
-  getCombatPower: function (member) {
-    var s = this.getEffectiveStats(member);
-    return s.atk + s.def + Math.floor(s.hp / 5);
+  getCombatPower: function (member, gameState) {
+    var s = this.getEffectiveStats(member, gameState);
+    var power = s.atk + s.def + Math.floor(s.hp / 5);
+    return Math.floor(power * (1 + (member.mealPowerBonus || 0)));
   },
 
   equipItem: function (member, item, slot) {
     if (slot !== 'weapon' && slot !== 'armor') return null;
+    if (!member.equipment) member.equipment = { weapon: null, armor: null };
     var previous = member.equipment[slot];
     member.equipment[slot] = item;
     return previous;
@@ -83,6 +86,7 @@ var MemberSystem = {
 
   unequipItem: function (member, slot) {
     if (slot !== 'weapon' && slot !== 'armor') return null;
+    if (!member.equipment) member.equipment = { weapon: null, armor: null };
     var item = member.equipment[slot];
     member.equipment[slot] = null;
     return item;
@@ -91,6 +95,7 @@ var MemberSystem = {
   applyInjury: function (member, type) {
     if (type !== 'light' && type !== 'heavy' && type !== 'infected') return;
     member.injury = type;
+    member.status = 'injured';
     if (type === 'light') {
       member.stamina = Math.max(0, member.stamina - 20);
     } else if (type === 'heavy') {
@@ -134,10 +139,10 @@ var MemberSystem = {
     return SPECIALTY_BONUS[specialty] || null;
   },
 
-  getTeamPower: function (members) {
+  getTeamPower: function (members, gameState) {
     var total = 0;
     for (var i = 0; i < members.length; i++) {
-      total += this.getCombatPower(members[i]);
+      total += this.getCombatPower(members[i], gameState);
     }
     return total;
   }

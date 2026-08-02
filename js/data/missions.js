@@ -1,51 +1,62 @@
 module.exports = [
   {
-    id: 'search_easy', type: 'search', name: '搜索附近街区', difficulty: 'easy',
-    requiredPower: 50, staminaCost: 30, unlockDay: 1,
-    rewards: { wood: [5, 10], food: [3, 5], money: [10, 30] },
-    encounterRate: 0.3, enemyPower: 40,
-    desc: '在营地附近的街区搜寻物资'
+    id: 'search_easy', type: 'collect', name: '搜索附近街区', difficulty: 'easy', durationDays: 1,
+    requiredPower: 45, staminaCost: 20, rewards: { wood: [6, 12], food: [4, 8], money: [15, 30] },
+    encounterRate: 0.25, enemyPower: 35, desc: '收集木材与食物'
   },
   {
-    id: 'search_normal', type: 'search', name: '探索废弃超市', difficulty: 'normal',
-    requiredPower: 100, staminaCost: 40, unlockDay: 3, unlockCommandLevel: 1,
-    rewards: { wood: [10, 20], steel: [3, 5], cloth: [3, 5], money: [30, 60] },
-    encounterRate: 0.5, enemyPower: 80,
-    desc: '超市里或许还有不少物资'
+    id: 'collect_farm', type: 'collect', name: '清理废弃农场', difficulty: 'easy', durationDays: 1,
+    requiredPower: 55, staminaCost: 22, rewards: { food: [8, 14], cloth: [2, 5], money: [10, 25] },
+    encounterRate: 0.28, enemyPower: 42, desc: '收集食物和布料'
   },
   {
-    id: 'search_hard', type: 'search', name: '突入军事仓库', difficulty: 'hard',
-    requiredPower: 200, staminaCost: 50, unlockDay: 7, unlockCommandLevel: 2,
-    rewards: { steel: [10, 15], electronics: [2, 3], money: [60, 100] },
-    encounterRate: 0.7, enemyPower: 180,
-    desc: '军事仓库里有高级物资，但也很危险'
+    id: 'rescue_house', type: 'rescue', name: '营救受困住户', difficulty: 'easy', durationDays: 1,
+    requiredPower: 60, staminaCost: 25, rewards: { medkit: [1, 2], money: [20, 35] },
+    encounterRate: 0.32, enemyPower: 48, specialReward: 'free_recruit', desc: '救出被困的幸存者'
   },
   {
-    id: 'search_extreme', type: 'search', name: '深入地下实验室', difficulty: 'extreme',
-    requiredPower: 350, staminaCost: 60, unlockDay: 15, unlockCommandLevel: 3,
-    rewards: { steel: [15, 25], electronics: [5, 8], medkit: [2, 4], money: [100, 200] },
-    encounterRate: 0.85, enemyPower: 320,
-    desc: '传闻地下有个废弃的研究所'
+    id: 'explore_market', type: 'explore', name: '探索废弃超市', difficulty: 'normal', durationDays: 2,
+    requiredPower: 95, staminaCost: 35, rewards: { food: [12, 22], steel: [3, 7], money: [35, 65] },
+    encounterRate: 0.45, enemyPower: 80, desc: '深入超市搜索稀缺资源'
   },
   {
-    id: 'special_survivor', type: 'special', name: '幸存者求援', difficulty: 'normal',
-    requiredPower: 80, staminaCost: 35, unlockDay: 5,
-    rewards: { money: [20, 40] }, specialReward: 'free_recruit',
-    encounterRate: 0.4, enemyPower: 70,
-    desc: '收到无线电求救信号'
+    id: 'rescue_station', type: 'rescue', name: '车站救援行动', difficulty: 'normal', durationDays: 2,
+    requiredPower: 110, staminaCost: 38, rewards: { cloth: [6, 10], medkit: [1, 3], money: [40, 75] },
+    encounterRate: 0.50, enemyPower: 92, specialReward: 'free_recruit', desc: '响应车站的求救信号'
   },
   {
-    id: 'special_convoy', type: 'special', name: '商队护送', difficulty: 'hard',
-    requiredPower: 180, staminaCost: 45, unlockDay: 10,
-    rewards: { money: [200, 400] },
-    encounterRate: 0.6, enemyPower: 160,
-    desc: '帮流浪商队护送物资换取报酬'
+    id: 'eliminate_block', type: 'eliminate', name: '肃清商业街', difficulty: 'normal', durationDays: 2,
+    requiredPower: 120, staminaCost: 40, rewards: { steel: [5, 9], money: [55, 90] },
+    encounterRate: 0.70, enemyPower: 105, desc: '歼灭盘踞商业街的尸群'
   },
   {
-    id: 'special_base', type: 'special', name: '军事基地探索', difficulty: 'extreme',
-    requiredPower: 300, staminaCost: 55, unlockDay: 10,
-    rewards: { steel: [20, 30], electronics: [8, 12], money: [150, 300] },
-    encounterRate: 0.8, enemyPower: 280,
-    desc: '高风险高回报的军事基地'
+    id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [3, 7], medkit: [2, 4], money: [90, 150] },
+    encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
+  },
+  {
+    id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [14, 24], rifleAmmo: [6, 15], money: [80, 140] },
+    encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
+  },
+  {
+    id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [10, 18], electronics: [2, 5], money: [110, 180] },
+    encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
+  },
+  {
+    id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [25, 40], electronics: [8, 14], money: [180, 300] },
+    encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
+  },
+  {
+    id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 350, staminaCost: 65, rewards: { food: [25, 40], medkit: [4, 8], money: [200, 320] },
+    encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
+  },
+  {
+    id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [22, 36], electronics: [10, 16], money: [240, 380] },
+    encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
   }
 ];

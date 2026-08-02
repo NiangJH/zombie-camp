@@ -10,11 +10,11 @@ module.exports = {
     { id: 'wpn_006', name: '匕首', tier: 'R', bonus: { atk: 10, def: 3 }, desc: '近身格斗利器' },
     // Tier 3 - SR
     { id: 'wpn_007', name: '武士刀', tier: 'SR', bonus: { atk: 22 }, desc: '锋利无比的冷兵器' },
-    { id: 'wpn_008', name: '改装步枪', tier: 'SR', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
+    { id: 'wpn_008', name: '改装步枪', tier: 'SR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
     { id: 'wpn_009', name: '战斧', tier: 'SR', bonus: { atk: 25, hp: 20 }, desc: '劈僵尸如砍瓜切菜' },
     // Tier 4 - SSR
-    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', bonus: { atk: 40 }, desc: '制式军用武器' },
-    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
+    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 40 }, desc: '制式军用武器' },
+    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
     { id: 'wpn_012', name: '电锯', tier: 'SSR', bonus: { atk: 45, hp: 30 }, desc: '暴力美学的终极体现' }
   ],
 
