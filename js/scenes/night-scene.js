@@ -22,10 +22,10 @@ function create(gameState, nightResult) {
     Input.clearAllRegions();
 
     textBox = UI.showTextBox({
-      x: 50,
-      y: 400,
-      w: 650,
-      h: 700,
+      x: 24,
+      y: 304,
+      w: 702,
+      h: 820,
       lines: lines,
       onComplete: function () {
         showContinue = true;
@@ -55,49 +55,48 @@ function create(gameState, nightResult) {
   }
 
   function renderBackground() {
-    Renderer.fillRect(0, 0, DW, DH, '#0a0a1a');
-
-    Renderer.drawText('🌙', DW - 100, 60, {
-      fontSize: 60, align: 'center'
-    });
-
-    for (var i = 0; i < 12; i++) {
+    Renderer.fillGradientRect(0, 0, DW, DH, '#151c1b', '#050707');
+    for (var i = 0; i < 24; i++) {
       var sx = Math.floor(((i * 137 + 53) % DW));
-      var sy = Math.floor(((i * 89 + 31) % 300) + 20);
-      Renderer.drawText('✦', sx, sy, {
-        fontSize: 12, color: 'rgba(255,255,255,0.3)'
-      });
+      var sy = Math.floor(((i * 89 + 31) % 920) + 20);
+      Renderer.drawLine([{ x: sx, y: sy }, { x: sx - 30, y: sy + 72 }], 'rgba(149,174,171,0.14)', 2);
     }
+    Renderer.fillRect(0, 0, 8, DH, COLORS.danger);
   }
 
   function renderTitle() {
-    var title = '【第' + (result.nightDay || state.day) + '天 夜间报告】';
-    Renderer.drawPanel(30, 300, DW - 60, 80, {
-      bg: 'rgba(10, 10, 30, 0.8)',
-      border: COLORS.bloodRed,
-      title: title,
-      titleSize: 32,
-      titleColor: COLORS.bloodRed
+    Renderer.drawText('NIGHT WATCH / INCIDENT LOG', 24, 42, {
+      fontSize: 17, color: COLORS.amber, bold: true
+    });
+    Renderer.drawText('第' + (result.nightDay || state.day) + '夜报告', 24, 86, {
+      fontSize: 46, color: COLORS.white, bold: true
+    });
+    Renderer.drawText('防线结算 · 物资消耗 · 成员状态 · 远征进度', 24, 154, {
+      fontSize: 20, color: COLORS.grayLight
+    });
+    Renderer.drawRoundRect(24, 214, 702, 66, 5, 'rgba(201,81,61,0.14)', 'rgba(201,81,61,0.55)');
+    Renderer.drawText('所有夜间事件已写入营地档案', 48, 247, {
+      fontSize: 20, color: COLORS.grayLight, baseline: 'middle'
     });
   }
 
   function renderContinueButton() {
-    var btnX = DW / 2 - 150;
-    var btnY = DH - 160;
-    var btnW = 300;
-    var btnH = 80;
+    var btnX = 24;
+    var btnY = DH - 118;
+    var btnW = 702;
+    var btnH = 72;
 
-    Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 16, COLORS.militaryGreen, COLORS.amber);
-    Renderer.drawText('☀️ 天亮了，继续', btnX + btnW / 2, btnY + btnH / 2, {
-      fontSize: 28, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+    Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
+    Renderer.drawText('进入第' + state.day + '天', btnX + btnW / 2, btnY + btnH / 2, {
+      fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
   }
 
   function registerContinueButton() {
-    var btnX = DW / 2 - 150;
-    var btnY = DH - 160;
-    var btnW = 300;
-    var btnH = 80;
+    var btnX = 24;
+    var btnY = DH - 118;
+    var btnW = 702;
+    var btnH = 72;
 
     Input.addTouchRegion('night_continue', btnX, btnY, btnW, btnH, function () {
       if (StorySystem.isGameComplete(state)) {

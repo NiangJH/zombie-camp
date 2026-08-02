@@ -106,17 +106,22 @@ var Dialog = {
     Renderer.drawPanel(panelX, panelY, panelW, panelH, {
       bg: Renderer.COLORS.panelBg,
       border: Renderer.COLORS.panelBorder,
-      radius: 12,
-      title: state.title,
-      titleSize: 30,
-      titleColor: Renderer.COLORS.white
+      radius: 6
+    });
+    Renderer.fillRect(panelX, panelY, 6, panelH, Renderer.COLORS.danger);
+    Renderer.fillRect(panelX + 6, panelY + 76, panelW - 6, 1, 'rgba(174,157,111,0.24)');
+    Renderer.drawText('FIELD CONSOLE', panelX + 28, panelY + 14, {
+      fontSize: 13, color: Renderer.COLORS.amber, bold: true
+    });
+    Renderer.drawText(state.title, panelX + 28, panelY + 36, {
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: panelW - 56
     });
 
     // Render message with multiline support
     if (state.message) {
       var msgLines = state.message.split('\n');
       var lineH = 30;
-      var startY = panelY + 100;
+      var startY = panelY + 104;
       for (var i = 0; i < msgLines.length; i++) {
         Renderer.drawText(msgLines[i], panelX + 30, startY + i * lineH, {
           fontSize: 22,
@@ -139,10 +144,12 @@ var Dialog = {
       var row = Math.floor(i / layout.columns);
       var bx = layout.startX + column * (layout.btnW + layout.gapX);
       var by = layout.startY + row * (layout.btnH + layout.gapY);
-      var bgColor = btn.color || Renderer.COLORS.bloodRed;
+      var isSecondary = i > 0 || btn.text === '关闭' || btn.text === '取消' || btn.text === '返回';
+      var bgColor = btn.color || (isSecondary ? Renderer.COLORS.surfaceRaised : Renderer.COLORS.danger);
       var buttonText = btn.text || '';
       var fontSize = buttonText.length > 10 ? 18 : (buttonText.length > 7 ? 20 : 24);
-      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 8, bgColor, null);
+      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 5, bgColor,
+        isSecondary ? 'rgba(174,157,111,0.34)' : null);
       Renderer.drawText(buttonText, bx + layout.btnW / 2, by + layout.btnH / 2, {
         fontSize: fontSize,
         color: Renderer.COLORS.white,

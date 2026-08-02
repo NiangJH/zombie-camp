@@ -1,15 +1,19 @@
 const COLORS = {
-  bgDark: '#1a1a2e',
-  bgDeep: '#16213e',
-  bloodRed: '#e94560',
-  militaryGreen: '#4a7c59',
-  amber: '#f5a623',
-  white: '#ffffff',
-  grayLight: '#cccccc',
-  grayMid: '#888888',
-  grayDark: '#333333',
-  panelBg: 'rgba(22, 33, 62, 0.9)',
-  panelBorder: 'rgba(233, 69, 96, 0.6)',
+  bgDark: '#0d100f',
+  bgDeep: '#151b18',
+  bloodRed: '#c9513d',
+  militaryGreen: '#526c4f',
+  amber: '#d4a44d',
+  white: '#f0ede3',
+  grayLight: '#c5c3b9',
+  grayMid: '#777b74',
+  grayDark: '#2a2f2c',
+  surface: '#1b221f',
+  surfaceRaised: '#232b27',
+  success: '#6f9870',
+  danger: '#c9513d',
+  panelBg: 'rgba(24, 31, 28, 0.97)',
+  panelBorder: 'rgba(174, 157, 111, 0.52)',
 };
 
 const DESIGN_WIDTH = 750;
@@ -45,6 +49,14 @@ function fillRect(x, y, w, h, color) {
   ctx.fillRect(s(x), s(y), s(w), s(h));
 }
 
+function fillGradientRect(x, y, w, h, topColor, bottomColor) {
+  const gradient = ctx.createLinearGradient(0, s(y), 0, s(y + h));
+  gradient.addColorStop(0, topColor);
+  gradient.addColorStop(1, bottomColor);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(s(x), s(y), s(w), s(h));
+}
+
 function drawText(text, x, y, options) {
   const opts = options || {};
   const fontSize = opts.fontSize || 28;
@@ -63,6 +75,54 @@ function drawText(text, x, y, options) {
 function drawImage(image, x, y, w, h) {
   if (!image) return;
   ctx.drawImage(image, s(x), s(y), s(w), s(h));
+}
+
+function drawCircle(x, y, radius, fillColor, strokeColor, lineWidth) {
+  ctx.beginPath();
+  ctx.arc(s(x), s(y), s(radius), 0, Math.PI * 2);
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = s(lineWidth || 2);
+    ctx.stroke();
+  }
+}
+
+function drawLine(points, color, lineWidth) {
+  if (!points || points.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(s(points[0].x), s(points[0].y));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(s(points[i].x), s(points[i].y));
+  }
+  ctx.strokeStyle = color || COLORS.white;
+  ctx.lineWidth = s(lineWidth || 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function drawPolygon(points, fillColor, strokeColor, lineWidth) {
+  if (!points || points.length < 3) return;
+  ctx.beginPath();
+  ctx.moveTo(s(points[0].x), s(points[0].y));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(s(points[i].x), s(points[i].y));
+  }
+  ctx.closePath();
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = s(lineWidth || 2);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
 }
 
 function drawRoundRect(x, y, w, h, radius, fillColor, strokeColor) {
@@ -121,8 +181,12 @@ module.exports = {
   s: s,
   clear: clear,
   fillRect: fillRect,
+  fillGradientRect: fillGradientRect,
   drawText: drawText,
   drawImage: drawImage,
+  drawCircle: drawCircle,
+  drawLine: drawLine,
+  drawPolygon: drawPolygon,
   drawRoundRect: drawRoundRect,
   drawPanel: drawPanel,
 };

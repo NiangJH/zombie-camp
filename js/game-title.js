@@ -2,6 +2,7 @@ var Renderer = require('./core/renderer');
 var Input = require('./core/input');
 var Storage = require('./core/storage');
 var GameLoop = require('./core/game-loop');
+var CampVisuals = require('./ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
@@ -22,10 +23,10 @@ function createTitleScene() {
     },
 
     _setupButtons: function () {
-      var btnW = 360;
-      var btnH = 80;
+      var btnW = 640;
+      var btnH = 76;
       var btnX = (DW - btnW) / 2;
-      var startY = hasSave ? 700 : 780;
+      var startY = hasSave ? 890 : 980;
 
       if (hasSave) {
         Input.addTouchRegion('btn_continue', btnX, startY, btnW, btnH, function () {
@@ -43,14 +44,14 @@ function createTitleScene() {
         });
       }
 
-      Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 100 : 0), btnW, btnH, function () {
+      Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 92 : 0), btnW, btnH, function () {
         var gameState = Storage.getDefaultState();
         var CampScene = require('./scenes/camp-scene');
         GameLoop.replaceScene(CampScene.create(gameState));
       });
 
       if (hasSave) {
-        Input.addTouchRegion('btn_delete', btnX, startY + 200, btnW, btnH, function () {
+        Input.addTouchRegion('btn_delete', btnX, startY + 184, btnW, btnH, function () {
           var SaveSlotsScene = require('./scenes/save-slots-scene');
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'delete',
@@ -69,54 +70,54 @@ function createTitleScene() {
 
     render: function () {
       Renderer.clear();
-      Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
-      Renderer.fillRect(0, 0, DW, 4, COLORS.bloodRed);
+      CampVisuals.drawTitleArtwork();
 
-      Renderer.drawText('守夜人：黎明之前', DW / 2, 330, {
-        fontSize: 60, color: COLORS.bloodRed, align: 'center', bold: true,
+      Renderer.drawText('BLACK RAIN / CAMP 07', 46, 54, {
+        fontSize: 18, color: COLORS.amber, bold: true
       });
-      Renderer.drawText('末日生存营地经营', DW / 2, 430, {
-        fontSize: 28, color: COLORS.grayLight, align: 'center',
+      Renderer.drawText('守夜人', 46, 105, {
+        fontSize: 64, color: COLORS.white, bold: true
+      });
+      Renderer.drawText('黎明之前', 46, 182, {
+        fontSize: 38, color: COLORS.danger, bold: true
+      });
+      Renderer.drawText('黑雨后的第七处幸存者营地', 48, 245, {
+        fontSize: 23, color: COLORS.grayLight
       });
 
-      var btnW = 360;
-      var btnH = 80;
+      Renderer.drawRoundRect(46, 704, 658, 62, 4, 'rgba(15,19,17,0.84)', 'rgba(212,164,77,0.45)');
+      Renderer.drawText('守住物资 · 派遣小队 · 熬过每一个夜晚', DW / 2, 735, {
+        fontSize: 22, color: COLORS.grayLight, align: 'center', baseline: 'middle'
+      });
+
+      var btnW = 640;
+      var btnH = 76;
       var btnX = (DW - btnW) / 2;
-      var startY = hasSave ? 700 : 780;
+      var startY = hasSave ? 890 : 980;
 
       if (hasSave) {
-        Renderer.drawRoundRect(btnX, startY, btnW, btnH, 12, COLORS.bloodRed, null);
-        Renderer.drawText('继续游戏', DW / 2, startY + btnH / 2, {
-          fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
-        });
+        drawTitleButton(btnX, startY, btnW, btnH, '继续驻守', '载入已有营地', COLORS.danger, COLORS.white);
 
         var count = 0;
         for (var i = 0; i < slotSummaries.length; i++) {
           if (slotSummaries[i].hasSave) count++;
         }
-        Renderer.drawText('已有存档：' + count + '/' + Storage.maxSaveSlots + ' 个档位', DW / 2, startY - 20, {
-          fontSize: 20, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText('营地档案 ' + count + '/' + Storage.maxSaveSlots, btnX, startY - 34, {
+          fontSize: 18, color: COLORS.grayMid
         });
       }
 
-      var newY = startY + (hasSave ? 100 : 0);
-      Renderer.drawRoundRect(btnX, newY, btnW, btnH, 12,
-        hasSave ? null : COLORS.bloodRed,
-        hasSave ? COLORS.amber : null);
-      Renderer.drawText('开始新游戏', DW / 2, newY + btnH / 2, {
-        fontSize: 34, color: hasSave ? COLORS.amber : COLORS.white, align: 'center', baseline: 'middle', bold: true,
-      });
+      var newY = startY + (hasSave ? 92 : 0);
+      drawTitleButton(btnX, newY, btnW, btnH, '建立新营地', '从黑雨第一天开始',
+        hasSave ? COLORS.surfaceRaised : COLORS.danger, hasSave ? COLORS.amber : COLORS.white);
 
       if (hasSave) {
-        var delY = startY + 200;
-        Renderer.drawRoundRect(btnX, delY, btnW, btnH, 12, null, COLORS.grayMid);
-        Renderer.drawText('删除存档', DW / 2, delY + btnH / 2, {
-          fontSize: 30, color: COLORS.grayMid, align: 'center', baseline: 'middle',
-        });
+        var delY = startY + 184;
+        drawTitleButton(btnX, delY, btnW, btnH, '管理营地档案', '读取或删除存档', COLORS.surface, COLORS.grayLight);
       }
 
-      Renderer.drawText('v0.1.0', DW / 2, DH - 60, {
-        fontSize: 20, color: COLORS.grayMid, align: 'center',
+      Renderer.drawText('PROTOTYPE 0.2 / LOCAL OUTPOST', 46, DH - 44, {
+        fontSize: 16, color: COLORS.grayMid
       });
     },
 
@@ -129,6 +130,17 @@ function createTitleScene() {
   };
 
   return scene;
+}
+
+function drawTitleButton(x, y, w, h, title, subtitle, fill, textColor) {
+  Renderer.drawRoundRect(x, y, w, h, 6, fill, 'rgba(174,157,111,0.42)');
+  Renderer.fillRect(x, y, 6, h, textColor === COLORS.white ? COLORS.amber : COLORS.grayMid);
+  Renderer.drawText(title, x + 28, y + 15, {
+    fontSize: 25, color: textColor, bold: true, maxWidth: 280
+  });
+  Renderer.drawText(subtitle, x + w - 26, y + 25, {
+    fontSize: 18, color: COLORS.grayLight, align: 'right', maxWidth: 260
+  });
 }
 
 module.exports = {

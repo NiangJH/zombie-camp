@@ -19,9 +19,9 @@ var TextBox = {
     var visible = false;
     var tapId = 'textbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
-    var lineHeight = 36;
-    var padding = 20;
-    var fontSize = 24;
+    var lineHeight = 31;
+    var padding = 24;
+    var fontSize = 20;
 
     Input.addTouchRegion(tapId, x, y, w, h, function() {
       if (!visible) return;
@@ -67,14 +67,17 @@ var TextBox = {
       render: function() {
         if (!visible || lines.length === 0) return;
 
-        Renderer.drawRoundRect(x, y, w, h, 8, 'rgba(10,10,15,0.92)', Renderer.COLORS.militaryGreen);
+        Renderer.drawRoundRect(x, y, w, h, 6, 'rgba(20,26,23,0.98)', Renderer.COLORS.panelBorder);
+        Renderer.fillRect(x, y, 6, h, Renderer.COLORS.danger);
 
         var textX = x + padding;
         var textY = y + padding + fontSize;
         var maxWidth = w - padding * 2;
 
         var endLine = complete ? lines.length - 1 : currentLine;
-        for (var i = 0; i <= endLine && i < lines.length; i++) {
+        var maxVisibleLines = Math.max(1, Math.floor((h - padding * 2 - 44) / lineHeight));
+        var startLine = Math.max(0, endLine - maxVisibleLines + 1);
+        for (var i = startLine; i <= endLine && i < lines.length; i++) {
           var displayText;
           if (i < currentLine || complete) {
             displayText = lines[i];
@@ -82,9 +85,9 @@ var TextBox = {
             displayText = lines[i].substring(0, currentChar);
           }
 
-          var textColor = (i % 2 === 0) ? Renderer.COLORS.militaryGreen : Renderer.COLORS.amber;
+          var textColor = (i % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
 
-          Renderer.drawText(displayText, textX, textY + i * lineHeight, {
+          Renderer.drawText(displayText, textX, textY + (i - startLine) * lineHeight, {
             fontSize: fontSize,
             color: textColor,
             align: 'left',
@@ -98,7 +101,7 @@ var TextBox = {
           if (blinkOn) {
             var cursorLine = currentLine;
             var partialText = lines[cursorLine].substring(0, currentChar);
-            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + cursorLine * lineHeight, {
+            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + (cursorLine - startLine) * lineHeight, {
               fontSize: fontSize,
               color: Renderer.COLORS.amber,
               align: 'left',

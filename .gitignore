@@ -1,0 +1,20 @@
+# IDE metadata
+.idea/
+.vscode/
+
+# Dependencies and generated reports
+node_modules/
+coverage/
+dist/
+
+# Logs and local overrides
+*.log
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

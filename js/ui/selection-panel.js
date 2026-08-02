@@ -149,9 +149,10 @@ function drawButton(x, y, w, h, text, color, enabled) {
 
 function drawCard(item, rect) {
   var selected = contains(state.selectedIds, item.id);
-  var bg = item.disabled ? 'rgba(35,35,48,0.92)' : (selected ? 'rgba(74,124,89,0.42)' : 'rgba(22,33,62,0.96)');
-  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? '#68b684' : Renderer.COLORS.panelBorder);
+  var bg = item.disabled ? 'rgba(24,28,26,0.92)' : (selected ? 'rgba(82,108,79,0.4)' : 'rgba(31,38,35,0.98)');
+  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.34)');
   Renderer.drawRoundRect(rect.x, rect.y, rect.w, rect.h, 8, bg, border);
+  Renderer.fillRect(rect.x, rect.y, 5, rect.h, selected ? Renderer.COLORS.success : (item.badgeColor || Renderer.COLORS.grayDark));
 
   if (item.badge) {
     Renderer.drawRoundRect(rect.x + 14, rect.y + 14, 48, 42, 6, item.badgeColor || Renderer.COLORS.grayDark, null);
@@ -167,10 +168,15 @@ function drawCard(item, rect) {
     fontSize: 23, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.white,
     bold: true, maxWidth: titleWidth
   });
-  Renderer.drawText(selected ? '☑' : '□', rect.x + rect.w - 24, rect.y + 31, {
-    fontSize: 30, color: selected ? '#68b684' : Renderer.COLORS.grayMid,
-    align: 'center', baseline: 'middle'
-  });
+  Renderer.drawRoundRect(rect.x + rect.w - 38, rect.y + 18, 22, 22, 3,
+    selected ? Renderer.COLORS.success : null, selected ? null : Renderer.COLORS.grayMid);
+  if (selected) {
+    Renderer.drawLine([
+      { x: rect.x + rect.w - 33, y: rect.y + 29 },
+      { x: rect.x + rect.w - 28, y: rect.y + 34 },
+      { x: rect.x + rect.w - 20, y: rect.y + 24 }
+    ], Renderer.COLORS.white, 3);
+  }
 
   if (item.subtitle) {
     Renderer.drawText(item.subtitle, rect.x + 16, rect.y + 62, {
@@ -221,10 +227,14 @@ var SelectionPanel = {
     if (!state.visible) return;
     Renderer.fillRect(0, 0, Renderer.designWidth, Renderer.designHeight, 'rgba(0,0,0,0.72)');
     Renderer.drawPanel(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, {
-      bg: 'rgba(16,24,46,0.98)', border: Renderer.COLORS.panelBorder, radius: 8
+      bg: 'rgba(20,26,23,0.99)', border: Renderer.COLORS.panelBorder, radius: 6
     });
-    Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 28, {
-      fontSize: 30, color: Renderer.COLORS.white, bold: true, maxWidth: 480
+    Renderer.fillRect(PANEL_X, PANEL_Y, 6, PANEL_H, Renderer.COLORS.danger);
+    Renderer.drawText('TACTICAL SELECTION', PANEL_X + 26, PANEL_Y + 16, {
+      fontSize: 13, color: Renderer.COLORS.amber, bold: true
+    });
+    Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 40, {
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: 480
     });
     var maxText = state.multiple ? '/' + state.maxSelect : '';
     Renderer.drawText('已选 ' + state.selectedIds.length + maxText, PANEL_X + PANEL_W - 28, PANEL_Y + 32, {
@@ -254,8 +264,8 @@ var SelectionPanel = {
         fontSize: 19, color: Renderer.COLORS.amber, maxWidth: 330
       });
     }
-    drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.grayDark, true);
-    drawButton(546, 1188, 156, 64, state.confirmText, Renderer.COLORS.bloodRed, true);
+    drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.surfaceRaised, true);
+    drawButton(546, 1188, 156, 64, state.confirmText, Renderer.COLORS.danger, true);
   },
 
   isVisible: function () {

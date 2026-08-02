@@ -21,45 +21,52 @@ var CanteenSystem = require('../systems/canteen');
 var WorkshopSystem = require('../systems/workshop');
 var EconomySystem = require('../systems/economy');
 var SalvageSystem = require('../systems/salvage');
+var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
 
 // Building definitions
 var BUILDING_DEFS = [
-  { key: 'tent',      emoji: '⛺', name: '帐篷' },
-  { key: 'dormitory', emoji: '🏠', name: '宿舍' },
-  { key: 'command',   emoji: '🏢', name: '指挥所' },
-  { key: 'radio',     emoji: '📡', name: '电台' },
-  { key: 'tower',     emoji: '🗼', name: '哨塔' },
-  { key: 'canteen',   emoji: '🍳', name: '食堂' },
-  { key: 'workshop',  emoji: '🔨', name: '工坊' },
-  { key: 'wall',      emoji: '🧱', name: '围墙' },
+  { key: 'tent',      name: '医疗帐篷', code: 'MED', color: '#7b9b75' },
+  { key: 'dormitory', name: '成员宿舍', code: 'HAB', color: '#b69b68' },
+  { key: 'command',   name: '指挥中心', code: 'OPS', color: '#d4a44d' },
+  { key: 'radio',     name: '短波电台', code: 'COM', color: '#6f9191' },
+  { key: 'tower',     name: '警戒哨塔', code: 'SEC', color: '#c9513d' },
+  { key: 'canteen',   name: '营地食堂', code: 'LOG', color: '#9b8c5c' },
+  { key: 'workshop',  name: '维修工坊', code: 'ENG', color: '#9c806b' },
+  { key: 'wall',      name: '外围防线', code: 'DEF', color: '#8b8170' },
 ];
 
 // Layout constants
-var STATUS_BAR_Y = 15;
-var STATUS_BAR_H = 70;
+var STATUS_BAR_Y = 0;
+var STATUS_BAR_H = 88;
+var RESOURCE_Y = 96;
+var RESOURCE_H = 60;
+var THREAT_Y = 170;
+var THREAT_H = 104;
 
-var GRID_TOP = 100;
-var GRID_BOTTOM = 900;
+var GRID_TOP = 304;
+var GRID_BOTTOM = 1062;
 var GRID_COLS = 2;
 var GRID_ROWS = 4;
-var GRID_PAD_X = 30;
-var GRID_PAD_Y = 20;
-var GRID_GAP_X = 20;
-var GRID_GAP_Y = 16;
+var GRID_PAD_X = 24;
+var GRID_PAD_Y = 0;
+var GRID_GAP_X = 14;
+var GRID_GAP_Y = 14;
 
-var NAV_Y = 1180;
+var OPS_Y = 1080;
+var OPS_H = 94;
+var NAV_Y = 1194;
 var NAV_H = 100;
-var NAV_PAD_X = 30;
-var NAV_GAP = 20;
+var NAV_PAD_X = 24;
+var NAV_GAP = 12;
 
 var NAV_BUTTONS = [
-  { id: 'nav_team',    label: '👥小队' },
-  { id: 'nav_bag',     label: '📦背包' },
-  { id: 'nav_save',    label: '💾存档' },
-  { id: 'nav_endday',  label: '🌙结束一天' },
+  { id: 'nav_team', icon: 'team', label: '小队' },
+  { id: 'nav_bag', icon: 'bag', label: '物资' },
+  { id: 'nav_save', icon: 'save', label: '存档' },
+  { id: 'nav_endday', icon: 'endday', label: '入夜' },
 ];
 
 var SPECIALTY_NAMES = {
@@ -188,7 +195,10 @@ function create(gameState) {
     Renderer.clear();
     renderBackground();
     renderStatusBar();
+    renderResourceBar();
+    renderThreatPanel();
     renderBuildingGrid();
+    renderOperationsStrip();
     renderNavBar();
     if (teamOverlayActive && teamOverlayRender) {
       teamOverlayRender();
@@ -202,35 +212,75 @@ function create(gameState) {
   // --- Rendering ---
 
   function renderBackground() {
-    Renderer.fillRect(0, 0, DW, Renderer.designHeight, COLORS.bgDark);
+    CampVisuals.drawCampBackdrop(state.day || 1);
   }
 
-   function renderStatusBar() {
-    Renderer.fillRect(0, 0, DW, STATUS_BAR_Y + STATUS_BAR_H, COLORS.bgDeep);
-
-    // Left: day + time of day
-    var dayText = '第' + state.day + '天';
-    Renderer.drawText(dayText, 24, STATUS_BAR_Y + 10, {
-      fontSize: 32, color: COLORS.white, bold: true,
+  function renderStatusBar() {
+    Renderer.fillRect(0, 0, DW, STATUS_BAR_H, 'rgba(13,16,15,0.96)');
+    Renderer.fillRect(0, STATUS_BAR_H - 2, DW, 2, 'rgba(212,164,77,0.42)');
+    Renderer.drawText('CAMP 07 / DAY ' + state.day, 24, 15, {
+      fontSize: 18, color: COLORS.amber, bold: true
     });
-    Renderer.drawText('☀️白天', 24, STATUS_BAR_Y + 48, {
-      fontSize: 22, color: COLORS.amber,
+    Renderer.drawText('白昼行动阶段', 24, 42, {
+      fontSize: 27, color: COLORS.white, bold: true
     });
 
-    // Center-right: money and gems
-    var moneyText = '💰' + state.money;
-    var gemText = '💎' + state.gems;
-    Renderer.drawText(gemText, DW - 90, STATUS_BAR_Y + 10, {
-      fontSize: 26, color: COLORS.grayLight, align: 'right',
+    CampVisuals.drawResourceIcon('gems', 548, 28, 24, '#7da6a9');
+    Renderer.drawText(state.gems || 0, 570, 17, {
+      fontSize: 21, color: COLORS.grayLight
     });
-    Renderer.drawText(moneyText, DW - 90, STATUS_BAR_Y + 46, {
-      fontSize: 26, color: COLORS.amber, align: 'right',
+    CampVisuals.drawResourceIcon('money', 548, 61, 24, COLORS.amber);
+    Renderer.drawText(state.money || 0, 570, 50, {
+      fontSize: 21, color: COLORS.grayLight
     });
 
-    // Settings button (top-right)
-    Renderer.drawRoundRect(DW - 72, STATUS_BAR_Y + 10, 56, 56, 8, 'rgba(255,255,255,0.1)', COLORS.grayMid);
-    Renderer.drawText('⚙️', DW - 44, STATUS_BAR_Y + 38, {
-      fontSize: 28, align: 'center', baseline: 'middle',
+    Renderer.drawRoundRect(DW - 70, 17, 48, 48, 4, COLORS.surface, 'rgba(174,157,111,0.34)');
+    CampVisuals.drawNavIcon('settings', DW - 46, 41, COLORS.grayLight);
+  }
+
+  function renderResourceBar() {
+    var resources = [
+      { key: 'food', label: '食物', value: state.inventory && state.inventory.food || 0, color: '#9b9b65' },
+      { key: 'wood', label: '木材', value: state.inventory && state.inventory.wood || 0, color: '#aa7958' },
+      { key: 'steel', label: '钢铁', value: state.inventory && state.inventory.steel || 0, color: '#8b9894' },
+      { key: 'medkit', label: '医疗', value: state.inventory && state.inventory.medkit || 0, color: '#b96759' }
+    ];
+    var gap = 10;
+    var chipW = (DW - 48 - gap * 3) / 4;
+    for (var i = 0; i < resources.length; i++) {
+      var x = 24 + i * (chipW + gap);
+      Renderer.drawRoundRect(x, RESOURCE_Y, chipW, RESOURCE_H, 4, 'rgba(27,34,31,0.94)', 'rgba(174,157,111,0.26)');
+      CampVisuals.drawResourceIcon(resources[i].key, x + 25, RESOURCE_Y + 30, 24, resources[i].color);
+      Renderer.drawText(resources[i].label, x + 46, RESOURCE_Y + 9, {
+        fontSize: 15, color: COLORS.grayMid
+      });
+      Renderer.drawText(resources[i].value, x + 46, RESOURCE_Y + 28, {
+        fontSize: 22, color: COLORS.white, bold: true
+      });
+    }
+  }
+
+  function renderThreatPanel() {
+    var defense = DefenseSystem.getDefenseTotal(state);
+    var forecast = 150 + (state.day || 1) * 45;
+    var ratio = forecast > 0 ? Math.min(1, defense / forecast) : 1;
+    var ready = defense >= forecast;
+    Renderer.drawRoundRect(24, THREAT_Y, 702, THREAT_H, 5, 'rgba(25,31,28,0.96)', ready ? 'rgba(111,152,112,0.65)' : 'rgba(201,81,61,0.72)');
+    Renderer.fillRect(24, THREAT_Y, 7, THREAT_H, ready ? COLORS.success : COLORS.danger);
+    Renderer.drawText(ready ? '防线稳定' : '夜袭风险', 48, THREAT_Y + 16, {
+      fontSize: 24, color: ready ? COLORS.success : COLORS.danger, bold: true
+    });
+    Renderer.drawText('营地防御 ' + defense, 48, THREAT_Y + 53, {
+      fontSize: 18, color: COLORS.grayLight
+    });
+    Renderer.drawText('威胁预估 ' + forecast, 702, THREAT_Y + 18, {
+      fontSize: 18, color: COLORS.grayLight, align: 'right'
+    });
+    Renderer.drawRoundRect(318, THREAT_Y + 57, 384, 14, 7, COLORS.grayDark, null);
+    Renderer.drawRoundRect(318, THREAT_Y + 57, Math.max(12, 384 * ratio), 14, 7,
+      ready ? COLORS.success : COLORS.danger, null);
+    Renderer.drawText(ready ? '预计可抵御今晚袭击' : '建议增加守卫或升级防线', 702, THREAT_Y + 78, {
+      fontSize: 16, color: COLORS.grayMid, align: 'right'
     });
   }
 
@@ -244,49 +294,122 @@ function create(gameState) {
       var level = building ? building.level : 0;
       var locked = level === 0;
 
-      // Slot background
-      var bgColor = locked ? 'rgba(30, 30, 50, 0.7)' : COLORS.panelBg;
+      var status = getBuildingStatus(def.key, level);
+      var bgColor = locked ? 'rgba(24, 27, 25, 0.78)' : 'rgba(27,34,31,0.96)';
       var borderColor = locked ? COLORS.grayDark : COLORS.panelBorder;
-      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 14, bgColor, borderColor);
-
-      var cx = r.x + r.w / 2;
+      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 5, bgColor, borderColor);
+      Renderer.fillRect(r.x, r.y, 5, r.h, locked ? COLORS.grayDark : def.color);
 
       if (locked) {
-        // Locked state
-        Renderer.drawText('🔒', cx, r.y + r.h * 0.25, {
-          fontSize: 40, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText(def.code, r.x + 22, r.y + 20, {
+          fontSize: 16, color: COLORS.grayMid, bold: true
         });
-        Renderer.drawText(def.name, cx, r.y + r.h * 0.55, {
-          fontSize: 24, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText(def.name, r.x + 22, r.y + 52, {
+          fontSize: 24, color: COLORS.grayMid, bold: true
         });
-        Renderer.drawText('未解锁', cx, r.y + r.h * 0.78, {
-          fontSize: 20, color: COLORS.grayDark, align: 'center',
+        Renderer.drawText('设施未启用', r.x + 22, r.y + 100, {
+          fontSize: 18, color: COLORS.grayDark
         });
       } else {
-        // Unlocked state
-        Renderer.drawText(def.emoji, cx, r.y + r.h * 0.18, {
-          fontSize: 44, align: 'center',
+        Renderer.drawRoundRect(r.x + 18, r.y + 18, 82, 82, 4, 'rgba(8,12,10,0.55)', 'rgba(174,157,111,0.2)');
+        CampVisuals.drawFacilityIcon(def.key, r.x + 59, r.y + 59, 62, def.color, COLORS.amber);
+        Renderer.drawText(def.code, r.x + 18, r.y + 115, {
+          fontSize: 14, color: def.color, bold: true
         });
-        Renderer.drawText(def.name, cx, r.y + r.h * 0.55, {
-          fontSize: 26, color: COLORS.white, align: 'center', bold: true,
+        Renderer.drawText(def.name, r.x + 116, r.y + 18, {
+          fontSize: 23, color: COLORS.white, bold: true, maxWidth: r.w - 182
         });
-        Renderer.drawText('Lv.' + level, cx, r.y + r.h * 0.78, {
-          fontSize: 20, color: COLORS.amber, align: 'center',
+        Renderer.drawRoundRect(r.x + r.w - 60, r.y + 17, 44, 26, 3, 'rgba(212,164,77,0.14)', null);
+        Renderer.drawText('L' + level, r.x + r.w - 38, r.y + 30, {
+          fontSize: 15, color: COLORS.amber, align: 'center', baseline: 'middle', bold: true
         });
+        Renderer.drawText(status.primary, r.x + 116, r.y + 58, {
+          fontSize: 18, color: status.attention ? COLORS.amber : COLORS.grayLight, maxWidth: r.w - 132
+        });
+        Renderer.drawText(status.secondary, r.x + 116, r.y + 86, {
+          fontSize: 15, color: COLORS.grayMid, maxWidth: r.w - 132
+        });
+        for (var bar = 0; bar < 4; bar++) {
+          Renderer.fillRect(r.x + 116 + bar * 45, r.y + r.h - 25, 34, 5, bar < level ? def.color : COLORS.grayDark);
+        }
+        if (status.attention) Renderer.drawCircle(r.x + r.w - 22, r.y + r.h - 23, 5, COLORS.amber, null);
       }
     }
   }
 
+  function getBuildingStatus(key, level) {
+    var data = BuildingData[key] && BuildingData[key].levels[level] || {};
+    var members = state.members || [];
+    if (key === 'tent') {
+      var patients = TreatmentSystem.getPatients(state).length;
+      return { primary: patients + '/' + (data.treatSlots || 1) + ' 床位使用中', secondary: patients ? '伤员正在接受治疗' : '医疗床位可用', attention: patients > 0 };
+    }
+    if (key === 'dormitory') {
+      return { primary: members.length + '/' + ResidenceSystem.getCapacity(state) + ' 居民', secondary: '每晚恢复 ' + (data.staminaRecovery || 0) + ' 体力', attention: members.length >= ResidenceSystem.getCapacity(state) };
+    }
+    if (key === 'command') {
+      var missions = MissionSystem.getAvailableMissions(state).length;
+      var active = (state.activeMissions || []).length;
+      return { primary: missions + ' 个任务待派遣', secondary: active + '/' + (data.missionSlots || 5) + ' 小队执行中', attention: missions > 0 };
+    }
+    if (key === 'radio') {
+      var free = !!state.freeRecruit || GachaSystem.hasFreePull(state);
+      return { primary: free ? '免费招募可用' : '等待新信号', secondary: 'SR ' + Math.round((data.srRate || 0) * 100) + '% · SSR ' + Math.round((data.ssrRate || 0) * 100) + '%', attention: free };
+    }
+    if (key === 'tower') {
+      var guards = DefenseSystem.getGuards(state).length;
+      return { primary: guards + '/' + DefenseSystem.getGuardCapacity(state) + ' 守卫值勤', secondary: '哨塔防御 ' + (data.defense || 0), attention: guards < DefenseSystem.getGuardCapacity(state) };
+    }
+    if (key === 'canteen') {
+      var ate = state.lastMealDay === (state.day || 1);
+      return { primary: (state.inventory && state.inventory.food || 0) + ' 份食物', secondary: ate ? '今日已完成用餐' : '今日尚未用餐', attention: !ate };
+    }
+    if (key === 'workshop') {
+      return { primary: WorkshopSystem.getBlueprints(state).length + ' 张图纸可用', secondary: (state.equipmentBag || []).length + ' 件装备待分配', attention: (state.equipmentBag || []).length > 0 };
+    }
+    return { primary: '营地总防御 ' + DefenseSystem.getDefenseTotal(state), secondary: data.autoDamage ? '电网自动伤害已启用' : '被动抵御夜间袭击', attention: false };
+  }
+
+  function renderOperationsStrip() {
+    var idle = 0;
+    var injured = 0;
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if (!members[i].injury && (!members[i].status || members[i].status === 'idle')) idle++;
+      if (members[i].injury) injured++;
+    }
+    var stats = [
+      { label: '空闲成员', value: idle },
+      { label: '远征小队', value: (state.activeMissions || []).length },
+      { label: '待治伤员', value: injured },
+      { label: '今日回收', value: SalvageSystem.getRemainingRuns(state) }
+    ];
+    Renderer.drawRoundRect(24, OPS_Y, 702, OPS_H, 4, 'rgba(20,26,23,0.94)', 'rgba(174,157,111,0.25)');
+    for (var s = 0; s < stats.length; s++) {
+      var x = 24 + s * 175.5;
+      if (s > 0) Renderer.fillRect(x, OPS_Y + 18, 1, 58, 'rgba(174,157,111,0.2)');
+      Renderer.drawText(stats[s].value, x + 88, OPS_Y + 16, {
+        fontSize: 27, color: COLORS.white, align: 'center', bold: true
+      });
+      Renderer.drawText(stats[s].label, x + 88, OPS_Y + 54, {
+        fontSize: 16, color: COLORS.grayMid, align: 'center'
+      });
+    }
+  }
+
   function renderNavBar() {
-    // Nav background strip
-    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 24, COLORS.bgDeep);
+    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 40, 'rgba(11,14,13,0.98)');
 
     for (var i = 0; i < NAV_BUTTONS.length; i++) {
       var btn = NAV_BUTTONS[i];
       var r = getNavRect(i);
-      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 12, COLORS.panelBg, COLORS.panelBorder);
-      Renderer.drawText(btn.label, r.x + r.w / 2, r.y + r.h / 2, {
-        fontSize: 28, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
+      var isEnd = btn.id === 'nav_endday';
+      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 5,
+        isEnd ? 'rgba(201,81,61,0.9)' : COLORS.surface,
+        isEnd ? COLORS.danger : 'rgba(174,157,111,0.34)');
+      CampVisuals.drawNavIcon(btn.icon, r.x + r.w / 2, r.y + 34, isEnd ? COLORS.white : COLORS.grayLight);
+      Renderer.drawText(btn.label, r.x + r.w / 2, r.y + 73, {
+        fontSize: 19, color: isEnd ? COLORS.white : COLORS.grayLight, align: 'center', baseline: 'middle', bold: true,
       });
     }
   }
@@ -320,7 +443,7 @@ function create(gameState) {
         var costData = data.levels[1].cost;
         var costText = costData ? formatCost(costData) : '免费';
         UI.showDialog({
-          title: data.emoji + ' 建造' + data.name,
+          title: '建造 ' + data.name,
           message: data.desc + '\n消耗: ' + costText,
           buttons: [
             { text: '建造', callback: function () {
@@ -332,7 +455,7 @@ function create(gameState) {
         });
       } else {
         UI.showDialog({
-          title: '🔒 ' + data.name,
+          title: data.name + '尚未启用',
           message: '暂时无法建造\n材料不足',
           buttons: [{ text: '确定' }]
         });
@@ -394,7 +517,7 @@ function create(gameState) {
     buttons.push({ text: '关闭' });
 
     UI.showDialog({
-      title: data.emoji + ' ' + data.name + ' Lv.' + level,
+      title: data.name + ' · Lv.' + level,
       message: lines.join('\n'),
       buttons: buttons
     });
@@ -521,7 +644,7 @@ function create(gameState) {
     if (!data || !preview) return;
     if (preview.maxLevel || !preview.next) {
       UI.showDialog({
-        title: data.emoji + ' ' + data.name,
+        title: data.name,
         message: '当前等级: Lv.' + preview.currentLevel + '\n建筑已达到最高等级。',
         buttons: [{ text: '确定' }]
       });
@@ -541,7 +664,7 @@ function create(gameState) {
     }
 
     UI.showUpgradePanel({
-      title: data.emoji + ' ' + data.name + '升级预览',
+      title: data.name + '升级预览',
       currentLevel: preview.currentLevel,
       nextLevel: preview.nextLevel,
       materials: materials,
@@ -555,7 +678,7 @@ function create(gameState) {
           return;
         }
         UI.showDialog({
-          title: '♻️ 今日回收已完成',
+          title: '今日回收已完成',
           message: '营地每天最多回收' + SalvageSystem.getRules().maxDailyRuns + '次材料。\n可通过指挥所任务继续获取升级材料。',
           buttons: [
             { text: '返回预览', callback: function () { showUpgradePreview(key); } },
@@ -579,7 +702,7 @@ function create(gameState) {
     var level = BuildingSystem.getLevel(state, key);
     var effects = getBuildingEffectLines(key, BuildingSystem.getData(key, level));
     UI.showDialog({
-      title: data.emoji + ' 升级完成',
+      title: data.name + '升级完成',
       message: data.name + '已升至 Lv.' + level + '\n' + effects.join('\n'),
       buttons: [{ text: '确定' }]
     });
@@ -595,7 +718,7 @@ function create(gameState) {
       '指挥所任务卡会显示具体奖励范围。'
     ];
     UI.showDialog({
-      title: '📦 升级材料来源',
+      title: '升级材料来源',
       message: lines.join('\n'),
       buttons: [
         { text: '返回预览', callback: function () { showUpgradePreview(key); } },
@@ -632,7 +755,7 @@ function create(gameState) {
       return;
     }
     UI.showSelectionPanel({
-      title: '♻️ 营地材料回收',
+      title: '营地材料回收',
       items: items,
       confirmText: '选择成员',
       onConfirm: function (selected) {
@@ -645,7 +768,7 @@ function create(gameState) {
     var candidates = SalvageSystem.getEligibleMembers(state);
     if (candidates.length === 0) {
       UI.showDialog({
-        title: '♻️ 营地回收',
+        title: '营地回收',
         message: '没有体力充足的空闲成员。',
         buttons: [{ text: '返回预览', callback: function () { showUpgradePreview(key); } }]
       });
@@ -655,7 +778,7 @@ function create(gameState) {
       var result = SalvageSystem.salvage(state, member.id, material);
       if (result.success) Storage.save(state);
       UI.showDialog({
-        title: '♻️ 回收结果',
+        title: '回收结果',
         message: result.success
           ? member.name + '完成了材料回收。\n获得' + result.materialName + '×' + result.amount + '\n今日剩余回收' + result.remainingRuns + '次'
           : result.reason,
@@ -730,7 +853,7 @@ function create(gameState) {
         showMemberPicker('⛺ 选择患者', candidates, 0, function (member) {
           var result = TreatmentSystem.admit(state, member.id);
           Storage.save(state);
-          UI.showDialog({ title: '⛺ 帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '医疗帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
         });
       }});
     }
@@ -739,13 +862,13 @@ function create(gameState) {
         showMemberPicker('⛺ 选择出院成员', patientMembers, 0, function (member) {
           TreatmentSystem.discharge(state, member.id);
           Storage.save(state);
-          UI.showDialog({ title: '⛺ 帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '医疗帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
         });
       }});
     }
     buttons.push({ text: '关闭' });
     UI.showDialog({
-      title: '⛺ 治疗管理',
+      title: '治疗管理',
       message: '床位: ' + patients.length + '/' + TreatmentSystem.getCapacity(state) + '\n待治疗成员: ' + candidates.length,
       buttons: buttons
     });
@@ -759,7 +882,7 @@ function create(gameState) {
       if (guardIds.indexOf(members[i].id) !== -1 || MemberSystem.isAvailable(members[i])) eligible.push(members[i]);
     }
     UI.showSelectionPanel({
-      title: '🗼 驻防管理',
+      title: '驻防管理',
       items: getMemberCards(eligible),
       selectedIds: guardIds,
       multiple: true,
@@ -777,7 +900,7 @@ function create(gameState) {
         }
         Storage.save(state);
         UI.showDialog({
-          title: '🗼 驻防已更新',
+          title: '驻防已更新',
           message: '守卫: ' + nextIds.length + '/' + DefenseSystem.getGuardCapacity(state) + '\n营地防御: ' + DefenseSystem.getDefenseTotal(state),
           buttons: [{ text: '确定' }]
         });
@@ -791,13 +914,13 @@ function create(gameState) {
     var message = result.success
       ? result.diners + '名成员完成用餐，消耗' + result.food + '份食物。\n体力、士气和战斗力获得临时提升。'
       : result.reason;
-    UI.showDialog({ title: '🍲 食堂', message: message, buttons: [{ text: '确定' }] });
+    UI.showDialog({ title: '营地食堂', message: message, buttons: [{ text: '确定' }] });
   }
 
   function handleWorkshop(index) {
     var blueprints = WorkshopSystem.getBlueprints(state);
     if (blueprints.length === 0) {
-      UI.showDialog({ title: '🔨 工坊', message: '当前没有已解锁图纸。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '维修工坊', message: '当前没有已解锁图纸。', buttons: [{ text: '确定' }] });
       return;
     }
     var items = [];
@@ -816,7 +939,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🔨 工坊制造',
+      title: '工坊制造',
       items: items,
       confirmText: '制造',
       onConfirm: function (selected) {
@@ -824,7 +947,7 @@ function create(gameState) {
         var crafted = WorkshopSystem.craft(state, blueprint.id);
         Storage.save(state);
         UI.showDialog({
-          title: '🔨 制造完成',
+          title: '制造完成',
           message: crafted ? '获得: ' + (crafted.name || blueprint.name) : '制造失败',
           buttons: [{ text: '继续制造', callback: function () { handleWorkshop(0); } }]
         });
@@ -835,7 +958,7 @@ function create(gameState) {
   function handleEquipmentBag(index) {
     var bag = state.equipmentBag || [];
     if (bag.length === 0) {
-      UI.showDialog({ title: '🧰 装备', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '装备仓库', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
       return;
     }
     var equipmentItems = [];
@@ -858,7 +981,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🧰 装备选择',
+      title: '装备选择',
       items: equipmentItems,
       confirmText: '分配装备',
       onConfirm: function (selected) {
@@ -875,7 +998,7 @@ function create(gameState) {
           var previous = MemberSystem.equipItem(member, removed, slot);
           if (previous) EconomySystem.addItem(state, previous);
           Storage.save(state);
-          UI.showDialog({ title: '🧰 装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
         });
       }
     });
@@ -884,7 +1007,7 @@ function create(gameState) {
   function handleMissionDispatch() {
     var missions = MissionSystem.getAvailableMissions(state);
     if (!missions || missions.length === 0) {
-      UI.showDialog({ title: '📋 派遣', message: '当前没有可用任务', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '任务派遣', message: '当前没有可用任务', buttons: [{ text: '确定' }] });
       return;
     }
     // Show mission list for selection
@@ -922,7 +1045,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '📋 今日任务',
+      title: '今日任务',
       items: items,
       columns: 1,
       pageSize: 3,
@@ -945,7 +1068,7 @@ function create(gameState) {
       }
     }
     if (idleMembers.length === 0 && selectedIds.length === 0) {
-      UI.showDialog({ title: '📋 派遣', message: '没有空闲的队员可派遣', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '任务派遣', message: '没有空闲的队员可派遣', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -982,7 +1105,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🎒 任务补给',
+      title: '任务补给',
       items: items,
       columns: 1,
       pageSize: 3,
@@ -1008,13 +1131,13 @@ function create(gameState) {
         }
       }
       UI.showDialog({
-        title: '📋 派遣成功',
+        title: '派遣成功',
         message: names.join('、') + ' 已出发执行\n' + mission.name + '！\n预计耗时: ' + mission.durationDays + '天',
         buttons: [{ text: '确定' }]
       });
     } else {
       UI.showDialog({
-        title: '📋 派遣失败',
+        title: '派遣失败',
         message: result ? result.reason : '未知错误',
         buttons: [{ text: '确定' }]
       });
@@ -1027,7 +1150,7 @@ function create(gameState) {
     var hasDailyRecruit = count === 1 && GachaSystem.hasFreePull(state);
     var cost = count === 10 ? 90 : 10;
     if (!hasMissionRecruit && !hasDailyRecruit && state.gems < cost) {
-      UI.showDialog({ title: '📡 电台', message: '宝石不足(需要' + cost + '💎)', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '短波电台', message: '宝石不足（需要' + cost + '）', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -1040,7 +1163,7 @@ function create(gameState) {
       results = GachaSystem.pull(state, count);
     }
     if (!results || results.length === 0 || !results[0]) {
-      UI.showDialog({ title: '📡 电台', message: '招募失败', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '短波电台', message: '招募失败', buttons: [{ text: '确定' }] });
       return;
     }
     Storage.save(state);
@@ -1064,7 +1187,7 @@ function create(gameState) {
     if (index === -1) {
       MerchantSystem.dismiss(state);
       Storage.save(state);
-      UI.showDialog({ title: '🧳 流浪商人', message: '商品已经售罄。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '流浪商人', message: '商品已经售罄。', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -1099,7 +1222,7 @@ function create(gameState) {
       Storage.save(state);
     }});
 
-    UI.showDialog({ title: '🧳 流浪商人', message: lines.join('\n'), buttons: buttons });
+    UI.showDialog({ title: '流浪商人', message: lines.join('\n'), buttons: buttons });
   }
 
   function findCharacterById(charId) {
@@ -1265,7 +1388,7 @@ function create(gameState) {
   function handleTeam() {
     var members = state.members || [];
     if (members.length === 0) {
-      UI.showDialog({ title: '👥 小队', message: '当前没有队员。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '小队', message: '当前没有队员。', buttons: [{ text: '确定' }] });
       return;
     }
     showTeamCards(members, 0);
@@ -1459,7 +1582,7 @@ function create(gameState) {
     if (lines.length === 2 && keys.length === 0) {
       lines.push('背包空空如也...');
     }
-    UI.showDialog({ title: '📦 背包', message: lines.join('\n'), buttons: [{ text: '确定' }] });
+    UI.showDialog({ title: '物资仓库', message: lines.join('\n'), buttons: [{ text: '确定' }] });
   }
 
   function handleSave() {
@@ -1493,7 +1616,7 @@ function create(gameState) {
 
   function showEndDayConfirm() {
     UI.showDialog({
-      title: '🌙 结束一天',
+      title: '结束白昼行动',
       message: '确定要结束这一天吗？',
       buttons: [
         {
@@ -1528,7 +1651,7 @@ function create(gameState) {
   }
 
   function registerSettingsButton() {
-    Input.addTouchRegion('btn_settings', DW - 72, STATUS_BAR_Y + 10, 56, 56, function () {
+    Input.addTouchRegion('btn_settings', DW - 70, 17, 48, 48, function () {
       if (UI.hasOverlay() || teamOverlayActive) return;
       handleSettings();
     });
@@ -1536,12 +1659,12 @@ function create(gameState) {
 
   function handleSettings() {
     UI.showDialog({
-      title: '⚙️ 设置',
+      title: '系统设置',
       message: '',
       buttons: [
         { text: '返回主菜单', callback: function () {
           UI.showDialog({
-            title: '⚠️ 确认',
+            title: '确认返回',
             message: '返回主菜单前会自动存档。\n确定要返回吗？',
             buttons: [
               { text: '确定', callback: function () {
@@ -1554,7 +1677,7 @@ function create(gameState) {
         }},
         { text: '读取存档', callback: function () {
           if (!Storage.hasSave()) {
-            UI.showDialog({ title: '⚙️ 读档', message: '没有找到存档', buttons: [{ text: '确定' }] });
+            UI.showDialog({ title: '读取存档', message: '没有找到存档', buttons: [{ text: '确定' }] });
             return;
           }
           var SaveSlotsScene = require('./save-slots-scene');

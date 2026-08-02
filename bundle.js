@@ -29,17 +29,21 @@ function __resolve(from, req) {
 
 __modules["js/core/renderer.js"] = function(module, exports, require) {
 const COLORS = {
-  bgDark: '#1a1a2e',
-  bgDeep: '#16213e',
-  bloodRed: '#e94560',
-  militaryGreen: '#4a7c59',
-  amber: '#f5a623',
-  white: '#ffffff',
-  grayLight: '#cccccc',
-  grayMid: '#888888',
-  grayDark: '#333333',
-  panelBg: 'rgba(22, 33, 62, 0.9)',
-  panelBorder: 'rgba(233, 69, 96, 0.6)',
+  bgDark: '#0d100f',
+  bgDeep: '#151b18',
+  bloodRed: '#c9513d',
+  militaryGreen: '#526c4f',
+  amber: '#d4a44d',
+  white: '#f0ede3',
+  grayLight: '#c5c3b9',
+  grayMid: '#777b74',
+  grayDark: '#2a2f2c',
+  surface: '#1b221f',
+  surfaceRaised: '#232b27',
+  success: '#6f9870',
+  danger: '#c9513d',
+  panelBg: 'rgba(24, 31, 28, 0.97)',
+  panelBorder: 'rgba(174, 157, 111, 0.52)',
 };
 
 const DESIGN_WIDTH = 750;
@@ -75,6 +79,14 @@ function fillRect(x, y, w, h, color) {
   ctx.fillRect(s(x), s(y), s(w), s(h));
 }
 
+function fillGradientRect(x, y, w, h, topColor, bottomColor) {
+  const gradient = ctx.createLinearGradient(0, s(y), 0, s(y + h));
+  gradient.addColorStop(0, topColor);
+  gradient.addColorStop(1, bottomColor);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(s(x), s(y), s(w), s(h));
+}
+
 function drawText(text, x, y, options) {
   const opts = options || {};
   const fontSize = opts.fontSize || 28;
@@ -93,6 +105,54 @@ function drawText(text, x, y, options) {
 function drawImage(image, x, y, w, h) {
   if (!image) return;
   ctx.drawImage(image, s(x), s(y), s(w), s(h));
+}
+
+function drawCircle(x, y, radius, fillColor, strokeColor, lineWidth) {
+  ctx.beginPath();
+  ctx.arc(s(x), s(y), s(radius), 0, Math.PI * 2);
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = s(lineWidth || 2);
+    ctx.stroke();
+  }
+}
+
+function drawLine(points, color, lineWidth) {
+  if (!points || points.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(s(points[0].x), s(points[0].y));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(s(points[i].x), s(points[i].y));
+  }
+  ctx.strokeStyle = color || COLORS.white;
+  ctx.lineWidth = s(lineWidth || 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function drawPolygon(points, fillColor, strokeColor, lineWidth) {
+  if (!points || points.length < 3) return;
+  ctx.beginPath();
+  ctx.moveTo(s(points[0].x), s(points[0].y));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(s(points[i].x), s(points[i].y));
+  }
+  ctx.closePath();
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = s(lineWidth || 2);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
 }
 
 function drawRoundRect(x, y, w, h, radius, fillColor, strokeColor) {
@@ -151,8 +211,12 @@ module.exports = {
   s: s,
   clear: clear,
   fillRect: fillRect,
+  fillGradientRect: fillGradientRect,
   drawText: drawText,
   drawImage: drawImage,
+  drawCircle: drawCircle,
+  drawLine: drawLine,
+  drawPolygon: drawPolygon,
   drawRoundRect: drawRoundRect,
   drawPanel: drawPanel,
 };
@@ -714,15 +778,213 @@ module.exports = {
 
 };
 
+__modules["js/ui/camp-visuals.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+
+var COLORS = Renderer.COLORS;
+
+function line(points, color, width) {
+  Renderer.drawLine(points, color, width || 3);
+}
+
+function rect(x, y, w, h, fill, stroke) {
+  Renderer.drawRoundRect(x, y, w, h, 3, fill, stroke);
+}
+
+function drawFacilityIcon(key, cx, cy, size, color, accent) {
+  var s = size / 100;
+  var x = cx - 50 * s;
+  var y = cy - 50 * s;
+  color = color || COLORS.grayLight;
+  accent = accent || COLORS.amber;
+
+  if (key === 'tent') {
+    Renderer.drawPolygon([
+      { x: cx, y: y + 15 * s }, { x: x + 90 * s, y: y + 82 * s }, { x: x + 10 * s, y: y + 82 * s }
+    ], 'rgba(82,108,79,0.28)', color, 4);
+    line([{ x: cx, y: y + 18 * s }, { x: cx, y: y + 82 * s }], accent, 3);
+    return;
+  }
+  if (key === 'dormitory') {
+    Renderer.drawPolygon([
+      { x: x + 10 * s, y: y + 47 * s }, { x: cx, y: y + 12 * s }, { x: x + 90 * s, y: y + 47 * s }
+    ], accent, null);
+    rect(x + 18 * s, y + 45 * s, 64 * s, 40 * s, 'rgba(82,108,79,0.3)', color);
+    rect(cx - 8 * s, y + 61 * s, 16 * s, 24 * s, COLORS.bgDeep, null);
+    return;
+  }
+  if (key === 'command') {
+    rect(x + 15 * s, y + 30 * s, 70 * s, 55 * s, 'rgba(82,108,79,0.26)', color);
+    rect(x + 8 * s, y + 20 * s, 84 * s, 12 * s, accent, null);
+    for (var c = 0; c < 3; c++) rect(x + (25 + c * 22) * s, y + 43 * s, 9 * s, 30 * s, color, null);
+    line([{ x: x + 10 * s, y: y + 86 * s }, { x: x + 90 * s, y: y + 86 * s }], accent, 4);
+    return;
+  }
+  if (key === 'radio') {
+    line([{ x: cx, y: y + 20 * s }, { x: cx, y: y + 82 * s }], color, 4);
+    line([{ x: cx, y: y + 48 * s }, { x: x + 25 * s, y: y + 82 * s }], color, 3);
+    line([{ x: cx, y: y + 48 * s }, { x: x + 75 * s, y: y + 82 * s }], color, 3);
+    Renderer.drawCircle(cx, y + 20 * s, 7 * s, accent, null);
+    Renderer.drawCircle(cx, y + 20 * s, 23 * s, null, 'rgba(212,164,77,0.75)', 3);
+    Renderer.drawCircle(cx, y + 20 * s, 38 * s, null, 'rgba(212,164,77,0.32)', 3);
+    return;
+  }
+  if (key === 'tower') {
+    rect(x + 18 * s, y + 23 * s, 64 * s, 17 * s, accent, null);
+    line([{ x: x + 27 * s, y: y + 40 * s }, { x: x + 15 * s, y: y + 88 * s }], color, 4);
+    line([{ x: x + 73 * s, y: y + 40 * s }, { x: x + 85 * s, y: y + 88 * s }], color, 4);
+    line([{ x: x + 23 * s, y: y + 63 * s }, { x: x + 77 * s, y: y + 63 * s }], color, 3);
+    line([{ x: cx, y: y + 23 * s }, { x: cx, y: y + 8 * s }], accent, 3);
+    return;
+  }
+  if (key === 'canteen') {
+    Renderer.drawPolygon([
+      { x: x + 15 * s, y: y + 47 * s }, { x: x + 85 * s, y: y + 47 * s },
+      { x: x + 70 * s, y: y + 78 * s }, { x: x + 30 * s, y: y + 78 * s }
+    ], 'rgba(82,108,79,0.32)', color, 3);
+    line([{ x: x + 30 * s, y: y + 34 * s }, { x: x + 35 * s, y: y + 16 * s }], accent, 3);
+    line([{ x: cx, y: y + 34 * s }, { x: x + 55 * s, y: y + 14 * s }], accent, 3);
+    line([{ x: x + 70 * s, y: y + 34 * s }, { x: x + 75 * s, y: y + 17 * s }], accent, 3);
+    return;
+  }
+  if (key === 'workshop') {
+    line([{ x: x + 24 * s, y: y + 78 * s }, { x: x + 68 * s, y: y + 28 * s }], color, 11);
+    Renderer.drawPolygon([
+      { x: x + 56 * s, y: y + 16 * s }, { x: x + 83 * s, y: y + 38 * s },
+      { x: x + 70 * s, y: y + 52 * s }, { x: x + 43 * s, y: y + 30 * s }
+    ], accent, null);
+    rect(x + 14 * s, y + 70 * s, 28 * s, 16 * s, color, null);
+    return;
+  }
+  if (key === 'wall') {
+    for (var row = 0; row < 3; row++) {
+      var offset = row % 2 ? 7 : 0;
+      for (var col = 0; col < 3; col++) {
+        rect(x + (9 + offset + col * 27) * s, y + (19 + row * 23) * s, 24 * s, 18 * s,
+          row === 1 ? 'rgba(201,81,61,0.34)' : 'rgba(174,157,111,0.25)', color);
+      }
+    }
+    return;
+  }
+}
+
+function drawResourceIcon(key, cx, cy, size, color) {
+  var r = size / 2;
+  color = color || COLORS.grayLight;
+  if (key === 'food') {
+    Renderer.drawCircle(cx, cy, r * 0.62, null, color, 3);
+    line([{ x: cx, y: cy - r * 0.72 }, { x: cx + r * 0.38, y: cy - r * 1.02 }], COLORS.success, 3);
+  } else if (key === 'wood') {
+    rect(cx - r * 0.7, cy - r * 0.45, r * 1.4, r * 0.9, null, color);
+    line([{ x: cx - r * 0.5, y: cy }, { x: cx + r * 0.5, y: cy }], color, 2);
+  } else if (key === 'steel') {
+    Renderer.drawPolygon([
+      { x: cx, y: cy - r }, { x: cx + r * 0.82, y: cy - r * 0.45 }, { x: cx + r * 0.82, y: cy + r * 0.45 },
+      { x: cx, y: cy + r }, { x: cx - r * 0.82, y: cy + r * 0.45 }, { x: cx - r * 0.82, y: cy - r * 0.45 }
+    ], null, color, 3);
+  } else if (key === 'medkit') {
+    rect(cx - r * 0.85, cy - r * 0.7, r * 1.7, r * 1.4, null, color);
+    Renderer.fillRect(cx - r * 0.14, cy - r * 0.48, r * 0.28, r * 0.96, COLORS.danger);
+    Renderer.fillRect(cx - r * 0.48, cy - r * 0.14, r * 0.96, r * 0.28, COLORS.danger);
+  } else if (key === 'money') {
+    Renderer.drawCircle(cx, cy, r * 0.78, null, color, 3);
+    Renderer.drawText('$', cx, cy, { fontSize: size * 0.58, color: color, bold: true, align: 'center', baseline: 'middle' });
+  } else if (key === 'gems') {
+    Renderer.drawPolygon([
+      { x: cx, y: cy - r }, { x: cx + r * 0.88, y: cy - r * 0.2 }, { x: cx + r * 0.42, y: cy + r },
+      { x: cx - r * 0.42, y: cy + r }, { x: cx - r * 0.88, y: cy - r * 0.2 }
+    ], null, color, 3);
+  }
+}
+
+function drawNavIcon(key, cx, cy, color) {
+  color = color || COLORS.grayLight;
+  if (key === 'team') {
+    Renderer.drawCircle(cx, cy - 9, 8, null, color, 3);
+    Renderer.drawCircle(cx - 17, cy - 4, 6, null, color, 2);
+    Renderer.drawCircle(cx + 17, cy - 4, 6, null, color, 2);
+    line([{ x: cx - 28, y: cy + 17 }, { x: cx - 22, y: cy + 7 }, { x: cx + 22, y: cy + 7 }, { x: cx + 28, y: cy + 17 }], color, 3);
+  } else if (key === 'bag') {
+    rect(cx - 19, cy - 14, 38, 32, null, color);
+    line([{ x: cx - 10, y: cy - 14 }, { x: cx - 7, y: cy - 22 }, { x: cx + 7, y: cy - 22 }, { x: cx + 10, y: cy - 14 }], color, 3);
+  } else if (key === 'save') {
+    rect(cx - 18, cy - 20, 36, 40, null, color);
+    rect(cx - 8, cy - 20, 16, 13, color, null);
+    rect(cx - 10, cy + 3, 20, 12, null, color);
+  } else if (key === 'endday') {
+    Renderer.drawCircle(cx, cy, 20, null, color, 3);
+    line([{ x: cx - 25, y: cy + 18 }, { x: cx + 25, y: cy - 18 }], color, 3);
+  } else if (key === 'settings') {
+    Renderer.drawCircle(cx, cy, 8, null, color, 3);
+    Renderer.drawCircle(cx, cy, 18, null, color, 3);
+    for (var i = 0; i < 8; i++) {
+      var a = Math.PI * 2 * i / 8;
+      line([
+        { x: cx + Math.cos(a) * 20, y: cy + Math.sin(a) * 20 },
+        { x: cx + Math.cos(a) * 25, y: cy + Math.sin(a) * 25 }
+      ], color, 4);
+    }
+  }
+}
+
+function drawCampBackdrop(day) {
+  Renderer.fillGradientRect(0, 0, Renderer.designWidth, Renderer.designHeight, '#171c18', '#090c0b');
+  for (var i = 0; i < 18; i++) {
+    var y = 154 + i * 58;
+    var offset = (i * 47 + (day || 1) * 11) % 90;
+    line([{ x: -20 + offset, y: y }, { x: 770, y: y - 110 }], 'rgba(174,157,111,0.045)', 2);
+  }
+  Renderer.fillRect(358, 270, 34, 790, 'rgba(126,113,84,0.08)');
+  Renderer.fillRect(24, 1048, 702, 2, 'rgba(174,157,111,0.22)');
+}
+
+function drawTitleArtwork() {
+  Renderer.fillGradientRect(0, 0, Renderer.designWidth, Renderer.designHeight, '#20251f', '#080a09');
+  for (var i = 0; i < 22; i++) {
+    var rx = (i * 83 + 29) % 750;
+    var ry = 60 + (i * 137) % 650;
+    line([{ x: rx, y: ry }, { x: rx - 42, y: ry + 92 }], 'rgba(197,195,185,0.12)', 2);
+  }
+  Renderer.fillRect(0, 520, 750, 300, 'rgba(6,8,7,0.66)');
+  line([{ x: 0, y: 590 }, { x: 160, y: 550 }, { x: 335, y: 575 }, { x: 520, y: 525 }, { x: 750, y: 565 }], '#384139', 7);
+  drawFacilityIcon('tower', 590, 490, 180, '#788278', COLORS.amber);
+  drawFacilityIcon('wall', 375, 610, 280, '#636b63', COLORS.danger);
+  for (var p = 0; p < 3; p++) {
+    var px = 270 + p * 95;
+    var py = 675 + (p === 1 ? -28 : 0);
+    Renderer.drawCircle(px, py - 34, 18, '#080a09', null);
+    Renderer.drawPolygon([
+      { x: px - 24, y: py - 12 }, { x: px + 24, y: py - 12 }, { x: px + 34, y: py + 72 }, { x: px - 34, y: py + 72 }
+    ], '#080a09', null);
+  }
+  Renderer.fillRect(0, 790, 750, 3, COLORS.danger);
+}
+
+module.exports = {
+  drawFacilityIcon: drawFacilityIcon,
+  drawResourceIcon: drawResourceIcon,
+  drawNavIcon: drawNavIcon,
+  drawCampBackdrop: drawCampBackdrop,
+  drawTitleArtwork: drawTitleArtwork
+};
+
+};
+
 __modules["js/scenes/save-slots-scene.js"] = function(module, exports, require) {
 var Renderer = require('../core/renderer');
 var Input = require('../core/input');
 var Storage = require('../core/storage');
 var GameLoop = require('../core/game-loop');
+var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
 var DH = Renderer.designHeight;
+var SLOT_X = 24;
+var SLOT_W = DW - 48;
+var SLOT_H = 150;
+var SLOT_GAP = 18;
+var SLOT_TOP = 278;
 
 function pad2(n) {
   return n < 10 ? '0' + n : '' + n;
@@ -802,22 +1064,16 @@ function create(opts) {
   function registerRegions() {
     Input.clearAllRegions();
 
-    var rowX = 40;
-    var rowW = DW - 80;
-    var rowH = 120;
-    var gap = 18;
-    var startY = 300;
-
     for (var i = 0; i < slots.length; i++) {
       (function (index) {
-        var y = startY + index * (rowH + gap);
-        Input.addTouchRegion('save_slot_' + index, rowX, y, rowW, rowH, function () {
+        var y = SLOT_TOP + index * (SLOT_H + SLOT_GAP);
+        Input.addTouchRegion('save_slot_' + index, SLOT_X, y, SLOT_W, SLOT_H, function () {
           handleSlotTap(slots[index]);
         });
       })(i);
     }
 
-    Input.addTouchRegion('save_back', (DW - 220) / 2, DH - 130, 220, 64, function () {
+    Input.addTouchRegion('save_back', 24, DH - 118, 190, 68, function () {
       goBack();
     });
   }
@@ -840,50 +1096,60 @@ function create(opts) {
 
   function render() {
     Renderer.clear();
-    Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
-    Renderer.fillRect(0, 0, DW, 4, COLORS.bloodRed);
-
-    Renderer.drawText(titleText(), DW / 2, 110, {
-      fontSize: 46, color: COLORS.white, align: 'center', bold: true
+    CampVisuals.drawCampBackdrop(1);
+    Renderer.fillRect(0, 0, DW, 224, 'rgba(11,14,13,0.94)');
+    Renderer.fillRect(24, 222, 702, 2, COLORS.danger);
+    Renderer.drawText('OUTPOST ARCHIVE / 03 SLOTS', 24, 42, {
+      fontSize: 17, color: COLORS.amber, bold: true
     });
-    Renderer.drawText(actionHint(), DW / 2, 180, {
-      fontSize: 22, color: COLORS.grayLight, align: 'center'
+    Renderer.drawText(titleText(), 24, 82, {
+      fontSize: 44, color: COLORS.white, bold: true
     });
-
-    var rowX = 40;
-    var rowW = DW - 80;
-    var rowH = 120;
-    var gap = 18;
-    var startY = 300;
+    Renderer.drawText(actionHint(), 24, 153, {
+      fontSize: 21, color: COLORS.grayLight
+    });
 
     for (var i = 0; i < slots.length; i++) {
       var slot = slots[i];
-      var y = startY + i * (rowH + gap);
-      var bg = slot.hasSave ? COLORS.panelBg : 'rgba(30, 30, 40, 0.7)';
+      var y = SLOT_TOP + i * (SLOT_H + SLOT_GAP);
+      var bg = slot.hasSave ? 'rgba(27,34,31,0.97)' : 'rgba(20,24,22,0.82)';
       var border = slot.hasSave ? COLORS.panelBorder : COLORS.grayDark;
-      Renderer.drawRoundRect(rowX, y, rowW, rowH, 12, bg, border);
+      Renderer.drawRoundRect(SLOT_X, y, SLOT_W, SLOT_H, 5, bg, border);
+      Renderer.fillRect(SLOT_X, y, 6, SLOT_H, slot.hasSave ? COLORS.amber : COLORS.grayDark);
 
-      Renderer.drawText(slot.slot + '号位', rowX + 18, y + 14, {
-        fontSize: 28, color: COLORS.white, bold: true
+      Renderer.drawText('0' + slot.slot, SLOT_X + 26, y + 24, {
+        fontSize: 40, color: slot.hasSave ? COLORS.white : COLORS.grayMid, bold: true
+      });
+      Renderer.drawText(slot.hasSave ? '营地记录' : '空档案', SLOT_X + 102, y + 25, {
+        fontSize: 24, color: slot.hasSave ? COLORS.white : COLORS.grayMid, bold: true
       });
 
       if (slot.hasSave) {
-        Renderer.drawText('存档时间：' + formatTime(slot.savedAt), rowX + 18, y + 52, {
-          fontSize: 20, color: COLORS.grayLight
+        Renderer.drawText('DAY ' + slot.day, SLOT_X + SLOT_W - 28, y + 25, {
+          fontSize: 25, color: COLORS.amber, align: 'right', bold: true
         });
-        Renderer.drawText('天数：第' + slot.day + '天   队伍：' + slot.members + '人', rowX + 18, y + 82, {
-          fontSize: 20, color: COLORS.grayLight
+        Renderer.drawText(slot.members + ' 名幸存者', SLOT_X + 102, y + 68, {
+          fontSize: 19, color: COLORS.grayLight
+        });
+        Renderer.drawText(formatTime(slot.savedAt), SLOT_X + 102, y + 103, {
+          fontSize: 17, color: COLORS.grayMid
+        });
+        Renderer.drawText(mode === 'delete' ? '点击删除' : (mode === 'save' ? '点击覆盖' : '点击载入'), SLOT_X + SLOT_W - 28, y + 105, {
+          fontSize: 17, color: mode === 'delete' ? COLORS.danger : COLORS.grayMid, align: 'right'
         });
       } else {
-        Renderer.drawText('空档位', rowX + 18, y + 62, {
-          fontSize: 24, color: COLORS.grayMid
+        Renderer.drawText(mode === 'save' ? '点击建立新记录' : '无可用数据', SLOT_X + 102, y + 78, {
+          fontSize: 19, color: COLORS.grayMid
         });
       }
     }
 
-    Renderer.drawRoundRect((DW - 220) / 2, DH - 130, 220, 64, 10, COLORS.bloodRed, null);
-    Renderer.drawText('返回', DW / 2, DH - 98, {
-      fontSize: 28, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+    Renderer.drawRoundRect(24, DH - 118, 190, 68, 5, COLORS.surfaceRaised, COLORS.panelBorder);
+    Renderer.drawText('返回', 119, DH - 84, {
+      fontSize: 24, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+    });
+    Renderer.drawText('所有档案均保存在本机', DW - 24, DH - 91, {
+      fontSize: 17, color: COLORS.grayMid, align: 'right'
     });
   }
 
@@ -899,7 +1165,6 @@ function create(opts) {
 module.exports = {
   create: create
 };
-
 
 };
 
@@ -3106,17 +3371,22 @@ var Dialog = {
     Renderer.drawPanel(panelX, panelY, panelW, panelH, {
       bg: Renderer.COLORS.panelBg,
       border: Renderer.COLORS.panelBorder,
-      radius: 12,
-      title: state.title,
-      titleSize: 30,
-      titleColor: Renderer.COLORS.white
+      radius: 6
+    });
+    Renderer.fillRect(panelX, panelY, 6, panelH, Renderer.COLORS.danger);
+    Renderer.fillRect(panelX + 6, panelY + 76, panelW - 6, 1, 'rgba(174,157,111,0.24)');
+    Renderer.drawText('FIELD CONSOLE', panelX + 28, panelY + 14, {
+      fontSize: 13, color: Renderer.COLORS.amber, bold: true
+    });
+    Renderer.drawText(state.title, panelX + 28, panelY + 36, {
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: panelW - 56
     });
 
     // Render message with multiline support
     if (state.message) {
       var msgLines = state.message.split('\n');
       var lineH = 30;
-      var startY = panelY + 100;
+      var startY = panelY + 104;
       for (var i = 0; i < msgLines.length; i++) {
         Renderer.drawText(msgLines[i], panelX + 30, startY + i * lineH, {
           fontSize: 22,
@@ -3139,10 +3409,12 @@ var Dialog = {
       var row = Math.floor(i / layout.columns);
       var bx = layout.startX + column * (layout.btnW + layout.gapX);
       var by = layout.startY + row * (layout.btnH + layout.gapY);
-      var bgColor = btn.color || Renderer.COLORS.bloodRed;
+      var isSecondary = i > 0 || btn.text === '关闭' || btn.text === '取消' || btn.text === '返回';
+      var bgColor = btn.color || (isSecondary ? Renderer.COLORS.surfaceRaised : Renderer.COLORS.danger);
       var buttonText = btn.text || '';
       var fontSize = buttonText.length > 10 ? 18 : (buttonText.length > 7 ? 20 : 24);
-      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 8, bgColor, null);
+      Renderer.drawRoundRect(bx, by, layout.btnW, layout.btnH, 5, bgColor,
+        isSecondary ? 'rgba(174,157,111,0.34)' : null);
       Renderer.drawText(buttonText, bx + layout.btnW / 2, by + layout.btnH / 2, {
         fontSize: fontSize,
         color: Renderer.COLORS.white,
@@ -3185,9 +3457,9 @@ var TextBox = {
     var visible = false;
     var tapId = 'textbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
-    var lineHeight = 36;
-    var padding = 20;
-    var fontSize = 24;
+    var lineHeight = 31;
+    var padding = 24;
+    var fontSize = 20;
 
     Input.addTouchRegion(tapId, x, y, w, h, function() {
       if (!visible) return;
@@ -3233,14 +3505,17 @@ var TextBox = {
       render: function() {
         if (!visible || lines.length === 0) return;
 
-        Renderer.drawRoundRect(x, y, w, h, 8, 'rgba(10,10,15,0.92)', Renderer.COLORS.militaryGreen);
+        Renderer.drawRoundRect(x, y, w, h, 6, 'rgba(20,26,23,0.98)', Renderer.COLORS.panelBorder);
+        Renderer.fillRect(x, y, 6, h, Renderer.COLORS.danger);
 
         var textX = x + padding;
         var textY = y + padding + fontSize;
         var maxWidth = w - padding * 2;
 
         var endLine = complete ? lines.length - 1 : currentLine;
-        for (var i = 0; i <= endLine && i < lines.length; i++) {
+        var maxVisibleLines = Math.max(1, Math.floor((h - padding * 2 - 44) / lineHeight));
+        var startLine = Math.max(0, endLine - maxVisibleLines + 1);
+        for (var i = startLine; i <= endLine && i < lines.length; i++) {
           var displayText;
           if (i < currentLine || complete) {
             displayText = lines[i];
@@ -3248,9 +3523,9 @@ var TextBox = {
             displayText = lines[i].substring(0, currentChar);
           }
 
-          var textColor = (i % 2 === 0) ? Renderer.COLORS.militaryGreen : Renderer.COLORS.amber;
+          var textColor = (i % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
 
-          Renderer.drawText(displayText, textX, textY + i * lineHeight, {
+          Renderer.drawText(displayText, textX, textY + (i - startLine) * lineHeight, {
             fontSize: fontSize,
             color: textColor,
             align: 'left',
@@ -3264,7 +3539,7 @@ var TextBox = {
           if (blinkOn) {
             var cursorLine = currentLine;
             var partialText = lines[cursorLine].substring(0, currentChar);
-            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + cursorLine * lineHeight, {
+            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + (cursorLine - startLine) * lineHeight, {
               fontSize: fontSize,
               color: Renderer.COLORS.amber,
               align: 'left',
@@ -3470,9 +3745,10 @@ function drawButton(x, y, w, h, text, color, enabled) {
 
 function drawCard(item, rect) {
   var selected = contains(state.selectedIds, item.id);
-  var bg = item.disabled ? 'rgba(35,35,48,0.92)' : (selected ? 'rgba(74,124,89,0.42)' : 'rgba(22,33,62,0.96)');
-  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? '#68b684' : Renderer.COLORS.panelBorder);
+  var bg = item.disabled ? 'rgba(24,28,26,0.92)' : (selected ? 'rgba(82,108,79,0.4)' : 'rgba(31,38,35,0.98)');
+  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.34)');
   Renderer.drawRoundRect(rect.x, rect.y, rect.w, rect.h, 8, bg, border);
+  Renderer.fillRect(rect.x, rect.y, 5, rect.h, selected ? Renderer.COLORS.success : (item.badgeColor || Renderer.COLORS.grayDark));
 
   if (item.badge) {
     Renderer.drawRoundRect(rect.x + 14, rect.y + 14, 48, 42, 6, item.badgeColor || Renderer.COLORS.grayDark, null);
@@ -3488,10 +3764,15 @@ function drawCard(item, rect) {
     fontSize: 23, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.white,
     bold: true, maxWidth: titleWidth
   });
-  Renderer.drawText(selected ? '☑' : '□', rect.x + rect.w - 24, rect.y + 31, {
-    fontSize: 30, color: selected ? '#68b684' : Renderer.COLORS.grayMid,
-    align: 'center', baseline: 'middle'
-  });
+  Renderer.drawRoundRect(rect.x + rect.w - 38, rect.y + 18, 22, 22, 3,
+    selected ? Renderer.COLORS.success : null, selected ? null : Renderer.COLORS.grayMid);
+  if (selected) {
+    Renderer.drawLine([
+      { x: rect.x + rect.w - 33, y: rect.y + 29 },
+      { x: rect.x + rect.w - 28, y: rect.y + 34 },
+      { x: rect.x + rect.w - 20, y: rect.y + 24 }
+    ], Renderer.COLORS.white, 3);
+  }
 
   if (item.subtitle) {
     Renderer.drawText(item.subtitle, rect.x + 16, rect.y + 62, {
@@ -3542,10 +3823,14 @@ var SelectionPanel = {
     if (!state.visible) return;
     Renderer.fillRect(0, 0, Renderer.designWidth, Renderer.designHeight, 'rgba(0,0,0,0.72)');
     Renderer.drawPanel(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, {
-      bg: 'rgba(16,24,46,0.98)', border: Renderer.COLORS.panelBorder, radius: 8
+      bg: 'rgba(20,26,23,0.99)', border: Renderer.COLORS.panelBorder, radius: 6
     });
-    Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 28, {
-      fontSize: 30, color: Renderer.COLORS.white, bold: true, maxWidth: 480
+    Renderer.fillRect(PANEL_X, PANEL_Y, 6, PANEL_H, Renderer.COLORS.danger);
+    Renderer.drawText('TACTICAL SELECTION', PANEL_X + 26, PANEL_Y + 16, {
+      fontSize: 13, color: Renderer.COLORS.amber, bold: true
+    });
+    Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 40, {
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: 480
     });
     var maxText = state.multiple ? '/' + state.maxSelect : '';
     Renderer.drawText('已选 ' + state.selectedIds.length + maxText, PANEL_X + PANEL_W - 28, PANEL_Y + 32, {
@@ -3575,8 +3860,8 @@ var SelectionPanel = {
         fontSize: 19, color: Renderer.COLORS.amber, maxWidth: 330
       });
     }
-    drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.grayDark, true);
-    drawButton(546, 1188, 156, 64, state.confirmText, Renderer.COLORS.bloodRed, true);
+    drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.surfaceRaised, true);
+    drawButton(546, 1188, 156, 64, state.confirmText, Renderer.COLORS.danger, true);
   },
 
   isVisible: function () {
@@ -3648,7 +3933,7 @@ function drawProgressBar(x, y, w, progress) {
   Renderer.drawRoundRect(x, y, w, 10, 5, Renderer.COLORS.grayDark, null);
   if (progress > 0) {
     Renderer.drawRoundRect(x, y, Math.max(10, w * Math.min(1, progress)), 10, 5,
-      progress >= 1 ? '#68b684' : Renderer.COLORS.amber, null);
+      progress >= 1 ? Renderer.COLORS.success : Renderer.COLORS.amber, null);
   }
 }
 
@@ -3679,13 +3964,17 @@ var UpgradePanel = {
     if (!state.visible) return;
     Renderer.fillRect(0, 0, Renderer.designWidth, Renderer.designHeight, 'rgba(0,0,0,0.74)');
     Renderer.drawPanel(24, 44, 702, 1246, {
-      bg: 'rgba(16,24,46,0.98)', border: Renderer.COLORS.panelBorder, radius: 8
+      bg: 'rgba(20,26,23,0.99)', border: Renderer.COLORS.panelBorder, radius: 6
     });
-    Renderer.drawText(state.title, 48, 72, {
-      fontSize: 30, color: Renderer.COLORS.white, bold: true, maxWidth: 630
+    Renderer.fillRect(24, 44, 6, 1246, Renderer.COLORS.danger);
+    Renderer.drawText('FACILITY UPGRADE', 48, 62, {
+      fontSize: 13, color: Renderer.COLORS.amber, bold: true
+    });
+    Renderer.drawText(state.title, 48, 85, {
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: 630
     });
 
-    Renderer.drawRoundRect(48, 122, 654, 132, 8, 'rgba(22,33,62,0.96)', Renderer.COLORS.panelBorder);
+    Renderer.drawRoundRect(48, 132, 654, 122, 6, 'rgba(31,38,35,0.98)', 'rgba(174,157,111,0.34)');
     Renderer.drawText('Lv.' + state.currentLevel, 190, 188, {
       fontSize: 38, color: Renderer.COLORS.grayLight, align: 'center', baseline: 'middle', bold: true
     });
@@ -3693,7 +3982,7 @@ var UpgradePanel = {
       fontSize: 40, color: Renderer.COLORS.amber, align: 'center', baseline: 'middle', bold: true
     });
     Renderer.drawText('Lv.' + state.nextLevel, 560, 188, {
-      fontSize: 38, color: '#68b684', align: 'center', baseline: 'middle', bold: true
+      fontSize: 38, color: Renderer.COLORS.success, align: 'center', baseline: 'middle', bold: true
     });
 
     Renderer.drawText('升级材料', 48, 286, {
@@ -3704,13 +3993,13 @@ var UpgradePanel = {
       var material = state.materials[i];
       var ready = material.owned >= material.required;
       Renderer.drawRoundRect(48, materialY, 654, 86, 8,
-        ready ? 'rgba(74,124,89,0.28)' : 'rgba(22,33,62,0.96)',
-        ready ? '#68b684' : Renderer.COLORS.panelBorder);
+        ready ? 'rgba(82,108,79,0.3)' : 'rgba(31,38,35,0.98)',
+        ready ? Renderer.COLORS.success : 'rgba(174,157,111,0.34)');
       Renderer.drawText(material.name, 68, materialY + 17, {
         fontSize: 21, color: Renderer.COLORS.white, bold: true
       });
       Renderer.drawText(material.owned + '/' + material.required, 682, materialY + 17, {
-        fontSize: 21, color: ready ? '#68b684' : Renderer.COLORS.amber, align: 'right', bold: true
+        fontSize: 21, color: ready ? Renderer.COLORS.success : Renderer.COLORS.amber, align: 'right', bold: true
       });
       drawProgressBar(68, materialY + 60, 614, material.required > 0 ? material.owned / material.required : 1);
       materialY += 102;
@@ -3723,7 +4012,7 @@ var UpgradePanel = {
     var effectY = effectsTitleY + 40;
     for (var e = 0; e < state.effects.length; e++) {
       var effect = state.effects[e];
-      Renderer.drawRoundRect(48, effectY, 654, 92, 8, 'rgba(22,33,62,0.96)', Renderer.COLORS.panelBorder);
+      Renderer.drawRoundRect(48, effectY, 654, 92, 6, 'rgba(31,38,35,0.98)', 'rgba(174,157,111,0.34)');
       Renderer.drawText(effect.label, 68, effectY + 20, {
         fontSize: 21, color: Renderer.COLORS.grayLight, maxWidth: 220
       });
@@ -3735,7 +4024,7 @@ var UpgradePanel = {
         fontSize: 27, color: Renderer.COLORS.amber, align: 'center', baseline: 'middle'
       });
       Renderer.drawText(effect.next, 450, effectY + 46, {
-        fontSize: 25, color: '#68b684', baseline: 'middle', bold: true, maxWidth: 220
+        fontSize: 25, color: Renderer.COLORS.success, baseline: 'middle', bold: true, maxWidth: 220
       });
       effectY += 108;
     }
@@ -3746,9 +4035,9 @@ var UpgradePanel = {
       });
       drawButton(48, 1166, 316, 68, '回收缺少材料', Renderer.COLORS.militaryGreen);
     } else {
-      drawButton(48, 1166, 316, 68, '立即升级', Renderer.COLORS.bloodRed);
+      drawButton(48, 1166, 316, 68, '立即升级', Renderer.COLORS.danger);
     }
-    drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.panelBg);
+    drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.surfaceRaised);
     drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
   },
 
@@ -4230,10 +4519,10 @@ function create(gameState, nightResult) {
     Input.clearAllRegions();
 
     textBox = UI.showTextBox({
-      x: 50,
-      y: 400,
-      w: 650,
-      h: 700,
+      x: 24,
+      y: 304,
+      w: 702,
+      h: 820,
       lines: lines,
       onComplete: function () {
         showContinue = true;
@@ -4263,49 +4552,48 @@ function create(gameState, nightResult) {
   }
 
   function renderBackground() {
-    Renderer.fillRect(0, 0, DW, DH, '#0a0a1a');
-
-    Renderer.drawText('🌙', DW - 100, 60, {
-      fontSize: 60, align: 'center'
-    });
-
-    for (var i = 0; i < 12; i++) {
+    Renderer.fillGradientRect(0, 0, DW, DH, '#151c1b', '#050707');
+    for (var i = 0; i < 24; i++) {
       var sx = Math.floor(((i * 137 + 53) % DW));
-      var sy = Math.floor(((i * 89 + 31) % 300) + 20);
-      Renderer.drawText('✦', sx, sy, {
-        fontSize: 12, color: 'rgba(255,255,255,0.3)'
-      });
+      var sy = Math.floor(((i * 89 + 31) % 920) + 20);
+      Renderer.drawLine([{ x: sx, y: sy }, { x: sx - 30, y: sy + 72 }], 'rgba(149,174,171,0.14)', 2);
     }
+    Renderer.fillRect(0, 0, 8, DH, COLORS.danger);
   }
 
   function renderTitle() {
-    var title = '【第' + (result.nightDay || state.day) + '天 夜间报告】';
-    Renderer.drawPanel(30, 300, DW - 60, 80, {
-      bg: 'rgba(10, 10, 30, 0.8)',
-      border: COLORS.bloodRed,
-      title: title,
-      titleSize: 32,
-      titleColor: COLORS.bloodRed
+    Renderer.drawText('NIGHT WATCH / INCIDENT LOG', 24, 42, {
+      fontSize: 17, color: COLORS.amber, bold: true
+    });
+    Renderer.drawText('第' + (result.nightDay || state.day) + '夜报告', 24, 86, {
+      fontSize: 46, color: COLORS.white, bold: true
+    });
+    Renderer.drawText('防线结算 · 物资消耗 · 成员状态 · 远征进度', 24, 154, {
+      fontSize: 20, color: COLORS.grayLight
+    });
+    Renderer.drawRoundRect(24, 214, 702, 66, 5, 'rgba(201,81,61,0.14)', 'rgba(201,81,61,0.55)');
+    Renderer.drawText('所有夜间事件已写入营地档案', 48, 247, {
+      fontSize: 20, color: COLORS.grayLight, baseline: 'middle'
     });
   }
 
   function renderContinueButton() {
-    var btnX = DW / 2 - 150;
-    var btnY = DH - 160;
-    var btnW = 300;
-    var btnH = 80;
+    var btnX = 24;
+    var btnY = DH - 118;
+    var btnW = 702;
+    var btnH = 72;
 
-    Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 16, COLORS.militaryGreen, COLORS.amber);
-    Renderer.drawText('☀️ 天亮了，继续', btnX + btnW / 2, btnY + btnH / 2, {
-      fontSize: 28, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+    Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
+    Renderer.drawText('进入第' + state.day + '天', btnX + btnW / 2, btnY + btnH / 2, {
+      fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
   }
 
   function registerContinueButton() {
-    var btnX = DW / 2 - 150;
-    var btnY = DH - 160;
-    var btnW = 300;
-    var btnH = 80;
+    var btnX = 24;
+    var btnY = DH - 118;
+    var btnW = 702;
+    var btnH = 72;
 
     Input.addTouchRegion('night_continue', btnX, btnY, btnW, btnH, function () {
       if (StorySystem.isGameComplete(state)) {
@@ -4920,45 +5208,52 @@ var CanteenSystem = require('../systems/canteen');
 var WorkshopSystem = require('../systems/workshop');
 var EconomySystem = require('../systems/economy');
 var SalvageSystem = require('../systems/salvage');
+var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
 
 // Building definitions
 var BUILDING_DEFS = [
-  { key: 'tent',      emoji: '⛺', name: '帐篷' },
-  { key: 'dormitory', emoji: '🏠', name: '宿舍' },
-  { key: 'command',   emoji: '🏢', name: '指挥所' },
-  { key: 'radio',     emoji: '📡', name: '电台' },
-  { key: 'tower',     emoji: '🗼', name: '哨塔' },
-  { key: 'canteen',   emoji: '🍳', name: '食堂' },
-  { key: 'workshop',  emoji: '🔨', name: '工坊' },
-  { key: 'wall',      emoji: '🧱', name: '围墙' },
+  { key: 'tent',      name: '医疗帐篷', code: 'MED', color: '#7b9b75' },
+  { key: 'dormitory', name: '成员宿舍', code: 'HAB', color: '#b69b68' },
+  { key: 'command',   name: '指挥中心', code: 'OPS', color: '#d4a44d' },
+  { key: 'radio',     name: '短波电台', code: 'COM', color: '#6f9191' },
+  { key: 'tower',     name: '警戒哨塔', code: 'SEC', color: '#c9513d' },
+  { key: 'canteen',   name: '营地食堂', code: 'LOG', color: '#9b8c5c' },
+  { key: 'workshop',  name: '维修工坊', code: 'ENG', color: '#9c806b' },
+  { key: 'wall',      name: '外围防线', code: 'DEF', color: '#8b8170' },
 ];
 
 // Layout constants
-var STATUS_BAR_Y = 15;
-var STATUS_BAR_H = 70;
+var STATUS_BAR_Y = 0;
+var STATUS_BAR_H = 88;
+var RESOURCE_Y = 96;
+var RESOURCE_H = 60;
+var THREAT_Y = 170;
+var THREAT_H = 104;
 
-var GRID_TOP = 100;
-var GRID_BOTTOM = 900;
+var GRID_TOP = 304;
+var GRID_BOTTOM = 1062;
 var GRID_COLS = 2;
 var GRID_ROWS = 4;
-var GRID_PAD_X = 30;
-var GRID_PAD_Y = 20;
-var GRID_GAP_X = 20;
-var GRID_GAP_Y = 16;
+var GRID_PAD_X = 24;
+var GRID_PAD_Y = 0;
+var GRID_GAP_X = 14;
+var GRID_GAP_Y = 14;
 
-var NAV_Y = 1180;
+var OPS_Y = 1080;
+var OPS_H = 94;
+var NAV_Y = 1194;
 var NAV_H = 100;
-var NAV_PAD_X = 30;
-var NAV_GAP = 20;
+var NAV_PAD_X = 24;
+var NAV_GAP = 12;
 
 var NAV_BUTTONS = [
-  { id: 'nav_team',    label: '👥小队' },
-  { id: 'nav_bag',     label: '📦背包' },
-  { id: 'nav_save',    label: '💾存档' },
-  { id: 'nav_endday',  label: '🌙结束一天' },
+  { id: 'nav_team', icon: 'team', label: '小队' },
+  { id: 'nav_bag', icon: 'bag', label: '物资' },
+  { id: 'nav_save', icon: 'save', label: '存档' },
+  { id: 'nav_endday', icon: 'endday', label: '入夜' },
 ];
 
 var SPECIALTY_NAMES = {
@@ -5087,7 +5382,10 @@ function create(gameState) {
     Renderer.clear();
     renderBackground();
     renderStatusBar();
+    renderResourceBar();
+    renderThreatPanel();
     renderBuildingGrid();
+    renderOperationsStrip();
     renderNavBar();
     if (teamOverlayActive && teamOverlayRender) {
       teamOverlayRender();
@@ -5101,35 +5399,75 @@ function create(gameState) {
   // --- Rendering ---
 
   function renderBackground() {
-    Renderer.fillRect(0, 0, DW, Renderer.designHeight, COLORS.bgDark);
+    CampVisuals.drawCampBackdrop(state.day || 1);
   }
 
-   function renderStatusBar() {
-    Renderer.fillRect(0, 0, DW, STATUS_BAR_Y + STATUS_BAR_H, COLORS.bgDeep);
-
-    // Left: day + time of day
-    var dayText = '第' + state.day + '天';
-    Renderer.drawText(dayText, 24, STATUS_BAR_Y + 10, {
-      fontSize: 32, color: COLORS.white, bold: true,
+  function renderStatusBar() {
+    Renderer.fillRect(0, 0, DW, STATUS_BAR_H, 'rgba(13,16,15,0.96)');
+    Renderer.fillRect(0, STATUS_BAR_H - 2, DW, 2, 'rgba(212,164,77,0.42)');
+    Renderer.drawText('CAMP 07 / DAY ' + state.day, 24, 15, {
+      fontSize: 18, color: COLORS.amber, bold: true
     });
-    Renderer.drawText('☀️白天', 24, STATUS_BAR_Y + 48, {
-      fontSize: 22, color: COLORS.amber,
+    Renderer.drawText('白昼行动阶段', 24, 42, {
+      fontSize: 27, color: COLORS.white, bold: true
     });
 
-    // Center-right: money and gems
-    var moneyText = '💰' + state.money;
-    var gemText = '💎' + state.gems;
-    Renderer.drawText(gemText, DW - 90, STATUS_BAR_Y + 10, {
-      fontSize: 26, color: COLORS.grayLight, align: 'right',
+    CampVisuals.drawResourceIcon('gems', 548, 28, 24, '#7da6a9');
+    Renderer.drawText(state.gems || 0, 570, 17, {
+      fontSize: 21, color: COLORS.grayLight
     });
-    Renderer.drawText(moneyText, DW - 90, STATUS_BAR_Y + 46, {
-      fontSize: 26, color: COLORS.amber, align: 'right',
+    CampVisuals.drawResourceIcon('money', 548, 61, 24, COLORS.amber);
+    Renderer.drawText(state.money || 0, 570, 50, {
+      fontSize: 21, color: COLORS.grayLight
     });
 
-    // Settings button (top-right)
-    Renderer.drawRoundRect(DW - 72, STATUS_BAR_Y + 10, 56, 56, 8, 'rgba(255,255,255,0.1)', COLORS.grayMid);
-    Renderer.drawText('⚙️', DW - 44, STATUS_BAR_Y + 38, {
-      fontSize: 28, align: 'center', baseline: 'middle',
+    Renderer.drawRoundRect(DW - 70, 17, 48, 48, 4, COLORS.surface, 'rgba(174,157,111,0.34)');
+    CampVisuals.drawNavIcon('settings', DW - 46, 41, COLORS.grayLight);
+  }
+
+  function renderResourceBar() {
+    var resources = [
+      { key: 'food', label: '食物', value: state.inventory && state.inventory.food || 0, color: '#9b9b65' },
+      { key: 'wood', label: '木材', value: state.inventory && state.inventory.wood || 0, color: '#aa7958' },
+      { key: 'steel', label: '钢铁', value: state.inventory && state.inventory.steel || 0, color: '#8b9894' },
+      { key: 'medkit', label: '医疗', value: state.inventory && state.inventory.medkit || 0, color: '#b96759' }
+    ];
+    var gap = 10;
+    var chipW = (DW - 48 - gap * 3) / 4;
+    for (var i = 0; i < resources.length; i++) {
+      var x = 24 + i * (chipW + gap);
+      Renderer.drawRoundRect(x, RESOURCE_Y, chipW, RESOURCE_H, 4, 'rgba(27,34,31,0.94)', 'rgba(174,157,111,0.26)');
+      CampVisuals.drawResourceIcon(resources[i].key, x + 25, RESOURCE_Y + 30, 24, resources[i].color);
+      Renderer.drawText(resources[i].label, x + 46, RESOURCE_Y + 9, {
+        fontSize: 15, color: COLORS.grayMid
+      });
+      Renderer.drawText(resources[i].value, x + 46, RESOURCE_Y + 28, {
+        fontSize: 22, color: COLORS.white, bold: true
+      });
+    }
+  }
+
+  function renderThreatPanel() {
+    var defense = DefenseSystem.getDefenseTotal(state);
+    var forecast = 150 + (state.day || 1) * 45;
+    var ratio = forecast > 0 ? Math.min(1, defense / forecast) : 1;
+    var ready = defense >= forecast;
+    Renderer.drawRoundRect(24, THREAT_Y, 702, THREAT_H, 5, 'rgba(25,31,28,0.96)', ready ? 'rgba(111,152,112,0.65)' : 'rgba(201,81,61,0.72)');
+    Renderer.fillRect(24, THREAT_Y, 7, THREAT_H, ready ? COLORS.success : COLORS.danger);
+    Renderer.drawText(ready ? '防线稳定' : '夜袭风险', 48, THREAT_Y + 16, {
+      fontSize: 24, color: ready ? COLORS.success : COLORS.danger, bold: true
+    });
+    Renderer.drawText('营地防御 ' + defense, 48, THREAT_Y + 53, {
+      fontSize: 18, color: COLORS.grayLight
+    });
+    Renderer.drawText('威胁预估 ' + forecast, 702, THREAT_Y + 18, {
+      fontSize: 18, color: COLORS.grayLight, align: 'right'
+    });
+    Renderer.drawRoundRect(318, THREAT_Y + 57, 384, 14, 7, COLORS.grayDark, null);
+    Renderer.drawRoundRect(318, THREAT_Y + 57, Math.max(12, 384 * ratio), 14, 7,
+      ready ? COLORS.success : COLORS.danger, null);
+    Renderer.drawText(ready ? '预计可抵御今晚袭击' : '建议增加守卫或升级防线', 702, THREAT_Y + 78, {
+      fontSize: 16, color: COLORS.grayMid, align: 'right'
     });
   }
 
@@ -5143,49 +5481,122 @@ function create(gameState) {
       var level = building ? building.level : 0;
       var locked = level === 0;
 
-      // Slot background
-      var bgColor = locked ? 'rgba(30, 30, 50, 0.7)' : COLORS.panelBg;
+      var status = getBuildingStatus(def.key, level);
+      var bgColor = locked ? 'rgba(24, 27, 25, 0.78)' : 'rgba(27,34,31,0.96)';
       var borderColor = locked ? COLORS.grayDark : COLORS.panelBorder;
-      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 14, bgColor, borderColor);
-
-      var cx = r.x + r.w / 2;
+      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 5, bgColor, borderColor);
+      Renderer.fillRect(r.x, r.y, 5, r.h, locked ? COLORS.grayDark : def.color);
 
       if (locked) {
-        // Locked state
-        Renderer.drawText('🔒', cx, r.y + r.h * 0.25, {
-          fontSize: 40, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText(def.code, r.x + 22, r.y + 20, {
+          fontSize: 16, color: COLORS.grayMid, bold: true
         });
-        Renderer.drawText(def.name, cx, r.y + r.h * 0.55, {
-          fontSize: 24, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText(def.name, r.x + 22, r.y + 52, {
+          fontSize: 24, color: COLORS.grayMid, bold: true
         });
-        Renderer.drawText('未解锁', cx, r.y + r.h * 0.78, {
-          fontSize: 20, color: COLORS.grayDark, align: 'center',
+        Renderer.drawText('设施未启用', r.x + 22, r.y + 100, {
+          fontSize: 18, color: COLORS.grayDark
         });
       } else {
-        // Unlocked state
-        Renderer.drawText(def.emoji, cx, r.y + r.h * 0.18, {
-          fontSize: 44, align: 'center',
+        Renderer.drawRoundRect(r.x + 18, r.y + 18, 82, 82, 4, 'rgba(8,12,10,0.55)', 'rgba(174,157,111,0.2)');
+        CampVisuals.drawFacilityIcon(def.key, r.x + 59, r.y + 59, 62, def.color, COLORS.amber);
+        Renderer.drawText(def.code, r.x + 18, r.y + 115, {
+          fontSize: 14, color: def.color, bold: true
         });
-        Renderer.drawText(def.name, cx, r.y + r.h * 0.55, {
-          fontSize: 26, color: COLORS.white, align: 'center', bold: true,
+        Renderer.drawText(def.name, r.x + 116, r.y + 18, {
+          fontSize: 23, color: COLORS.white, bold: true, maxWidth: r.w - 182
         });
-        Renderer.drawText('Lv.' + level, cx, r.y + r.h * 0.78, {
-          fontSize: 20, color: COLORS.amber, align: 'center',
+        Renderer.drawRoundRect(r.x + r.w - 60, r.y + 17, 44, 26, 3, 'rgba(212,164,77,0.14)', null);
+        Renderer.drawText('L' + level, r.x + r.w - 38, r.y + 30, {
+          fontSize: 15, color: COLORS.amber, align: 'center', baseline: 'middle', bold: true
         });
+        Renderer.drawText(status.primary, r.x + 116, r.y + 58, {
+          fontSize: 18, color: status.attention ? COLORS.amber : COLORS.grayLight, maxWidth: r.w - 132
+        });
+        Renderer.drawText(status.secondary, r.x + 116, r.y + 86, {
+          fontSize: 15, color: COLORS.grayMid, maxWidth: r.w - 132
+        });
+        for (var bar = 0; bar < 4; bar++) {
+          Renderer.fillRect(r.x + 116 + bar * 45, r.y + r.h - 25, 34, 5, bar < level ? def.color : COLORS.grayDark);
+        }
+        if (status.attention) Renderer.drawCircle(r.x + r.w - 22, r.y + r.h - 23, 5, COLORS.amber, null);
       }
     }
   }
 
+  function getBuildingStatus(key, level) {
+    var data = BuildingData[key] && BuildingData[key].levels[level] || {};
+    var members = state.members || [];
+    if (key === 'tent') {
+      var patients = TreatmentSystem.getPatients(state).length;
+      return { primary: patients + '/' + (data.treatSlots || 1) + ' 床位使用中', secondary: patients ? '伤员正在接受治疗' : '医疗床位可用', attention: patients > 0 };
+    }
+    if (key === 'dormitory') {
+      return { primary: members.length + '/' + ResidenceSystem.getCapacity(state) + ' 居民', secondary: '每晚恢复 ' + (data.staminaRecovery || 0) + ' 体力', attention: members.length >= ResidenceSystem.getCapacity(state) };
+    }
+    if (key === 'command') {
+      var missions = MissionSystem.getAvailableMissions(state).length;
+      var active = (state.activeMissions || []).length;
+      return { primary: missions + ' 个任务待派遣', secondary: active + '/' + (data.missionSlots || 5) + ' 小队执行中', attention: missions > 0 };
+    }
+    if (key === 'radio') {
+      var free = !!state.freeRecruit || GachaSystem.hasFreePull(state);
+      return { primary: free ? '免费招募可用' : '等待新信号', secondary: 'SR ' + Math.round((data.srRate || 0) * 100) + '% · SSR ' + Math.round((data.ssrRate || 0) * 100) + '%', attention: free };
+    }
+    if (key === 'tower') {
+      var guards = DefenseSystem.getGuards(state).length;
+      return { primary: guards + '/' + DefenseSystem.getGuardCapacity(state) + ' 守卫值勤', secondary: '哨塔防御 ' + (data.defense || 0), attention: guards < DefenseSystem.getGuardCapacity(state) };
+    }
+    if (key === 'canteen') {
+      var ate = state.lastMealDay === (state.day || 1);
+      return { primary: (state.inventory && state.inventory.food || 0) + ' 份食物', secondary: ate ? '今日已完成用餐' : '今日尚未用餐', attention: !ate };
+    }
+    if (key === 'workshop') {
+      return { primary: WorkshopSystem.getBlueprints(state).length + ' 张图纸可用', secondary: (state.equipmentBag || []).length + ' 件装备待分配', attention: (state.equipmentBag || []).length > 0 };
+    }
+    return { primary: '营地总防御 ' + DefenseSystem.getDefenseTotal(state), secondary: data.autoDamage ? '电网自动伤害已启用' : '被动抵御夜间袭击', attention: false };
+  }
+
+  function renderOperationsStrip() {
+    var idle = 0;
+    var injured = 0;
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if (!members[i].injury && (!members[i].status || members[i].status === 'idle')) idle++;
+      if (members[i].injury) injured++;
+    }
+    var stats = [
+      { label: '空闲成员', value: idle },
+      { label: '远征小队', value: (state.activeMissions || []).length },
+      { label: '待治伤员', value: injured },
+      { label: '今日回收', value: SalvageSystem.getRemainingRuns(state) }
+    ];
+    Renderer.drawRoundRect(24, OPS_Y, 702, OPS_H, 4, 'rgba(20,26,23,0.94)', 'rgba(174,157,111,0.25)');
+    for (var s = 0; s < stats.length; s++) {
+      var x = 24 + s * 175.5;
+      if (s > 0) Renderer.fillRect(x, OPS_Y + 18, 1, 58, 'rgba(174,157,111,0.2)');
+      Renderer.drawText(stats[s].value, x + 88, OPS_Y + 16, {
+        fontSize: 27, color: COLORS.white, align: 'center', bold: true
+      });
+      Renderer.drawText(stats[s].label, x + 88, OPS_Y + 54, {
+        fontSize: 16, color: COLORS.grayMid, align: 'center'
+      });
+    }
+  }
+
   function renderNavBar() {
-    // Nav background strip
-    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 24, COLORS.bgDeep);
+    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 40, 'rgba(11,14,13,0.98)');
 
     for (var i = 0; i < NAV_BUTTONS.length; i++) {
       var btn = NAV_BUTTONS[i];
       var r = getNavRect(i);
-      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 12, COLORS.panelBg, COLORS.panelBorder);
-      Renderer.drawText(btn.label, r.x + r.w / 2, r.y + r.h / 2, {
-        fontSize: 28, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
+      var isEnd = btn.id === 'nav_endday';
+      Renderer.drawRoundRect(r.x, r.y, r.w, r.h, 5,
+        isEnd ? 'rgba(201,81,61,0.9)' : COLORS.surface,
+        isEnd ? COLORS.danger : 'rgba(174,157,111,0.34)');
+      CampVisuals.drawNavIcon(btn.icon, r.x + r.w / 2, r.y + 34, isEnd ? COLORS.white : COLORS.grayLight);
+      Renderer.drawText(btn.label, r.x + r.w / 2, r.y + 73, {
+        fontSize: 19, color: isEnd ? COLORS.white : COLORS.grayLight, align: 'center', baseline: 'middle', bold: true,
       });
     }
   }
@@ -5219,7 +5630,7 @@ function create(gameState) {
         var costData = data.levels[1].cost;
         var costText = costData ? formatCost(costData) : '免费';
         UI.showDialog({
-          title: data.emoji + ' 建造' + data.name,
+          title: '建造 ' + data.name,
           message: data.desc + '\n消耗: ' + costText,
           buttons: [
             { text: '建造', callback: function () {
@@ -5231,7 +5642,7 @@ function create(gameState) {
         });
       } else {
         UI.showDialog({
-          title: '🔒 ' + data.name,
+          title: data.name + '尚未启用',
           message: '暂时无法建造\n材料不足',
           buttons: [{ text: '确定' }]
         });
@@ -5293,7 +5704,7 @@ function create(gameState) {
     buttons.push({ text: '关闭' });
 
     UI.showDialog({
-      title: data.emoji + ' ' + data.name + ' Lv.' + level,
+      title: data.name + ' · Lv.' + level,
       message: lines.join('\n'),
       buttons: buttons
     });
@@ -5420,7 +5831,7 @@ function create(gameState) {
     if (!data || !preview) return;
     if (preview.maxLevel || !preview.next) {
       UI.showDialog({
-        title: data.emoji + ' ' + data.name,
+        title: data.name,
         message: '当前等级: Lv.' + preview.currentLevel + '\n建筑已达到最高等级。',
         buttons: [{ text: '确定' }]
       });
@@ -5440,7 +5851,7 @@ function create(gameState) {
     }
 
     UI.showUpgradePanel({
-      title: data.emoji + ' ' + data.name + '升级预览',
+      title: data.name + '升级预览',
       currentLevel: preview.currentLevel,
       nextLevel: preview.nextLevel,
       materials: materials,
@@ -5454,7 +5865,7 @@ function create(gameState) {
           return;
         }
         UI.showDialog({
-          title: '♻️ 今日回收已完成',
+          title: '今日回收已完成',
           message: '营地每天最多回收' + SalvageSystem.getRules().maxDailyRuns + '次材料。\n可通过指挥所任务继续获取升级材料。',
           buttons: [
             { text: '返回预览', callback: function () { showUpgradePreview(key); } },
@@ -5478,7 +5889,7 @@ function create(gameState) {
     var level = BuildingSystem.getLevel(state, key);
     var effects = getBuildingEffectLines(key, BuildingSystem.getData(key, level));
     UI.showDialog({
-      title: data.emoji + ' 升级完成',
+      title: data.name + '升级完成',
       message: data.name + '已升至 Lv.' + level + '\n' + effects.join('\n'),
       buttons: [{ text: '确定' }]
     });
@@ -5494,7 +5905,7 @@ function create(gameState) {
       '指挥所任务卡会显示具体奖励范围。'
     ];
     UI.showDialog({
-      title: '📦 升级材料来源',
+      title: '升级材料来源',
       message: lines.join('\n'),
       buttons: [
         { text: '返回预览', callback: function () { showUpgradePreview(key); } },
@@ -5531,7 +5942,7 @@ function create(gameState) {
       return;
     }
     UI.showSelectionPanel({
-      title: '♻️ 营地材料回收',
+      title: '营地材料回收',
       items: items,
       confirmText: '选择成员',
       onConfirm: function (selected) {
@@ -5544,7 +5955,7 @@ function create(gameState) {
     var candidates = SalvageSystem.getEligibleMembers(state);
     if (candidates.length === 0) {
       UI.showDialog({
-        title: '♻️ 营地回收',
+        title: '营地回收',
         message: '没有体力充足的空闲成员。',
         buttons: [{ text: '返回预览', callback: function () { showUpgradePreview(key); } }]
       });
@@ -5554,7 +5965,7 @@ function create(gameState) {
       var result = SalvageSystem.salvage(state, member.id, material);
       if (result.success) Storage.save(state);
       UI.showDialog({
-        title: '♻️ 回收结果',
+        title: '回收结果',
         message: result.success
           ? member.name + '完成了材料回收。\n获得' + result.materialName + '×' + result.amount + '\n今日剩余回收' + result.remainingRuns + '次'
           : result.reason,
@@ -5629,7 +6040,7 @@ function create(gameState) {
         showMemberPicker('⛺ 选择患者', candidates, 0, function (member) {
           var result = TreatmentSystem.admit(state, member.id);
           Storage.save(state);
-          UI.showDialog({ title: '⛺ 帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '医疗帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
         });
       }});
     }
@@ -5638,13 +6049,13 @@ function create(gameState) {
         showMemberPicker('⛺ 选择出院成员', patientMembers, 0, function (member) {
           TreatmentSystem.discharge(state, member.id);
           Storage.save(state);
-          UI.showDialog({ title: '⛺ 帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '医疗帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
         });
       }});
     }
     buttons.push({ text: '关闭' });
     UI.showDialog({
-      title: '⛺ 治疗管理',
+      title: '治疗管理',
       message: '床位: ' + patients.length + '/' + TreatmentSystem.getCapacity(state) + '\n待治疗成员: ' + candidates.length,
       buttons: buttons
     });
@@ -5658,7 +6069,7 @@ function create(gameState) {
       if (guardIds.indexOf(members[i].id) !== -1 || MemberSystem.isAvailable(members[i])) eligible.push(members[i]);
     }
     UI.showSelectionPanel({
-      title: '🗼 驻防管理',
+      title: '驻防管理',
       items: getMemberCards(eligible),
       selectedIds: guardIds,
       multiple: true,
@@ -5676,7 +6087,7 @@ function create(gameState) {
         }
         Storage.save(state);
         UI.showDialog({
-          title: '🗼 驻防已更新',
+          title: '驻防已更新',
           message: '守卫: ' + nextIds.length + '/' + DefenseSystem.getGuardCapacity(state) + '\n营地防御: ' + DefenseSystem.getDefenseTotal(state),
           buttons: [{ text: '确定' }]
         });
@@ -5690,13 +6101,13 @@ function create(gameState) {
     var message = result.success
       ? result.diners + '名成员完成用餐，消耗' + result.food + '份食物。\n体力、士气和战斗力获得临时提升。'
       : result.reason;
-    UI.showDialog({ title: '🍲 食堂', message: message, buttons: [{ text: '确定' }] });
+    UI.showDialog({ title: '营地食堂', message: message, buttons: [{ text: '确定' }] });
   }
 
   function handleWorkshop(index) {
     var blueprints = WorkshopSystem.getBlueprints(state);
     if (blueprints.length === 0) {
-      UI.showDialog({ title: '🔨 工坊', message: '当前没有已解锁图纸。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '维修工坊', message: '当前没有已解锁图纸。', buttons: [{ text: '确定' }] });
       return;
     }
     var items = [];
@@ -5715,7 +6126,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🔨 工坊制造',
+      title: '工坊制造',
       items: items,
       confirmText: '制造',
       onConfirm: function (selected) {
@@ -5723,7 +6134,7 @@ function create(gameState) {
         var crafted = WorkshopSystem.craft(state, blueprint.id);
         Storage.save(state);
         UI.showDialog({
-          title: '🔨 制造完成',
+          title: '制造完成',
           message: crafted ? '获得: ' + (crafted.name || blueprint.name) : '制造失败',
           buttons: [{ text: '继续制造', callback: function () { handleWorkshop(0); } }]
         });
@@ -5734,7 +6145,7 @@ function create(gameState) {
   function handleEquipmentBag(index) {
     var bag = state.equipmentBag || [];
     if (bag.length === 0) {
-      UI.showDialog({ title: '🧰 装备', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '装备仓库', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
       return;
     }
     var equipmentItems = [];
@@ -5757,7 +6168,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🧰 装备选择',
+      title: '装备选择',
       items: equipmentItems,
       confirmText: '分配装备',
       onConfirm: function (selected) {
@@ -5774,7 +6185,7 @@ function create(gameState) {
           var previous = MemberSystem.equipItem(member, removed, slot);
           if (previous) EconomySystem.addItem(state, previous);
           Storage.save(state);
-          UI.showDialog({ title: '🧰 装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
+          UI.showDialog({ title: '装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
         });
       }
     });
@@ -5783,7 +6194,7 @@ function create(gameState) {
   function handleMissionDispatch() {
     var missions = MissionSystem.getAvailableMissions(state);
     if (!missions || missions.length === 0) {
-      UI.showDialog({ title: '📋 派遣', message: '当前没有可用任务', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '任务派遣', message: '当前没有可用任务', buttons: [{ text: '确定' }] });
       return;
     }
     // Show mission list for selection
@@ -5821,7 +6232,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '📋 今日任务',
+      title: '今日任务',
       items: items,
       columns: 1,
       pageSize: 3,
@@ -5844,7 +6255,7 @@ function create(gameState) {
       }
     }
     if (idleMembers.length === 0 && selectedIds.length === 0) {
-      UI.showDialog({ title: '📋 派遣', message: '没有空闲的队员可派遣', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '任务派遣', message: '没有空闲的队员可派遣', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -5881,7 +6292,7 @@ function create(gameState) {
       });
     }
     UI.showSelectionPanel({
-      title: '🎒 任务补给',
+      title: '任务补给',
       items: items,
       columns: 1,
       pageSize: 3,
@@ -5907,13 +6318,13 @@ function create(gameState) {
         }
       }
       UI.showDialog({
-        title: '📋 派遣成功',
+        title: '派遣成功',
         message: names.join('、') + ' 已出发执行\n' + mission.name + '！\n预计耗时: ' + mission.durationDays + '天',
         buttons: [{ text: '确定' }]
       });
     } else {
       UI.showDialog({
-        title: '📋 派遣失败',
+        title: '派遣失败',
         message: result ? result.reason : '未知错误',
         buttons: [{ text: '确定' }]
       });
@@ -5926,7 +6337,7 @@ function create(gameState) {
     var hasDailyRecruit = count === 1 && GachaSystem.hasFreePull(state);
     var cost = count === 10 ? 90 : 10;
     if (!hasMissionRecruit && !hasDailyRecruit && state.gems < cost) {
-      UI.showDialog({ title: '📡 电台', message: '宝石不足(需要' + cost + '💎)', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '短波电台', message: '宝石不足（需要' + cost + '）', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -5939,7 +6350,7 @@ function create(gameState) {
       results = GachaSystem.pull(state, count);
     }
     if (!results || results.length === 0 || !results[0]) {
-      UI.showDialog({ title: '📡 电台', message: '招募失败', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '短波电台', message: '招募失败', buttons: [{ text: '确定' }] });
       return;
     }
     Storage.save(state);
@@ -5963,7 +6374,7 @@ function create(gameState) {
     if (index === -1) {
       MerchantSystem.dismiss(state);
       Storage.save(state);
-      UI.showDialog({ title: '🧳 流浪商人', message: '商品已经售罄。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '流浪商人', message: '商品已经售罄。', buttons: [{ text: '确定' }] });
       return;
     }
 
@@ -5998,7 +6409,7 @@ function create(gameState) {
       Storage.save(state);
     }});
 
-    UI.showDialog({ title: '🧳 流浪商人', message: lines.join('\n'), buttons: buttons });
+    UI.showDialog({ title: '流浪商人', message: lines.join('\n'), buttons: buttons });
   }
 
   function findCharacterById(charId) {
@@ -6164,7 +6575,7 @@ function create(gameState) {
   function handleTeam() {
     var members = state.members || [];
     if (members.length === 0) {
-      UI.showDialog({ title: '👥 小队', message: '当前没有队员。', buttons: [{ text: '确定' }] });
+      UI.showDialog({ title: '小队', message: '当前没有队员。', buttons: [{ text: '确定' }] });
       return;
     }
     showTeamCards(members, 0);
@@ -6358,7 +6769,7 @@ function create(gameState) {
     if (lines.length === 2 && keys.length === 0) {
       lines.push('背包空空如也...');
     }
-    UI.showDialog({ title: '📦 背包', message: lines.join('\n'), buttons: [{ text: '确定' }] });
+    UI.showDialog({ title: '物资仓库', message: lines.join('\n'), buttons: [{ text: '确定' }] });
   }
 
   function handleSave() {
@@ -6392,7 +6803,7 @@ function create(gameState) {
 
   function showEndDayConfirm() {
     UI.showDialog({
-      title: '🌙 结束一天',
+      title: '结束白昼行动',
       message: '确定要结束这一天吗？',
       buttons: [
         {
@@ -6427,7 +6838,7 @@ function create(gameState) {
   }
 
   function registerSettingsButton() {
-    Input.addTouchRegion('btn_settings', DW - 72, STATUS_BAR_Y + 10, 56, 56, function () {
+    Input.addTouchRegion('btn_settings', DW - 70, 17, 48, 48, function () {
       if (UI.hasOverlay() || teamOverlayActive) return;
       handleSettings();
     });
@@ -6435,12 +6846,12 @@ function create(gameState) {
 
   function handleSettings() {
     UI.showDialog({
-      title: '⚙️ 设置',
+      title: '系统设置',
       message: '',
       buttons: [
         { text: '返回主菜单', callback: function () {
           UI.showDialog({
-            title: '⚠️ 确认',
+            title: '确认返回',
             message: '返回主菜单前会自动存档。\n确定要返回吗？',
             buttons: [
               { text: '确定', callback: function () {
@@ -6453,7 +6864,7 @@ function create(gameState) {
         }},
         { text: '读取存档', callback: function () {
           if (!Storage.hasSave()) {
-            UI.showDialog({ title: '⚙️ 读档', message: '没有找到存档', buttons: [{ text: '确定' }] });
+            UI.showDialog({ title: '读取存档', message: '没有找到存档', buttons: [{ text: '确定' }] });
             return;
           }
           var SaveSlotsScene = require('./save-slots-scene');
@@ -6500,6 +6911,7 @@ var Renderer = require('./core/renderer');
 var Input = require('./core/input');
 var Storage = require('./core/storage');
 var GameLoop = require('./core/game-loop');
+var CampVisuals = require('./ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
@@ -6520,10 +6932,10 @@ function createTitleScene() {
     },
 
     _setupButtons: function () {
-      var btnW = 360;
-      var btnH = 80;
+      var btnW = 640;
+      var btnH = 76;
       var btnX = (DW - btnW) / 2;
-      var startY = hasSave ? 700 : 780;
+      var startY = hasSave ? 890 : 980;
 
       if (hasSave) {
         Input.addTouchRegion('btn_continue', btnX, startY, btnW, btnH, function () {
@@ -6541,14 +6953,14 @@ function createTitleScene() {
         });
       }
 
-      Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 100 : 0), btnW, btnH, function () {
+      Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 92 : 0), btnW, btnH, function () {
         var gameState = Storage.getDefaultState();
         var CampScene = require('./scenes/camp-scene');
         GameLoop.replaceScene(CampScene.create(gameState));
       });
 
       if (hasSave) {
-        Input.addTouchRegion('btn_delete', btnX, startY + 200, btnW, btnH, function () {
+        Input.addTouchRegion('btn_delete', btnX, startY + 184, btnW, btnH, function () {
           var SaveSlotsScene = require('./scenes/save-slots-scene');
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'delete',
@@ -6567,54 +6979,54 @@ function createTitleScene() {
 
     render: function () {
       Renderer.clear();
-      Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
-      Renderer.fillRect(0, 0, DW, 4, COLORS.bloodRed);
+      CampVisuals.drawTitleArtwork();
 
-      Renderer.drawText('守夜人：黎明之前', DW / 2, 330, {
-        fontSize: 60, color: COLORS.bloodRed, align: 'center', bold: true,
+      Renderer.drawText('BLACK RAIN / CAMP 07', 46, 54, {
+        fontSize: 18, color: COLORS.amber, bold: true
       });
-      Renderer.drawText('末日生存营地经营', DW / 2, 430, {
-        fontSize: 28, color: COLORS.grayLight, align: 'center',
+      Renderer.drawText('守夜人', 46, 105, {
+        fontSize: 64, color: COLORS.white, bold: true
+      });
+      Renderer.drawText('黎明之前', 46, 182, {
+        fontSize: 38, color: COLORS.danger, bold: true
+      });
+      Renderer.drawText('黑雨后的第七处幸存者营地', 48, 245, {
+        fontSize: 23, color: COLORS.grayLight
       });
 
-      var btnW = 360;
-      var btnH = 80;
+      Renderer.drawRoundRect(46, 704, 658, 62, 4, 'rgba(15,19,17,0.84)', 'rgba(212,164,77,0.45)');
+      Renderer.drawText('守住物资 · 派遣小队 · 熬过每一个夜晚', DW / 2, 735, {
+        fontSize: 22, color: COLORS.grayLight, align: 'center', baseline: 'middle'
+      });
+
+      var btnW = 640;
+      var btnH = 76;
       var btnX = (DW - btnW) / 2;
-      var startY = hasSave ? 700 : 780;
+      var startY = hasSave ? 890 : 980;
 
       if (hasSave) {
-        Renderer.drawRoundRect(btnX, startY, btnW, btnH, 12, COLORS.bloodRed, null);
-        Renderer.drawText('继续游戏', DW / 2, startY + btnH / 2, {
-          fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
-        });
+        drawTitleButton(btnX, startY, btnW, btnH, '继续驻守', '载入已有营地', COLORS.danger, COLORS.white);
 
         var count = 0;
         for (var i = 0; i < slotSummaries.length; i++) {
           if (slotSummaries[i].hasSave) count++;
         }
-        Renderer.drawText('已有存档：' + count + '/' + Storage.maxSaveSlots + ' 个档位', DW / 2, startY - 20, {
-          fontSize: 20, color: COLORS.grayMid, align: 'center',
+        Renderer.drawText('营地档案 ' + count + '/' + Storage.maxSaveSlots, btnX, startY - 34, {
+          fontSize: 18, color: COLORS.grayMid
         });
       }
 
-      var newY = startY + (hasSave ? 100 : 0);
-      Renderer.drawRoundRect(btnX, newY, btnW, btnH, 12,
-        hasSave ? null : COLORS.bloodRed,
-        hasSave ? COLORS.amber : null);
-      Renderer.drawText('开始新游戏', DW / 2, newY + btnH / 2, {
-        fontSize: 34, color: hasSave ? COLORS.amber : COLORS.white, align: 'center', baseline: 'middle', bold: true,
-      });
+      var newY = startY + (hasSave ? 92 : 0);
+      drawTitleButton(btnX, newY, btnW, btnH, '建立新营地', '从黑雨第一天开始',
+        hasSave ? COLORS.surfaceRaised : COLORS.danger, hasSave ? COLORS.amber : COLORS.white);
 
       if (hasSave) {
-        var delY = startY + 200;
-        Renderer.drawRoundRect(btnX, delY, btnW, btnH, 12, null, COLORS.grayMid);
-        Renderer.drawText('删除存档', DW / 2, delY + btnH / 2, {
-          fontSize: 30, color: COLORS.grayMid, align: 'center', baseline: 'middle',
-        });
+        var delY = startY + 184;
+        drawTitleButton(btnX, delY, btnW, btnH, '管理营地档案', '读取或删除存档', COLORS.surface, COLORS.grayLight);
       }
 
-      Renderer.drawText('v0.1.0', DW / 2, DH - 60, {
-        fontSize: 20, color: COLORS.grayMid, align: 'center',
+      Renderer.drawText('PROTOTYPE 0.2 / LOCAL OUTPOST', 46, DH - 44, {
+        fontSize: 16, color: COLORS.grayMid
       });
     },
 
@@ -6627,6 +7039,17 @@ function createTitleScene() {
   };
 
   return scene;
+}
+
+function drawTitleButton(x, y, w, h, title, subtitle, fill, textColor) {
+  Renderer.drawRoundRect(x, y, w, h, 6, fill, 'rgba(174,157,111,0.42)');
+  Renderer.fillRect(x, y, 6, h, textColor === COLORS.white ? COLORS.amber : COLORS.grayMid);
+  Renderer.drawText(title, x + 28, y + 15, {
+    fontSize: 25, color: textColor, bold: true, maxWidth: 280
+  });
+  Renderer.drawText(subtitle, x + w - 26, y + 25, {
+    fontSize: 18, color: COLORS.grayLight, align: 'right', maxWidth: 260
+  });
 }
 
 module.exports = {
