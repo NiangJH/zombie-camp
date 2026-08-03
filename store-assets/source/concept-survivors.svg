@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101714"/>
+      <stop offset="0.56" stop-color="#1d2924"/>
+      <stop offset="1" stop-color="#090d0b"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#293832"/>
+      <stop offset="1" stop-color="#151d1a"/>
+    </linearGradient>
+    <clipPath id="portraitMain"><path d="M210 515 H870 V1375 L760 1498 H320 L210 1375Z"/></clipPath>
+    <clipPath id="portraitLeft"><path d="M-70 805 H315 V1495 L250 1565 H-70Z"/></clipPath>
+    <clipPath id="portraitRight"><path d="M765 805 H1150 V1565 H830 L765 1495Z"/></clipPath>
+    <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M72 0 H0 V72" fill="none" stroke="#809188" stroke-width="2" opacity="0.08"/>
+    </pattern>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#bg)"/>
+  <rect width="1080" height="1920" fill="url(#grid)"/>
+  <circle cx="890" cy="290" r="184" fill="#d4a44d" opacity="0.12"/>
+  <path d="M0 440 L190 350 L350 416 L535 328 L715 420 L880 342 L1080 430 V690 H0Z" fill="#293a34" opacity="0.75"/>
+  <path d="M0 520 L150 448 L320 532 L510 444 L690 524 L870 440 L1080 540 V760 H0Z" fill="#17231f"/>
+
+  <text x="72" y="108" fill="#d4a44d" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="700">BLACK RAIN / CAMP 07</text>
+  <text x="68" y="235" fill="#f0ede3" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="104" font-weight="900">守夜人</text>
+  <text x="72" y="320" fill="#d15843" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="58" font-weight="800">黎明之前</text>
+  <line x1="72" y1="362" x2="1008" y2="362" stroke="#d4a44d" stroke-width="3" opacity="0.7"/>
+
+  <!-- Mission route -->
+  <path d="M78 690 C250 595 378 742 516 654 S785 558 1000 690" fill="none" stroke="#d4a44d" stroke-width="6" stroke-dasharray="18 22" opacity="0.7"/>
+  <circle cx="80" cy="690" r="16" fill="#c9513d" stroke="#f0ede3" stroke-width="5"/>
+  <circle cx="516" cy="654" r="16" fill="#d4a44d" stroke="#f0ede3" stroke-width="5"/>
+  <path d="M970 640 L1012 690 L970 740" fill="none" stroke="#c9513d" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Portrait wings -->
+  <path d="M-70 805 H315 V1495 L250 1565 H-70Z" fill="url(#panel)" stroke="#526c4f" stroke-width="8"/>
+  <image x="-20" y="804" width="384" height="768" xlink:href="../../images/characters/char_007.png" preserveAspectRatio="xMidYMid slice" clip-path="url(#portraitLeft)" opacity="0.78"/>
+  <path d="M765 805 H1150 V1565 H830 L765 1495Z" fill="url(#panel)" stroke="#6f9191" stroke-width="8"/>
+  <image x="716" y="804" width="384" height="768" xlink:href="../../images/characters/char_015.png" preserveAspectRatio="xMidYMid slice" clip-path="url(#portraitRight)" opacity="0.78"/>
+
+  <!-- Main survivor dossier -->
+  <path d="M210 515 H870 V1375 L760 1498 H320 L210 1375Z" fill="url(#panel)" stroke="#d4a44d" stroke-width="10"/>
+  <image x="210" y="515" width="660" height="990" xlink:href="../../images/characters/char_001.png" preserveAspectRatio="xMidYMid slice" clip-path="url(#portraitMain)"/>
+  <path d="M210 1255 H870 V1375 L760 1498 H320 L210 1375Z" fill="#0c1210" opacity="0.72"/>
+  <line x1="262" y1="1324" x2="818" y2="1324" stroke="#d4a44d" stroke-width="8"/>
+  <line x1="262" y1="1360" x2="680" y2="1360" stroke="#c9513d" stroke-width="8"/>
+  <g fill="#d4a44d">
+    <circle cx="282" cy="1423" r="12"/>
+    <circle cx="326" cy="1423" r="12"/>
+    <circle cx="370" cy="1423" r="12"/>
+    <circle cx="414" cy="1423" r="12" opacity="0.26"/>
+    <circle cx="458" cy="1423" r="12" opacity="0.26"/>
+  </g>
+
+  <!-- Command strip -->
+  <rect x="72" y="1608" width="936" height="170" rx="8" fill="#141c19" stroke="#8d805c" stroke-width="4"/>
+  <rect x="72" y="1608" width="12" height="170" fill="#c9513d"/>
+  <g transform="translate(146 1688)" fill="none" stroke="#d4a44d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="0" cy="0" r="40"/>
+    <path d="M0 -57 V-87 M0 57 V87 M-57 0 H-87 M57 0 H87"/>
+  </g>
+  <g transform="translate(398 1688)" fill="none" stroke="#7b9b75" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-48 34 L0 -48 L48 34Z"/>
+    <path d="M0 -32 V34"/>
+  </g>
+  <g transform="translate(660 1688)" fill="none" stroke="#6f9191" stroke-width="8" stroke-linecap="round">
+    <path d="M0 58 V-42 M0 20 L-44 58 M0 20 L44 58"/>
+    <circle cx="0" cy="-48" r="13" fill="#d4a44d" stroke="none"/>
+    <circle cx="0" cy="-48" r="40" opacity="0.55"/>
+  </g>
+  <g transform="translate(908 1688)" fill="none" stroke="#c9513d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-50 46 H50 L34 -38 H-34Z"/>
+    <path d="M-20 -54 L-10 -80 M10 -54 L20 -80"/>
+  </g>
+
+  <rect x="0" y="1840" width="1080" height="80" fill="#080c0a"/>
+  <line x1="0" y1="1840" x2="1080" y2="1840" stroke="#d4a44d" stroke-width="6"/>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18231f"/>
+      <stop offset="1" stop-color="#0b100e"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0a24c"/>
+      <stop offset="1" stop-color="#d6533e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d4a44d" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#d4a44d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#background)"/>
+  <circle cx="256" cy="252" r="214" fill="none" stroke="#415149" stroke-width="8"/>
+  <circle cx="256" cy="252" r="194" fill="url(#glow)"/>
+
+  <!-- Crescent: dreaming. -->
+  <path d="M244 82 C153 103 100 190 122 280 C141 360 214 405 292 391 C225 363 191 296 207 229 C220 174 263 132 320 116 C296 86 267 76 244 82Z" fill="#d4a44d"/>
+  <path d="M246 117 C187 143 155 204 169 264 C180 313 217 350 265 363 C219 325 200 265 219 211 C236 165 270 134 314 119 C287 104 264 104 246 117Z" fill="#f0c46a" opacity="0.36"/>
+
+  <!-- Awake sun: laughter and morning. -->
+  <circle cx="314" cy="302" r="105" fill="url(#sun)"/>
+  <g fill="none" stroke="#13211d" stroke-width="14" stroke-linecap="round">
+    <path d="M268 286 Q286 270 304 286"/>
+    <path d="M326 286 Q344 270 362 286"/>
+    <path d="M270 324 Q314 370 358 324"/>
+  </g>
+  <path d="M280 337 Q314 365 348 337 Q334 381 314 386 Q294 381 280 337Z" fill="#f0ede3" opacity="0.92"/>
+
+  <!-- Morning horizon and dream sparkles. -->
+  <path d="M112 394 C176 360 226 379 280 404 C332 428 376 420 414 395" fill="none" stroke="#f0ede3" stroke-width="12" stroke-linecap="round" opacity="0.84"/>
+  <g fill="#f0ede3">
+    <path d="M357 96 L365 118 L387 126 L365 134 L357 156 L349 134 L327 126 L349 118Z"/>
+    <path d="M405 171 L410 185 L424 190 L410 195 L405 209 L400 195 L386 190 L400 185Z" opacity="0.72"/>
+    <circle cx="102" cy="177" r="7" opacity="0.62"/>
+  </g>
+
+  <circle cx="256" cy="252" r="214" fill="none" stroke="#d4a44d" stroke-width="4" opacity="0.62"/>
+</svg>

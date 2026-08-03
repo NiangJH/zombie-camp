@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1512"/>
+      <stop offset="0.62" stop-color="#263b34"/>
+      <stop offset="1" stop-color="#94483b"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0c86d" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#f0c86d" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffc263" stop-opacity="0.64"/>
+      <stop offset="1" stop-color="#d1503d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="rain" width="88" height="128" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">
+      <line x1="18" y1="0" x2="18" y2="58" stroke="#98aaa2" stroke-width="7" stroke-linecap="round" opacity="0.26"/>
+      <line x1="62" y1="46" x2="62" y2="106" stroke="#d8ded8" stroke-width="3" stroke-linecap="round" opacity="0.32"/>
+    </pattern>
+    <filter id="blur"><feGaussianBlur stdDeviation="20"/></filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1575" cy="260" r="190" fill="#d4a44d" opacity="0.14"/>
+  <path d="M0 455 L205 320 L370 405 L555 270 L735 422 L940 250 L1130 390 L1310 265 L1505 410 L1690 280 L1920 435 V710 H0Z" fill="#344b43"/>
+  <path d="M0 555 L190 430 L390 535 L600 405 L790 530 L1000 402 L1200 545 L1435 412 L1660 530 L1920 420 V760 H0Z" fill="#21332d"/>
+  <rect width="1920" height="820" fill="url(#rain)"/>
+
+  <!-- Game title: the only text in the artwork. -->
+  <g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="900">
+    <text x="300" y="230" fill="#f0ede3" font-size="132">守夜人</text>
+    <text x="305" y="332" fill="#d15742" font-size="72">黎明之前</text>
+  </g>
+  <line x1="305" y1="375" x2="930" y2="375" stroke="#d4a44d" stroke-width="4" opacity="0.78"/>
+  <rect x="305" y="394" width="226" height="8" fill="#d4a44d"/>
+  <rect x="550" y="394" width="52" height="8" fill="#d4a44d" opacity="0.42"/>
+  <rect x="621" y="394" width="52" height="8" fill="#d4a44d" opacity="0.24"/>
+
+  <!-- Distant camp lights and supply structures. -->
+  <g opacity="0.78">
+    <path d="M235 700 L355 612 L475 700Z" fill="#b99a62"/>
+    <rect x="270" y="690" width="170" height="110" fill="#2b3b35" stroke="#a78d61" stroke-width="9"/>
+    <rect x="322" y="730" width="66" height="70" fill="#101714"/>
+    <path d="M505 704 L614 632 L723 704Z" fill="#73836e"/>
+    <rect x="540" y="696" width="148" height="96" fill="#25362f" stroke="#6f8176" stroke-width="8"/>
+    <rect x="588" y="727" width="52" height="65" fill="#101714"/>
+  </g>
+
+  <!-- Watchtower in the central crop-safe area. -->
+  <path d="M1190 392 L1398 238 L1606 392 L1552 444 H1244Z" fill="#c9513d"/>
+  <path d="M1225 402 L1398 273 L1571 402" fill="none" stroke="#14221e" stroke-width="26" stroke-linejoin="round"/>
+  <rect x="1245" y="384" width="306" height="238" rx="12" fill="#223a33" stroke="#0d1714" stroke-width="20"/>
+  <rect x="1292" y="426" width="212" height="110" rx="9" fill="#0c1714" stroke="#425c53" stroke-width="15"/>
+  <rect x="1328" y="462" width="140" height="43" fill="#f39a4c"/>
+  <circle cx="1398" cy="483" r="20" fill="#17332f"/>
+  <path d="M1280 610 L1178 960 M1516 610 L1618 960" stroke="#152720" stroke-width="42" stroke-linecap="round"/>
+  <path d="M1224 891 L1569 654 M1574 890 L1224 654" stroke="#8f9d91" stroke-width="17" opacity="0.82"/>
+  <path d="M1360 536 L1160 984 H1370Z" fill="url(#beam)"/>
+  <path d="M1436 536 L1420 984 H1638Z" fill="url(#beam)"/>
+
+  <!-- Perimeter wall and barbed wire. -->
+  <path d="M0 800 L215 740 L425 806 L640 730 L846 803 L1055 735 L1280 810 L1490 731 L1710 797 L1920 724 V1080 H0Z" fill="#344a42"/>
+  <path d="M0 824 L215 765 L425 831 L640 755 L846 828 L1055 760 L1280 835 L1490 756 L1710 822 L1920 749" fill="none" stroke="#0b1512" stroke-width="42"/>
+  <g fill="none" stroke="#6f8077" stroke-width="8" opacity="0.72">
+    <path d="M20 770 C95 720 155 814 230 762 S365 704 438 766 S575 816 650 760"/>
+    <path d="M1650 755 C1720 700 1780 797 1845 744 S1900 714 1940 746"/>
+  </g>
+  <g stroke="#6f8077" stroke-width="6" opacity="0.72">
+    <path d="M104 735 l-18 58 m28 -52 l-38 39 M335 730 l-14 62 m26 -50 l-42 36 M1760 716 l-12 58 m26 -46 l-42 32"/>
+  </g>
+
+  <!-- Survivors and fire establish the camp-management fantasy. -->
+  <ellipse cx="1030" cy="925" rx="210" ry="106" fill="url(#emberGlow)" filter="url(#blur)"/>
+  <g fill="#0b1411">
+    <circle cx="810" cy="792" r="34"/><path d="M775 827 H845 L868 1004 H751Z"/>
+    <circle cx="945" cy="770" r="38"/><path d="M906 808 H985 L1012 1012 H878Z"/>
+    <circle cx="1745" cy="822" r="36"/><path d="M1708 860 H1783 L1808 1020 H1684Z"/>
+    <circle cx="1840" cy="842" r="29"/><path d="M1810 873 H1871 L1890 1020 H1792Z"/>
+  </g>
+  <g stroke="#0b1411" stroke-width="22" stroke-linecap="round">
+    <path d="M780 868 L725 836 M843 866 L890 820"/>
+    <path d="M912 852 L857 823 M982 850 L1035 815"/>
+    <path d="M1714 898 L1663 861 M1780 898 L1825 858"/>
+  </g>
+  <path d="M960 946 C914 890 954 836 982 790 C991 850 1032 855 1044 775 C1104 838 1133 901 1080 963 C1042 1004 992 992 960 946Z" fill="#db503b"/>
+  <path d="M993 940 C975 903 1005 875 1025 838 C1038 884 1070 899 1052 941 C1042 967 1008 968 993 940Z" fill="#ffb65a"/>
+  <path d="M902 1008 L1120 870 M1128 1009 L909 870" stroke="#744b3a" stroke-width="29" stroke-linecap="round"/>
+
+  <!-- Foreground horde silhouettes kept outside the title-safe area. -->
+  <g fill="#08100d">
+    <circle cx="70" cy="860" r="48"/><path d="M20 906 H120 L146 1080 H-8Z"/>
+    <circle cx="170" cy="906" r="36"/><path d="M132 943 H208 L226 1080 H112Z"/>
+    <circle cx="1880" cy="860" r="48"/><path d="M1830 906 H1930 L1950 1080 H1806Z"/>
+  </g>
+  <g stroke="#08100d" stroke-width="27" stroke-linecap="round">
+    <path d="M25 948 L-35 905 M114 948 L175 892 M1840 946 L1782 898 M1928 946 L1980 892"/>
+  </g>
+
+  <rect y="1068" width="1920" height="12" fill="#c9513d"/>
+</svg>

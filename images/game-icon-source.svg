@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>守夜营地图标</title>
+  <desc>黑雨中的哨塔守护营火，远方黎明象征坚持生存。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.82" y2="1">
+      <stop offset="0" stop-color="#214b4a"/>
+      <stop offset="0.48" stop-color="#3f5350"/>
+      <stop offset="0.76" stop-color="#80504a"/>
+      <stop offset="1" stop-color="#47393c"/>
+    </linearGradient>
+    <radialGradient id="dawn" cx="50%" cy="60%" r="52%">
+      <stop offset="0" stop-color="#ffd06a" stop-opacity="0.98"/>
+      <stop offset="0.42" stop-color="#e9804f" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#b64945" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc768"/>
+      <stop offset="1" stop-color="#d85d43"/>
+    </linearGradient>
+    <linearGradient id="towerMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#70817a"/>
+      <stop offset="0.46" stop-color="#40524e"/>
+      <stop offset="1" stop-color="#263c39"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b94b3d"/>
+      <stop offset="1" stop-color="#6e3434"/>
+    </linearGradient>
+    <linearGradient id="flameOuter" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#db4033"/>
+      <stop offset="0.55" stop-color="#f27538"/>
+      <stop offset="1" stop-color="#ffc95b"/>
+    </linearGradient>
+    <linearGradient id="flameInner" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff7a35"/>
+      <stop offset="1" stop-color="#ffe485"/>
+    </linearGradient>
+    <pattern id="rain" width="86" height="92" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+      <path d="M20 -8 L4 35 M63 25 L47 70 M92 -2 L78 36" fill="none" stroke="#132f31" stroke-width="8" stroke-linecap="round" opacity="0.56"/>
+      <path d="M22 58 L14 80" fill="none" stroke="#8aa3a0" stroke-width="3" stroke-linecap="round" opacity="0.34"/>
+    </pattern>
+    <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="fireGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="24" result="blur"/>
+      <feFlood flood-color="#ff9e44" flood-opacity="0.68" result="color"/>
+      <feComposite in="color" in2="blur" operator="in" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="texture" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" seed="23" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray" result="faint">
+        <feFuncA type="table" tableValues="0 0.1"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="faint" mode="soft-light"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed colored backdrop; intentionally square with no corner mask. -->
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <rect width="1024" height="1024" fill="url(#dawn)" opacity="0.62"/>
+
+  <!-- Heavy black-rain cloud ceiling. -->
+  <path d="M0 0H1024V180c-72 31-133 25-190-10-68 62-151 57-221 5-87 57-172 47-245-8-65 47-142 50-211 5C99 203 47 197 0 174Z" fill="#254542"/>
+  <path d="M0 0H1024V104c-109 38-184 17-254-25-82 51-165 46-243 1-99 52-187 38-254-7-88 49-178 39-273 0Z" fill="#1b3d3d" opacity="0.86"/>
+  <rect width="1024" height="770" fill="url(#rain)"/>
+
+  <!-- Dawn: the promise beyond the 45-day siege. -->
+  <circle cx="512" cy="540" r="238" fill="#e97d4d" opacity="0.19" filter="url(#softGlow)"/>
+  <circle cx="512" cy="552" r="174" fill="url(#sun)"/>
+  <path d="M0 621 141 512l104 54 113-105 103 93 95-82 114 92 107-81 147 137v199H0Z" fill="#40504b" opacity="0.96"/>
+  <path d="M0 671 128 584l118 85 122-112 112 105 116-92 105 92 126-99 97 91v173H0Z" fill="#344641"/>
+
+  <!-- Outer infected silhouettes: pressure stays outside the defended center. -->
+  <g fill="#263a37" stroke="#263a37" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(55 570) rotate(-8)">
+      <circle cx="55" cy="42" r="27"/>
+      <path d="M31 73q25-23 54 0l17 133H8Z"/>
+      <path d="m32 91-67-12m117 9 52-50" fill="none" stroke-width="24"/>
+    </g>
+    <g transform="translate(153 624) rotate(6)">
+      <circle cx="43" cy="35" r="23"/>
+      <path d="M21 63q22-17 45 0l20 116H2Z"/>
+      <path d="m22 77-51 27m94-26 42 22" fill="none" stroke-width="20"/>
+    </g>
+    <g transform="translate(793 605) rotate(-4)">
+      <circle cx="48" cy="36" r="25"/>
+      <path d="M23 67q25-20 51 0l27 139H0Z"/>
+      <path d="M23 79-29 40m101 38 66-19" fill="none" stroke-width="22"/>
+    </g>
+    <g transform="translate(895 558) rotate(10)">
+      <circle cx="43" cy="43" r="27"/>
+      <path d="M17 76q26-22 53 0l22 140H-5Z"/>
+      <path d="m18 91-55-35m106 32 45-60" fill="none" stroke-width="24"/>
+    </g>
+  </g>
+
+  <!-- Camp wall establishes a protected inner boundary. -->
+  <path d="M0 786 78 749l70 24 81-51 72 42 74-26 75 42 76-49 78 43 79-36 74 37 80-50 73 44 84-25v280H0Z" fill="#263a37"/>
+  <g fill="#53615a" opacity="0.92">
+    <path d="M68 715h39v153H68z"/>
+    <path d="M116 731h35v137h-35z"/>
+    <path d="M875 724h38v144h-38z"/>
+    <path d="M922 706h36v162h-36z"/>
+  </g>
+  <path d="M0 820c157-42 288-33 398 12 88 37 166 35 243-5 111-58 238-59 383-7v204H0Z" fill="#30433e"/>
+
+  <!-- Watchtower: its legs form a protective frame around the fire. -->
+  <g stroke="#192f2d" stroke-linejoin="round">
+    <path d="m374 417 78 8-71 445-83 34Z" fill="url(#towerMetal)" stroke-width="18"/>
+    <path d="m650 417-78 8 71 445 83 34Z" fill="url(#towerMetal)" stroke-width="18"/>
+    <path d="m356 542 314 204m-302 11 285-202" fill="none" stroke="#718078" stroke-width="26"/>
+    <path d="m356 542 314 204m-302 11 285-202" fill="none" stroke="#263b38" stroke-width="12"/>
+    <path d="M319 377h386l-37 112H356Z" fill="url(#towerMetal)" stroke-width="20"/>
+    <path d="M351 347h322v110H351Z" fill="#40534e" stroke-width="18"/>
+    <path d="m289 354 223-166 223 166Z" fill="url(#roof)" stroke-width="20"/>
+    <path d="m369 330 143-106 143 106Z" fill="#d05c43" opacity="0.55" stroke="none"/>
+    <path d="M406 310h212v116H406Z" fill="#263b38" stroke-width="16"/>
+    <path d="M437 335h150v63H437Z" fill="#e3864e" stroke-width="14"/>
+    <path d="M457 398v-45m110 45v-45" fill="none" stroke-width="12"/>
+    <circle cx="512" cy="365" r="18" fill="#1b302e" stroke="none"/>
+    <path d="M480 413q32-49 64 0" fill="#1b302e" stroke="none"/>
+    <path d="M512 224v-61m-35 5 35-30 35 30" fill="none" stroke="#263b38" stroke-width="14" stroke-linecap="round"/>
+  </g>
+
+  <!-- Warm beacon and campfire: the life being defended. -->
+  <path d="M512 404 430 772h164Z" fill="#f1a454" opacity="0.13"/>
+  <ellipse cx="512" cy="850" rx="160" ry="62" fill="#db6a3e" opacity="0.24" filter="url(#softGlow)"/>
+  <g filter="url(#fireGlow)">
+    <path d="m417 897 162-82" fill="none" stroke="#563833" stroke-width="35" stroke-linecap="round"/>
+    <path d="m607 897-162-82" fill="none" stroke="#6b4034" stroke-width="35" stroke-linecap="round"/>
+    <path d="M512 859c-69-34-92-94-58-154 8 32 29 43 37 17 12-38 2-79 52-124-2 51 38 66 48 111 14 64-18 122-79 150Z" fill="url(#flameOuter)" stroke="#8e3c34" stroke-width="13"/>
+    <path d="M516 825c-34-18-48-54-30-90 11 25 26 18 31-2 7-25 8-39 26-57 2 32 25 43 22 78-2 33-22 60-49 71Z" fill="url(#flameInner)"/>
+  </g>
+
+  <!-- Foreground stakes and rain tie the scene together without a border. -->
+  <g fill="#263a37">
+    <path d="M0 861 42 812l38 212H0Z"/>
+    <path d="m88 1024 38-225 43 225Z"/>
+    <path d="m855 1024 43-231 42 231Z"/>
+    <path d="m944 1024 37-216 43 53v163Z"/>
+  </g>
+  <g fill="#f4a34b">
+    <circle cx="403" cy="748" r="6"/>
+    <circle cx="623" cy="716" r="5"/>
+    <circle cx="419" cy="683" r="4"/>
+    <circle cx="595" cy="657" r="4"/>
+  </g>
+
+  <rect width="1024" height="1024" fill="#ffffff" opacity="0.025" filter="url(#texture)"/>
+</svg>
