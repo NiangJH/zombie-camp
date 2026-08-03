@@ -1,3 +1,5 @@
+var TraitCatalog = require('./traits');
+
 var characters = [
   // ===== SSR (5) =====
   {
@@ -158,7 +160,7 @@ var characters = [
   }
 ];
 
-var PROFILE_VERSION = 3;
+var PROFILE_VERSION = 4;
 var PROFILE_ROWS = [
   ['char_001', '克制坚定，保护欲极强', '最后防线', '驻防时战力提高20%', { guardPowerPercent: 20 }, [58, 52, 190], ['male', '#b97855', '#28221f', 'buzz', '#3f4a42', '#c9513d', 'square', 'stern', 'scar']],
   ['char_002', '冷静理性，凡事结果优先', '战地手术', '营地治疗速度提高35%', { healSpeedPercent: 35 }, [32, 44, 175], ['female', '#e2ad88', '#342c2a', 'long', '#d8d5ca', '#6f9870', 'v', 'calm', 'mask']],
@@ -209,12 +211,64 @@ for (var p = 0; p < PROFILE_ROWS.length; p++) {
   };
 }
 
+var EXTRA_TRAITS = {
+  char_001: ['decisive', 'cold_blooded', 'sentry_instinct'],
+  char_002: ['steady_hands', 'cold_blooded', 'decisive'],
+  char_003: ['resourceful', 'hardiness', 'decisive'],
+  char_004: ['accurate_shot', 'cold_blooded', 'silent_step'],
+  char_005: ['decisive', 'iron_will', 'sentry_instinct'],
+  char_006: ['steady_hands', 'warm_heart'],
+  char_007: ['accurate_shot', 'silent_step'],
+  char_008: ['resourceful', 'decisive'],
+  char_009: ['ration_planner', 'warm_heart'],
+  char_010: ['decisive', 'sentry_instinct'],
+  char_011: ['resourceful', 'hardiness'],
+  char_012: ['scavenger_eye', 'hardiness'],
+  char_013: ['hardiness'],
+  char_014: ['decisive'],
+  char_015: ['steady_hands'],
+  char_016: ['ration_planner'],
+  char_017: ['sentry_instinct'],
+  char_018: ['resourceful'],
+  char_019: ['cold_blooded'],
+  char_020: ['accurate_shot']
+};
+
+var EXTRA_UNLOCK_STARS = {
+  R: [3],
+  SR: [1, 3],
+  SSR: [1, 2, 4]
+};
+
+function cloneTrait(trait) {
+  return JSON.parse(JSON.stringify(trait));
+}
+
+function buildTraits(character, signatureTrait) {
+  var primary = cloneTrait(signatureTrait);
+  primary.id = 'signature_' + character.id;
+  primary.unlockStar = 1;
+  primary.signature = true;
+  var result = [primary];
+  var ids = EXTRA_TRAITS[character.id] || [];
+  var unlockStars = EXTRA_UNLOCK_STARS[character.rarity] || [];
+  for (var i = 0; i < ids.length; i++) {
+    var definition = TraitCatalog[ids[i]];
+    if (!definition) continue;
+    var trait = cloneTrait(definition);
+    trait.unlockStar = unlockStars[i] || 1;
+    result.push(trait);
+  }
+  return result;
+}
+
 for (var i = 0; i < characters.length; i++) {
   var profile = profiles[characters[i].id];
   if (!profile) continue;
   characters[i].profileVersion = PROFILE_VERSION;
   characters[i].personality = profile.personality;
-  characters[i].trait = profile.trait;
+  characters[i].traits = buildTraits(characters[i], profile.trait);
+  characters[i].trait = characters[i].traits[0];
   characters[i].baseStats = profile.baseStats;
   characters[i].appearance = profile.appearance;
 }

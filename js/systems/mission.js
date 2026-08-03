@@ -13,6 +13,7 @@ var LEGACY_SUPPLY_PLANS = {
 var SUPPLY_KEYS = ['food', 'medkit'];
 
 var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
+var DIFFICULTY_STARS = { easy: 1, normal: 2, hard: 3, extreme: 4 };
 var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
 
 function clone(value) {
@@ -70,6 +71,26 @@ function multiplyRewards(rewards, multiplier) {
     ];
   }
   return result;
+}
+
+function syncDailyMissionRewards(missions) {
+  for (var i = 0; i < missions.length; i++) {
+    var mission = missions[i];
+    var template = getMissionById(mission.id);
+    if (!template || !template.rewards) continue;
+    if (!mission.rewards) mission.rewards = {};
+    var templateKeys = Object.keys(template.rewards);
+    for (var j = 0; j < templateKeys.length; j++) {
+      var key = templateKeys[j];
+      if (mission.rewards[key] !== undefined) continue;
+      var multiplier = mission.highReward ? 1.5 : 1;
+      mission.rewards[key] = [
+        Math.floor(template.rewards[key][0] * multiplier),
+        Math.floor(template.rewards[key][1] * multiplier)
+      ];
+    }
+  }
+  return missions;
 }
 
 function hasSpecialty(members, specialty) {
@@ -151,7 +172,7 @@ var MissionSystem = {
   refreshDailyMissions: function (gameState) {
     var day = gameState.day || 1;
     if (gameState.missionRefreshDay === day && gameState.dailyMissions && gameState.dailyMissions.length === 3) {
-      return gameState.dailyMissions;
+      return syncDailyMissionRewards(gameState.dailyMissions);
     }
 
     var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 1;
@@ -211,7 +232,7 @@ var MissionSystem = {
     for (var i = 0; i < memberIds.length; i++) {
       if (memberMap['$' + memberIds[i]]) members.push(memberMap['$' + memberIds[i]]);
     }
-    var teamPower = MemberSystem.getTeamPower(members, gameState);
+    var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
     var foodGap = Math.max(0, recommendation.food - supplies.food);
     var medGap = Math.max(0, recommendation.medkit - supplies.medkit);
     var score = foodGap * 2 + medGap + (teamPower < mission.requiredPower ? 2 : 0);
@@ -261,7 +282,7 @@ var MissionSystem = {
       if (!MemberSystem.isAvailable(member) || assigned[key]) return { ok: false, reason: member.name + '当前无法出战' };
       members.push(member);
     }
-    var power = MemberSystem.getTeamPower(members, gameState);
+    var power = MemberSystem.getTeamMissionPower(members, gameState);
     if (power < mission.requiredPower * 0.5) return { ok: false, reason: '队伍战力过低，太危险了' };
     return { ok: true, mission: mission, members: members, supplies: supplies };
   },
@@ -388,7 +409,7 @@ var MissionSystem = {
 
     var conditions = activeMission.conditions || {};
     var hungerPenalty = Math.min(0.55, conditions.hungerPenalty || 0);
-    var teamPower = MemberSystem.getTeamPower(members, gameState) * (1 - hungerPenalty);
+    var teamPower = MemberSystem.getTeamMissionPower(members, gameState) * (1 - hungerPenalty);
     var encounterRate = mission.encounterRate;
     if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
     encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
@@ -433,6 +454,7 @@ var MissionSystem = {
     var keys = Object.keys(result.rewards);
     for (var k = 0; k < keys.length; k++) {
       if (keys[k] === 'money') EconomySystem.addMoney(gameState, result.rewards[keys[k]]);
+      else if (keys[k] === 'gems') EconomySystem.addGems(gameState, result.rewards[keys[k]]);
       else EconomySystem.addMaterial(gameState, keys[k], result.rewards[keys[k]]);
     }
     for (var n = 0; n < result.injuries.length; n++) {
@@ -452,6 +474,11 @@ var MissionSystem = {
 
   getDifficultyLabel: function (difficulty) {
     return DIFFICULTY_LABELS[difficulty] || difficulty;
+  },
+
+  getDifficultyStars: function (difficulty) {
+    var stars = DIFFICULTY_STARS[difficulty] || 1;
+    return new Array(stars + 1).join('★') + new Array(5 - stars).join('☆');
   },
 
   getTypeLabel: function (type) {

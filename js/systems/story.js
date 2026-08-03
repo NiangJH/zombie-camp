@@ -1,5 +1,6 @@
 var StoryScripts = require('../data/story-scripts');
 var EconomySystem = require('./economy');
+var SURVIVAL_TARGET_DAY = 45;
 
 var StorySystem = {
   checkTrigger: function (gameState) {
@@ -57,7 +58,22 @@ var StorySystem = {
     return this.getQuestById(mainQuest);
   },
 
+  getSurvivalTargetDay: function () {
+    return SURVIVAL_TARGET_DAY;
+  },
+
+  getSurvivalProgress: function (gameState) {
+    var day = gameState && gameState.day || 1;
+    return {
+      currentDay: Math.min(day, SURVIVAL_TARGET_DAY),
+      targetDay: SURVIVAL_TARGET_DAY,
+      remainingDays: Math.max(0, SURVIVAL_TARGET_DAY - day)
+    };
+  },
+
   isGameComplete: function (gameState) {
+    if (gameState && gameState.endlessMode) return false;
+    if (gameState && (gameState.day || 1) > SURVIVAL_TARGET_DAY) return true;
     var completed = gameState.story && gameState.story.completedQuests;
     if (!completed) return false;
     var lastQuest = StoryScripts[StoryScripts.length - 1];

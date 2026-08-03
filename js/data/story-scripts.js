@@ -97,7 +97,7 @@ module.exports = [
     narrative: [
       '电台突然响起刺耳的噪音，随后传来一个声音。',
       '"收到你们的信号...我们是安全区救援队..."',
-      '"预计15天后可以派直升机接应，你们需要准备降落场。"',
+      '"预计20天后可以派直升机接应，你们需要准备降落场。"',
       '营地里欢呼声一片，但你知道接下来的日子不会轻松。'
     ],
     rewards: { money: 300, gems: 10 },
@@ -132,10 +132,10 @@ module.exports = [
     nextQuest: 'quest_011'
   },
   {
-    id: 'quest_011', day: 50, title: '最终准备',
-    triggerType: 'day', triggerValue: 50,
+    id: 'quest_011', day: 43, title: '最终准备',
+    triggerType: 'day', triggerValue: 43,
     narrative: [
-      '"距离直升机到达还有10天，我们必须做好最后的准备。"',
+      '"距离直升机到达还有2天，我们必须做好最后的准备。"',
       '你检查了营地的每一处防御工事。',
       '所有武器都经过了保养和强化。',
       '"丧尸的数量越来越多，它们好像感知到了什么..."',
@@ -146,8 +146,8 @@ module.exports = [
     nextQuest: 'quest_012'
   },
   {
-    id: 'quest_012', day: 60, title: '终章：最后的防线',
-    triggerType: 'day', triggerValue: 60,
+    id: 'quest_012', day: 45, title: '终章：最后的防线',
+    triggerType: 'day', triggerValue: 45,
     narrative: [
       '天空中传来直升机的轰鸣声。',
       '"它来了！救援直升机来了！但是——"',

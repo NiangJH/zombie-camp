@@ -465,7 +465,80 @@ module.exports = {
 
 };
 
+__modules["js/data/traits.js"] = function(module, exports, require) {
+module.exports = {
+  accurate_shot: {
+    id: 'accurate_shot', name: '精准射手',
+    desc: '善于校准呼吸与弹道，射击战力提高12%',
+    effects: { shootingAccuracyPercent: 12 }
+  },
+  decisive: {
+    id: 'decisive', name: '果断处置',
+    desc: '面对突发状况迅速决断，任务战力提高10%',
+    effects: { missionPowerPercent: 10 }
+  },
+  cold_blooded: {
+    id: 'cold_blooded', name: '冷血判断',
+    desc: '危机中压制情绪，士气损失降低35%',
+    effects: { moraleLossReduction: 35 }
+  },
+  silent_step: {
+    id: 'silent_step', name: '无声行者',
+    desc: '善于隐藏队伍踪迹，任务遭遇概率降低8%',
+    effects: { encounterReduction: 8 }
+  },
+  steady_hands: {
+    id: 'steady_hands', name: '稳定双手',
+    desc: '高压环境下依然操作精准，治疗速度提高10%',
+    effects: { healSpeedPercent: 10 }
+  },
+  resourceful: {
+    id: 'resourceful', name: '变废为宝',
+    desc: '能从废料中找出可用部件，材料回收提高12%',
+    effects: { salvageYieldPercent: 12 }
+  },
+  sentry_instinct: {
+    id: 'sentry_instinct', name: '防线直觉',
+    desc: '能快速识别防线薄弱点，驻防战力提高10%',
+    effects: { guardPowerPercent: 10 }
+  },
+  ration_planner: {
+    id: 'ration_planner', name: '精打细算',
+    desc: '合理规划食材用量，烹饪材料消耗降低10%',
+    effects: { cookingCostReduction: 10 }
+  },
+  scavenger_eye: {
+    id: 'scavenger_eye', name: '搜寻嗅觉',
+    desc: '总能发现被忽略的物资，任务奖励提高8%',
+    effects: { missionRewardPercent: 8 }
+  },
+  hardiness: {
+    id: 'hardiness', name: '耐力过人',
+    desc: '擅长控制行动节奏，体力消耗降低8%',
+    effects: { staminaCostReduction: 8 }
+  },
+  iron_will: {
+    id: 'iron_will', name: '钢铁意志',
+    desc: '绝境中依然维持斗志，士气不会低于40',
+    effects: { moraleFloor: 40 }
+  },
+  warm_heart: {
+    id: 'warm_heart', name: '稳定人心',
+    desc: '善于缓解营地压力，用餐额外恢复2点士气',
+    effects: { mealMoraleBonus: 2 }
+  },
+  battle_hardened: {
+    id: 'battle_hardened', name: '久经战阵',
+    desc: '实战经验形成条件反射，个人战力提高8%',
+    effects: { combatPowerPercent: 8 }
+  }
+};
+
+};
+
 __modules["js/data/characters.js"] = function(module, exports, require) {
+var TraitCatalog = require('./traits');
+
 var characters = [
   // ===== SSR (5) =====
   {
@@ -626,7 +699,7 @@ var characters = [
   }
 ];
 
-var PROFILE_VERSION = 3;
+var PROFILE_VERSION = 4;
 var PROFILE_ROWS = [
   ['char_001', '克制坚定，保护欲极强', '最后防线', '驻防时战力提高20%', { guardPowerPercent: 20 }, [58, 52, 190], ['male', '#b97855', '#28221f', 'buzz', '#3f4a42', '#c9513d', 'square', 'stern', 'scar']],
   ['char_002', '冷静理性，凡事结果优先', '战地手术', '营地治疗速度提高35%', { healSpeedPercent: 35 }, [32, 44, 175], ['female', '#e2ad88', '#342c2a', 'long', '#d8d5ca', '#6f9870', 'v', 'calm', 'mask']],
@@ -677,12 +750,64 @@ for (var p = 0; p < PROFILE_ROWS.length; p++) {
   };
 }
 
+var EXTRA_TRAITS = {
+  char_001: ['decisive', 'cold_blooded', 'sentry_instinct'],
+  char_002: ['steady_hands', 'cold_blooded', 'decisive'],
+  char_003: ['resourceful', 'hardiness', 'decisive'],
+  char_004: ['accurate_shot', 'cold_blooded', 'silent_step'],
+  char_005: ['decisive', 'iron_will', 'sentry_instinct'],
+  char_006: ['steady_hands', 'warm_heart'],
+  char_007: ['accurate_shot', 'silent_step'],
+  char_008: ['resourceful', 'decisive'],
+  char_009: ['ration_planner', 'warm_heart'],
+  char_010: ['decisive', 'sentry_instinct'],
+  char_011: ['resourceful', 'hardiness'],
+  char_012: ['scavenger_eye', 'hardiness'],
+  char_013: ['hardiness'],
+  char_014: ['decisive'],
+  char_015: ['steady_hands'],
+  char_016: ['ration_planner'],
+  char_017: ['sentry_instinct'],
+  char_018: ['resourceful'],
+  char_019: ['cold_blooded'],
+  char_020: ['accurate_shot']
+};
+
+var EXTRA_UNLOCK_STARS = {
+  R: [3],
+  SR: [1, 3],
+  SSR: [1, 2, 4]
+};
+
+function cloneTrait(trait) {
+  return JSON.parse(JSON.stringify(trait));
+}
+
+function buildTraits(character, signatureTrait) {
+  var primary = cloneTrait(signatureTrait);
+  primary.id = 'signature_' + character.id;
+  primary.unlockStar = 1;
+  primary.signature = true;
+  var result = [primary];
+  var ids = EXTRA_TRAITS[character.id] || [];
+  var unlockStars = EXTRA_UNLOCK_STARS[character.rarity] || [];
+  for (var i = 0; i < ids.length; i++) {
+    var definition = TraitCatalog[ids[i]];
+    if (!definition) continue;
+    var trait = cloneTrait(definition);
+    trait.unlockStar = unlockStars[i] || 1;
+    result.push(trait);
+  }
+  return result;
+}
+
 for (var i = 0; i < characters.length; i++) {
   var profile = profiles[characters[i].id];
   if (!profile) continue;
   characters[i].profileVersion = PROFILE_VERSION;
   characters[i].personality = profile.personality;
-  characters[i].trait = profile.trait;
+  characters[i].traits = buildTraits(characters[i], profile.trait);
+  characters[i].trait = characters[i].traits[0];
   characters[i].baseStats = profile.baseStats;
   characters[i].appearance = profile.appearance;
 }
@@ -932,6 +1057,7 @@ function migrate(state) {
       }
       if (needsProfileUpgrade || !members[j].personality) members[j].personality = profile.personality;
       if (needsProfileUpgrade || !members[j].trait) members[j].trait = cloneValue(profile.trait);
+      if (needsProfileUpgrade || !members[j].traits) members[j].traits = cloneValue(profile.traits);
       if (needsProfileUpgrade || !members[j].appearance) members[j].appearance = cloneValue(profile.appearance);
       members[j].profileVersion = profile.profileVersion || 1;
     }
@@ -1554,7 +1680,18 @@ var StarSystem = {
     return gameState && gameState.fragments && charId ? (gameState.fragments[charId] || 0) : 0;
   },
 
-  getUnlock: function (star) {
+  getTraitUnlocksAt: function (member, star) {
+    var traits = member && member.traits || [];
+    return traits.filter(function (trait) {
+      return (trait.unlockStar || 1) === star;
+    });
+  },
+
+  getUnlock: function (star, member) {
+    var unlockedTraits = this.getTraitUnlocksAt(member, star);
+    if (unlockedTraits.length > 0) {
+      return '解锁特质：' + unlockedTraits.map(function (trait) { return trait.name; }).join('、');
+    }
     return UNLOCKS[star] || '';
   },
 
@@ -1594,7 +1731,7 @@ var StarSystem = {
       star: member.star,
       spent: cost,
       remaining: gameState.fragments[charId],
-      unlock: UNLOCKS[member.star]
+      unlock: this.getUnlock(member.star, member)
     };
   }
 };
@@ -1646,6 +1783,7 @@ var MemberSystem = {
       profileVersion: charData.profileVersion || 1,
       personality: charData.personality || '沉着务实',
       trait: cloneValue(charData.trait),
+      traits: cloneValue(charData.traits || [charData.trait]),
       appearance: cloneValue(charData.appearance),
       baseStats: {
         atk: charData.baseStats.atk,
@@ -1697,11 +1835,12 @@ var MemberSystem = {
     var s = this.getEffectiveStats(member, gameState);
     var power = s.atk + s.def + Math.floor(s.hp / 5);
     var traitBonus = this.getTraitEffect(member, 'combatPowerPercent') / 100;
+    var shootingBonus = this.getTraitEffect(member, 'shootingAccuracyPercent') / 100;
     var healthRatio = this.getHealthRatio(member, gameState);
     var injuryMultiplier = member.injury === 'infected' ? 0.55 : (member.injury === 'heavy' ? 0.7 : (member.injury === 'light' ? 0.9 : 1));
     var healthMultiplier = 0.45 + healthRatio * 0.55;
     var starPowerBonus = StarSystem.getBonus(member).combatPowerPercent / 100;
-    return Math.floor(power * (1 + (member.mealPowerBonus || 0)) * (1 + traitBonus) * (1 + starPowerBonus) * injuryMultiplier * healthMultiplier);
+    return Math.floor(power * (1 + (member.mealPowerBonus || 0)) * (1 + traitBonus + shootingBonus) * (1 + starPowerBonus) * injuryMultiplier * healthMultiplier);
   },
 
   getMaxHealth: function (member, gameState) {
@@ -1804,6 +1943,10 @@ var MemberSystem = {
   },
 
   updateMorale: function (member, delta) {
+    if (delta < 0) {
+      var lossReduction = Math.min(70, this.getTraitEffect(member, 'moraleLossReduction')) / 100;
+      delta = Math.ceil(delta * (1 - lossReduction));
+    }
     var floor = this.getTraitEffect(member, 'moraleFloor');
     member.morale = Math.max(floor, Math.min(100, member.morale + delta));
   },
@@ -1817,17 +1960,54 @@ var MemberSystem = {
   },
 
   getTrait: function (member) {
-    if (member && member.trait) return member.trait;
-    var profile = member && findCharacter(member.charId || member.id);
-    return profile && profile.trait || null;
+    var traits = this.getTraits(member);
+    return traits.length > 0 ? traits[0] : null;
+  },
+
+  getTraits: function (member) {
+    if (!member) return [];
+    if (member.traits && member.traits.length) return member.traits;
+    var profile = findCharacter(member.charId || member.id);
+    if (profile && profile.traits) return profile.traits;
+    if (member.trait) return [member.trait];
+    return profile && profile.trait ? [profile.trait] : [];
+  },
+
+  getUnlockedTraits: function (member) {
+    var star = StarSystem.getStar(member);
+    return this.getTraits(member).filter(function (trait) {
+      return (trait.unlockStar || 1) <= star;
+    });
+  },
+
+  getLockedTraits: function (member) {
+    var star = StarSystem.getStar(member);
+    return this.getTraits(member).filter(function (trait) {
+      return (trait.unlockStar || 1) > star;
+    });
   },
 
   getTraitEffect: function (member, key) {
-    var trait = this.getTrait(member);
-    var value = trait && trait.effects && trait.effects[key];
-    value = typeof value === 'number' ? value * StarSystem.getBonus(member).traitMultiplier : 0;
+    var traits = this.getUnlockedTraits(member);
+    var value = 0;
+    for (var i = 0; i < traits.length; i++) {
+      var effect = traits[i].effects && traits[i].effects[key];
+      if (typeof effect === 'number') value += effect;
+    }
+    value *= StarSystem.getBonus(member).traitMultiplier;
     if (key === 'staminaCostReduction') value += StarSystem.getBonus(member).staminaReduction;
     return value;
+  },
+
+  getMissionPower: function (member, gameState) {
+    var bonus = this.getTraitEffect(member, 'missionPowerPercent') / 100;
+    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus));
+  },
+
+  getTeamMissionPower: function (members, gameState) {
+    var total = 0;
+    for (var i = 0; i < members.length; i++) total += this.getMissionPower(members[i], gameState);
+    return total;
   },
 
   getTeamPower: function (members, gameState) {
@@ -2699,42 +2879,42 @@ module.exports = [
   },
   {
     id: 'rescue_station', type: 'rescue', name: '车站救援行动', difficulty: 'normal', durationDays: 2,
-    requiredPower: 110, staminaCost: 38, rewards: { cloth: [6, 10], medkit: [1, 3], money: [40, 75] },
+    requiredPower: 110, staminaCost: 38, rewards: { cloth: [6, 10], medkit: [1, 3], gems: [1, 2], money: [40, 75] },
     encounterRate: 0.50, enemyPower: 92, specialReward: 'free_recruit', desc: '响应车站的求救信号'
   },
   {
     id: 'eliminate_block', type: 'eliminate', name: '肃清商业街', difficulty: 'normal', durationDays: 2,
-    requiredPower: 120, staminaCost: 40, rewards: { steel: [5, 9], money: [55, 90] },
+    requiredPower: 120, staminaCost: 40, rewards: { steel: [5, 9], gems: [1, 3], money: [55, 90] },
     encounterRate: 0.70, enemyPower: 105, desc: '歼灭盘踞商业街的尸群'
   },
   {
     id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
-    requiredPower: 190, staminaCost: 50, rewards: { electronics: [3, 7], medkit: [2, 4], money: [90, 150] },
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [3, 7], medkit: [2, 4], gems: [2, 4], money: [90, 150] },
     encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
   },
   {
     id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
-    requiredPower: 210, staminaCost: 52, rewards: { steel: [14, 24], rifleAmmo: [6, 15], money: [80, 140] },
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [14, 24], rifleAmmo: [6, 15], gems: [2, 5], money: [80, 140] },
     encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
   },
   {
     id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
-    requiredPower: 230, staminaCost: 55, rewards: { steel: [10, 18], electronics: [2, 5], money: [110, 180] },
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [10, 18], electronics: [2, 5], gems: [3, 6], money: [110, 180] },
     encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
   },
   {
     id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 330, staminaCost: 65, rewards: { steel: [25, 40], electronics: [8, 14], money: [180, 300] },
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [25, 40], electronics: [8, 14], gems: [5, 10], money: [180, 300] },
     encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
   },
   {
     id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 350, staminaCost: 65, rewards: { food: [25, 40], medkit: [4, 8], money: [200, 320] },
+    requiredPower: 350, staminaCost: 65, rewards: { food: [25, 40], medkit: [4, 8], gems: [5, 9], money: [200, 320] },
     encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
   },
   {
     id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 380, staminaCost: 70, rewards: { steel: [22, 36], electronics: [10, 16], money: [240, 380] },
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [22, 36], electronics: [10, 16], gems: [8, 15], money: [240, 380] },
     encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
   }
 ];
@@ -2757,6 +2937,7 @@ var LEGACY_SUPPLY_PLANS = {
 var SUPPLY_KEYS = ['food', 'medkit'];
 
 var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
+var DIFFICULTY_STARS = { easy: 1, normal: 2, hard: 3, extreme: 4 };
 var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
 
 function clone(value) {
@@ -2814,6 +2995,26 @@ function multiplyRewards(rewards, multiplier) {
     ];
   }
   return result;
+}
+
+function syncDailyMissionRewards(missions) {
+  for (var i = 0; i < missions.length; i++) {
+    var mission = missions[i];
+    var template = getMissionById(mission.id);
+    if (!template || !template.rewards) continue;
+    if (!mission.rewards) mission.rewards = {};
+    var templateKeys = Object.keys(template.rewards);
+    for (var j = 0; j < templateKeys.length; j++) {
+      var key = templateKeys[j];
+      if (mission.rewards[key] !== undefined) continue;
+      var multiplier = mission.highReward ? 1.5 : 1;
+      mission.rewards[key] = [
+        Math.floor(template.rewards[key][0] * multiplier),
+        Math.floor(template.rewards[key][1] * multiplier)
+      ];
+    }
+  }
+  return missions;
 }
 
 function hasSpecialty(members, specialty) {
@@ -2895,7 +3096,7 @@ var MissionSystem = {
   refreshDailyMissions: function (gameState) {
     var day = gameState.day || 1;
     if (gameState.missionRefreshDay === day && gameState.dailyMissions && gameState.dailyMissions.length === 3) {
-      return gameState.dailyMissions;
+      return syncDailyMissionRewards(gameState.dailyMissions);
     }
 
     var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 1;
@@ -2955,7 +3156,7 @@ var MissionSystem = {
     for (var i = 0; i < memberIds.length; i++) {
       if (memberMap['$' + memberIds[i]]) members.push(memberMap['$' + memberIds[i]]);
     }
-    var teamPower = MemberSystem.getTeamPower(members, gameState);
+    var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
     var foodGap = Math.max(0, recommendation.food - supplies.food);
     var medGap = Math.max(0, recommendation.medkit - supplies.medkit);
     var score = foodGap * 2 + medGap + (teamPower < mission.requiredPower ? 2 : 0);
@@ -3005,7 +3206,7 @@ var MissionSystem = {
       if (!MemberSystem.isAvailable(member) || assigned[key]) return { ok: false, reason: member.name + '当前无法出战' };
       members.push(member);
     }
-    var power = MemberSystem.getTeamPower(members, gameState);
+    var power = MemberSystem.getTeamMissionPower(members, gameState);
     if (power < mission.requiredPower * 0.5) return { ok: false, reason: '队伍战力过低，太危险了' };
     return { ok: true, mission: mission, members: members, supplies: supplies };
   },
@@ -3132,7 +3333,7 @@ var MissionSystem = {
 
     var conditions = activeMission.conditions || {};
     var hungerPenalty = Math.min(0.55, conditions.hungerPenalty || 0);
-    var teamPower = MemberSystem.getTeamPower(members, gameState) * (1 - hungerPenalty);
+    var teamPower = MemberSystem.getTeamMissionPower(members, gameState) * (1 - hungerPenalty);
     var encounterRate = mission.encounterRate;
     if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
     encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
@@ -3177,6 +3378,7 @@ var MissionSystem = {
     var keys = Object.keys(result.rewards);
     for (var k = 0; k < keys.length; k++) {
       if (keys[k] === 'money') EconomySystem.addMoney(gameState, result.rewards[keys[k]]);
+      else if (keys[k] === 'gems') EconomySystem.addGems(gameState, result.rewards[keys[k]]);
       else EconomySystem.addMaterial(gameState, keys[k], result.rewards[keys[k]]);
     }
     for (var n = 0; n < result.injuries.length; n++) {
@@ -3196,6 +3398,11 @@ var MissionSystem = {
 
   getDifficultyLabel: function (difficulty) {
     return DIFFICULTY_LABELS[difficulty] || difficulty;
+  },
+
+  getDifficultyStars: function (difficulty) {
+    var stars = DIFFICULTY_STARS[difficulty] || 1;
+    return new Array(stars + 1).join('★') + new Array(5 - stars).join('☆');
   },
 
   getTypeLabel: function (type) {
@@ -4695,6 +4902,16 @@ function drawButton(x, y, w, h, text, color, enabled) {
   });
 }
 
+function measureText(text, fontSize, bold) {
+  if (!Renderer.ctx || !text) return 0;
+  var ctx = Renderer.ctx;
+  ctx.save();
+  ctx.font = (bold ? 'bold ' : '') + Renderer.s(fontSize) + 'px sans-serif';
+  var width = ctx.measureText(text).width / Renderer.scale;
+  ctx.restore();
+  return width;
+}
+
 function drawCard(item, rect) {
   var selected = contains(state.selectedIds, item.id);
   var alerted = state.noticeItemId === item.id;
@@ -4732,11 +4949,21 @@ function drawCard(item, rect) {
     });
   }
 
-  var titleWidth = contentW - (item.badge ? 98 : 46);
+  var accessoryWidth = item.titleAccessory ? measureText(item.titleAccessory, 19, true) + 12 : 0;
+  var titleWidth = contentW - (item.badge ? 98 : 46) - accessoryWidth;
   Renderer.drawText(item.title || '', contentX, rect.y + 18, {
     fontSize: 23, color: item.disabled && !alerted ? Renderer.COLORS.grayLight : Renderer.COLORS.white,
     bold: true, maxWidth: titleWidth
   });
+  if (item.titleAccessory) {
+    var naturalTitleWidth = Math.min(titleWidth, measureText(item.title || '', 23, true));
+    Renderer.drawText(item.titleAccessory, contentX + naturalTitleWidth + 10, rect.y + 21, {
+      fontSize: 19,
+      color: item.titleAccessoryColor || Renderer.COLORS.amber,
+      bold: true,
+      maxWidth: accessoryWidth
+    });
+  }
   Renderer.drawRoundRect(rect.x + rect.w - 38, rect.y + 18, 22, 22, 3,
     selected ? Renderer.COLORS.success : null,
     selected ? null : (warning ? Renderer.COLORS.danger : Renderer.COLORS.grayMid));
@@ -5832,7 +6059,7 @@ module.exports = [
     narrative: [
       '电台突然响起刺耳的噪音，随后传来一个声音。',
       '"收到你们的信号...我们是安全区救援队..."',
-      '"预计15天后可以派直升机接应，你们需要准备降落场。"',
+      '"预计20天后可以派直升机接应，你们需要准备降落场。"',
       '营地里欢呼声一片，但你知道接下来的日子不会轻松。'
     ],
     rewards: { money: 300, gems: 10 },
@@ -5867,10 +6094,10 @@ module.exports = [
     nextQuest: 'quest_011'
   },
   {
-    id: 'quest_011', day: 50, title: '最终准备',
-    triggerType: 'day', triggerValue: 50,
+    id: 'quest_011', day: 43, title: '最终准备',
+    triggerType: 'day', triggerValue: 43,
     narrative: [
-      '"距离直升机到达还有10天，我们必须做好最后的准备。"',
+      '"距离直升机到达还有2天，我们必须做好最后的准备。"',
       '你检查了营地的每一处防御工事。',
       '所有武器都经过了保养和强化。',
       '"丧尸的数量越来越多，它们好像感知到了什么..."',
@@ -5881,8 +6108,8 @@ module.exports = [
     nextQuest: 'quest_012'
   },
   {
-    id: 'quest_012', day: 60, title: '终章：最后的防线',
-    triggerType: 'day', triggerValue: 60,
+    id: 'quest_012', day: 45, title: '终章：最后的防线',
+    triggerType: 'day', triggerValue: 45,
     narrative: [
       '天空中传来直升机的轰鸣声。',
       '"它来了！救援直升机来了！但是——"',
@@ -5902,6 +6129,7 @@ module.exports = [
 __modules["js/systems/story.js"] = function(module, exports, require) {
 var StoryScripts = require('../data/story-scripts');
 var EconomySystem = require('./economy');
+var SURVIVAL_TARGET_DAY = 45;
 
 var StorySystem = {
   checkTrigger: function (gameState) {
@@ -5959,7 +6187,22 @@ var StorySystem = {
     return this.getQuestById(mainQuest);
   },
 
+  getSurvivalTargetDay: function () {
+    return SURVIVAL_TARGET_DAY;
+  },
+
+  getSurvivalProgress: function (gameState) {
+    var day = gameState && gameState.day || 1;
+    return {
+      currentDay: Math.min(day, SURVIVAL_TARGET_DAY),
+      targetDay: SURVIVAL_TARGET_DAY,
+      remainingDays: Math.max(0, SURVIVAL_TARGET_DAY - day)
+    };
+  },
+
   isGameComplete: function (gameState) {
+    if (gameState && gameState.endlessMode) return false;
+    if (gameState && (gameState.day || 1) > SURVIVAL_TARGET_DAY) return true;
     var completed = gameState.story && gameState.story.completedQuests;
     if (!completed) return false;
     var lastQuest = StoryScripts[StoryScripts.length - 1];
@@ -6027,11 +6270,11 @@ function create(gameState) {
       fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
     });
 
-    Renderer.drawText('你成功坚持到了直升机到来！', DW / 2, 370, {
+    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
       fontSize: 28, color: COLORS.white, align: 'center',
     });
 
-    Renderer.drawText('存活天数: ' + state.day + '天', DW / 2, 450, {
+    Renderer.drawText('生存目标: ' + StorySystem.getSurvivalTargetDay() + ' / ' + StorySystem.getSurvivalTargetDay() + '天', DW / 2, 450, {
       fontSize: 32, color: COLORS.militaryGreen, align: 'center', bold: true,
     });
     Renderer.drawText('击杀丧尸: ' + (state.stats.totalZombiesKilled || 0), DW / 2, 500, {
@@ -6162,7 +6405,10 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
-    Renderer.drawText('进入第' + state.day + '天', btnX + btnW / 2, btnY + btnH / 2, {
+    var buttonText = StorySystem.isGameComplete(state)
+      ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
+      : '进入第' + state.day + '天';
+    Renderer.drawText(buttonText, btnX + btnW / 2, btnY + btnH / 2, {
       fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
   }
@@ -6195,6 +6441,48 @@ function create(gameState, nightResult) {
 
 module.exports = {
   create: create
+};
+
+};
+
+__modules["js/core/trait-icon-loader.js"] = function(module, exports, require) {
+var cache = {};
+
+function buildPath(charId) {
+  return 'images/traits/' + charId + '.png';
+}
+
+function load(charId) {
+  if (!charId) return null;
+  var key = String(charId);
+  var record = cache[key];
+  if (record) return record.status === 'loaded' ? record.img : null;
+
+  var img = tap.createImage();
+  cache[key] = { status: 'loading', img: img };
+  img.onload = function () {
+    if (cache[key]) cache[key].status = 'loaded';
+  };
+  img.onerror = function () {
+    if (cache[key]) cache[key].status = 'failed';
+  };
+  img.src = buildPath(key);
+  return null;
+}
+
+function loadTrait(charId, trait) {
+  var assetId = trait && trait.id && !trait.signature ? 'trait_' + trait.id : charId;
+  return load(assetId);
+}
+
+function clear() {
+  cache = {};
+}
+
+module.exports = {
+  load: load,
+  loadTrait: loadTrait,
+  clear: clear
 };
 
 };
@@ -6891,6 +7179,7 @@ var List = require('../ui/list');
 var MemberSystem = require('../systems/member');
 var StarSystem = require('../systems/star');
 var AvatarLoader = require('../core/avatar-loader');
+var TraitIconLoader = require('../core/trait-icon-loader');
 var Characters = require('../data/characters');
 var BuildingSystem = require('../systems/building');
 var BuildingData = require('../data/buildings');
@@ -6973,8 +7262,31 @@ var EQUIPMENT_BONUS_NAMES = { atk: '攻击', def: '防御', hp: '生命' };
 var MATERIAL_NAMES = {
   wood: '木材', steel: '钢铁', cloth: '布料', food: '基础食材',
   medkit: '医疗包', electronics: '电子元件',
-  lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币'
+  lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币', gems: '钻石'
 };
+
+function measureDesignText(text, fontSize, bold) {
+  if (!Renderer.ctx || !text) return 0;
+  var ctx = Renderer.ctx;
+  ctx.save();
+  ctx.font = (bold ? 'bold ' : '') + Renderer.s(fontSize) + 'px sans-serif';
+  var width = ctx.measureText(text).width / Renderer.scale;
+  ctx.restore();
+  return width;
+}
+
+function drawRatedName(name, rating, x, y, maxWidth, nameSize, ratingSize) {
+  var gap = 10;
+  var ratingWidth = measureDesignText(rating, ratingSize, true);
+  var nameWidth = Math.max(20, maxWidth - ratingWidth - gap);
+  var naturalNameWidth = Math.min(nameWidth, measureDesignText(name, nameSize, true));
+  Renderer.drawText(name, x, y, {
+    fontSize: nameSize, color: COLORS.white, bold: true, maxWidth: nameWidth
+  });
+  Renderer.drawText(rating, x + naturalNameWidth + gap, y + Math.max(1, Math.round((nameSize - ratingSize) / 2)), {
+    fontSize: ratingSize, color: COLORS.amber, bold: true, maxWidth: ratingWidth
+  });
+}
 
 function drawRoundedImageCover(image, x, y, w, h, radius) {
   if (!image) return false;
@@ -7026,6 +7338,26 @@ function drawCharacterPortrait(subject, x, y, w, h, radius) {
   if (drawRoundedImageCover(image, x, y, w, h, radius)) return;
   Renderer.fillGradientRect(x, y, w, h, COLORS.surfaceRaised, COLORS.bgDeep);
   Renderer.drawRoundRect(x, y, w, h, radius || 0, null, RARITY_BG[subject && subject.rarity] || COLORS.grayMid);
+}
+
+function drawTraitIcon(subject, x, y, size, borderColor, trait, locked) {
+  var charId = subject && (subject.charId || subject.id);
+  var image = TraitIconLoader.loadTrait(charId, trait);
+  Renderer.drawRoundRect(x, y, size, size, 7, COLORS.bgDeep, locked ? COLORS.grayDark : (borderColor || COLORS.panelBorder));
+  if (image) {
+    var drawContext = Renderer.ctx;
+    drawContext.save();
+    if (locked) drawContext.filter = 'grayscale(1) brightness(0.42)';
+    Renderer.drawImage(image, x + 4, y + 4, size - 8, size - 8);
+    drawContext.restore();
+  }
+  if (locked) {
+    Renderer.fillRect(x + 3, y + 3, size - 6, size - 6, 'rgba(8,11,10,0.38)');
+    Renderer.drawRoundRect(x + size - 27, y + 4, 23, 18, 3, COLORS.grayDark, null);
+    Renderer.drawText((trait && trait.unlockStar || 1) + '★', x + size - 15, y + 13, {
+      fontSize: 10, color: COLORS.grayLight, align: 'center', baseline: 'middle', bold: true
+    });
+  }
 }
 
 function create(gameState) {
@@ -7120,6 +7452,9 @@ function create(gameState) {
     });
     Renderer.drawText('白昼行动阶段', 24, 42, {
       fontSize: 27, color: COLORS.white, bold: true
+    });
+    Renderer.drawText('最终目标 · 坚持到第' + StorySystem.getSurvivalTargetDay() + '天', 230, 48, {
+      fontSize: 15, color: COLORS.amber, bold: true, maxWidth: 280
     });
 
     CampVisuals.drawResourceIcon('gems', 548, 28, 24, '#7da6a9');
@@ -7279,11 +7614,12 @@ function create(gameState) {
       if (!members[i].injury && (!members[i].status || members[i].status === 'idle')) idle++;
       if (members[i].injury) injured++;
     }
+    var survival = StorySystem.getSurvivalProgress(state);
     var stats = [
       { label: '空闲成员', value: idle },
       { label: '远征小队', value: (state.activeMissions || []).length },
       { label: '待治伤员', value: injured },
-      { label: '今日回收', value: SalvageSystem.getRemainingRuns(state) }
+      { label: '生存目标', value: survival.currentDay + ' / ' + survival.targetDay }
     ];
     Renderer.drawRoundRect(24, OPS_Y, 702, OPS_H, 4, 'rgba(20,26,23,0.94)', 'rgba(174,157,111,0.25)');
     for (var s = 0; s < stats.length; s++) {
@@ -7702,7 +8038,8 @@ function create(gameState) {
   function getMemberCard(member) {
     var status = MEMBER_STATUS_NAMES[member.status || 'idle'] || member.status || '空闲';
     var specialty = SPECIALTY_NAMES[member.specialty] || member.specialty || '无';
-    var trait = MemberSystem.getTrait(member);
+    var traits = MemberSystem.getTraits(member);
+    var unlockedTraits = MemberSystem.getUnlockedTraits(member);
     if (member.injury) status += ' · ' + (INJURY_NAMES[member.injury] || member.injury);
     return {
       id: member.id,
@@ -7714,10 +8051,12 @@ function create(gameState) {
       subtitle: member.personality || '沉着务实',
       lines: [
         status + ' · ' + specialty + '专精',
-        '特质 ' + (trait ? trait.name : '无'),
+        '特质 ' + unlockedTraits.length + '/' + traits.length + '  ' + unlockedTraits.map(function (trait) { return trait.name; }).join('·'),
         '生命 ' + MemberSystem.getCurrentHealth(member, state) + '/' + MemberSystem.getMaxHealth(member, state) + '  战力 ' + MemberSystem.getCombatPower(member, state),
         '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0)
-      ]
+      ],
+      titleAccessory: StarSystem.getStarsText(member),
+      titleAccessoryColor: COLORS.amber
     };
   }
 
@@ -8116,10 +8455,12 @@ function create(gameState) {
         id: missions[i].offerId || missions[i].id,
         value: missions[i],
         title: missions[i].name,
-        badge: difficulty,
+        titleAccessory: MissionSystem.getDifficultyStars(missions[i].difficulty),
+        titleAccessoryColor: missions[i].difficulty === 'hard' || missions[i].difficulty === 'extreme'
+          ? Renderer.COLORS.bloodRed : Renderer.COLORS.amber,
         badgeColor: missions[i].difficulty === 'hard' || missions[i].difficulty === 'extreme'
           ? Renderer.COLORS.bloodRed : Renderer.COLORS.militaryGreen,
-        subtitle: MissionSystem.getTypeLabel(missions[i].type) + '任务',
+        subtitle: MissionSystem.getTypeLabel(missions[i].type) + '任务 · ' + difficulty,
         lines: [
           '耗时 ' + missions[i].durationDays + '天  建议战力 ' + missions[i].requiredPower,
           '奖励 ' + formatMissionRewards(missions[i].rewards),
@@ -8358,9 +8699,13 @@ function create(gameState) {
     var baseStats = result.baseStats || (source && source.baseStats) || { atk: 0, def: 0, hp: 0 };
     var personality = result.personality || (source && source.personality) || '沉着务实';
     var trait = result.trait || (source && source.trait) || null;
+    var traits = result.traits || (source && source.traits) || (trait ? [trait] : []);
     var fakeMember = {
       baseStats: baseStats,
       trait: trait,
+      traits: traits,
+      star: 1,
+      specialty: specialty,
       equipment: { weapon: null, armor: null }
     };
     var power = MemberSystem.getCombatPower(fakeMember);
@@ -8375,6 +8720,7 @@ function create(gameState) {
       specialty: specialty,
       personality: personality,
       trait: trait,
+      traits: traits,
       source: source || result,
       baseStats: baseStats,
       power: power,
@@ -8454,38 +8800,42 @@ function create(gameState) {
       });
 
       var infoX = panelX + 340;
-      Renderer.drawText(gachaRevealState.name, infoX, panelY + 155, {
-        fontSize: 38, color: COLORS.white, bold: true, maxWidth: 320
-      });
       var revealMember = findMemberByCharId(gachaRevealState.charId) || { star: 1 };
-      Renderer.drawText(StarSystem.getStarsText(revealMember), infoX, panelY + 208, {
-        fontSize: 25, color: COLORS.amber, bold: true
-      });
-      Renderer.drawText(gachaRevealState.age + '岁 · ' + (SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || '无') + '专精', infoX, panelY + 252, {
+      drawRatedName(gachaRevealState.name, StarSystem.getStarsText(revealMember), infoX, panelY + 155, 320, 38, 18);
+      Renderer.drawText(gachaRevealState.age + '岁 · ' + (SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || '无') + '专精', infoX, panelY + 218, {
         fontSize: 20, color: COLORS.grayLight, maxWidth: 320
       });
-      Renderer.drawText(gachaRevealState.personality, infoX, panelY + 294, {
+      Renderer.drawText(gachaRevealState.personality, infoX, panelY + 258, {
         fontSize: 20, color: COLORS.white, maxWidth: 310
       });
-      Renderer.drawLine([{ x: infoX, y: panelY + 344 }, { x: panelX + panelW - 28, y: panelY + 344 }], 'rgba(255,255,255,0.16)', 1);
-      Renderer.drawText('攻击', infoX, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
-      Renderer.drawText(gachaRevealState.baseStats.atk || 0, infoX, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
-      Renderer.drawText('防御', infoX + 104, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
-      Renderer.drawText(gachaRevealState.baseStats.def || 0, infoX + 104, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
-      Renderer.drawText('生命', infoX + 208, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
-      Renderer.drawText(gachaRevealState.baseStats.hp || 0, infoX + 208, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
-      Renderer.drawText('基础战力 ' + gachaRevealState.power, infoX, panelY + 462, { fontSize: 20, color: COLORS.amber, bold: true });
+      Renderer.drawLine([{ x: infoX, y: panelY + 308 }, { x: panelX + panelW - 28, y: panelY + 308 }], 'rgba(255,255,255,0.16)', 1);
+      Renderer.drawText('攻击', infoX, panelY + 334, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.atk || 0, infoX, panelY + 360, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('防御', infoX + 104, panelY + 334, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.def || 0, infoX + 104, panelY + 360, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('生命', infoX + 208, panelY + 334, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.hp || 0, infoX + 208, panelY + 360, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('基础战力 ' + gachaRevealState.power, infoX, panelY + 426, { fontSize: 20, color: COLORS.amber, bold: true });
 
       var traitY = panelY + 548;
       Renderer.drawRoundRect(panelX + 28, traitY, panelW - 56, 176, 7, 'rgba(255,255,255,0.045)', 'rgba(255,255,255,0.16)');
 
       if (gachaRevealState.trait) {
-        Renderer.drawText('专属特质 / ' + gachaRevealState.trait.name, panelX + 52, traitY + 24, {
+        var previewMember = { star: 1, trait: gachaRevealState.trait, traits: gachaRevealState.traits };
+        var previewUnlocked = MemberSystem.getUnlockedTraits(previewMember);
+        var previewLocked = MemberSystem.getLockedTraits(previewMember);
+        drawTraitIcon(gachaRevealState.source, panelX + 48, traitY + 24, 70, rarityColor);
+        Renderer.drawText('初始特质 ' + previewUnlocked.length + ' / 总特质 ' + gachaRevealState.traits.length, panelX + 138, traitY + 28, {
           fontSize: 22, color: rarityColor, bold: true
         });
-        Renderer.drawText(gachaRevealState.trait.desc, panelX + 52, traitY + 70, {
-          fontSize: 20, color: COLORS.grayLight, maxWidth: panelW - 104
+        Renderer.drawText(previewUnlocked.map(function (item) { return item.name; }).join(' · '), panelX + 138, traitY + 70, {
+          fontSize: 19, color: COLORS.white, bold: true, maxWidth: panelW - 196
         });
+        if (previewLocked.length > 0) {
+          Renderer.drawText('升星待解锁  ' + previewLocked.map(function (item) { return item.unlockStar + '★ ' + item.name; }).join('  '), panelX + 138, traitY + 111, {
+            fontSize: 16, color: COLORS.grayMid, maxWidth: panelW - 196
+          });
+        }
       }
 
       var resultY = panelY + 748;
@@ -8563,10 +8913,9 @@ function create(gameState) {
         Renderer.drawRoundRect(x, y, cardW, cardH, 6, COLORS.surfaceRaised, color);
         drawCharacterPortrait(source, x + 8, y + 8, 104, cardH - 16, 4);
         Renderer.drawText(rarity, x + 126, y + 14, { fontSize: 15, color: color, bold: true });
-        Renderer.drawText(result.name || source.name, x + 126, y + 42, { fontSize: 22, color: COLORS.white, bold: true, maxWidth: 174 });
         var summaryMember = findMemberByCharId(charId) || { star: 1 };
-        Renderer.drawText(StarSystem.getStarsText(summaryMember), x + 126, y + 76, { fontSize: 17, color: COLORS.amber, bold: true });
-        Renderer.drawText(result.duplicate ? '碎片 +' + (result.fragments || 0) : '新成员', x + 126, y + 112, {
+        drawRatedName(result.name || source.name, StarSystem.getStarsText(summaryMember), x + 126, y + 42, 174, 22, 12);
+        Renderer.drawText(result.duplicate ? '碎片 +' + (result.fragments || 0) : '新成员', x + 126, y + 94, {
           fontSize: 18, color: result.duplicate ? COLORS.danger : COLORS.success, bold: true
         });
       }
@@ -8625,7 +8974,7 @@ function create(gameState) {
     var panelH = 1182;
     var panelX = (DW - panelW) / 2;
     var panelY = 76;
-    var cardH = 250;
+    var cardH = 286;
     var cardGap = 14;
     var closeSize = 56;
     var closeX = panelX + panelW - closeSize - 10;
@@ -8652,9 +9001,7 @@ function create(gameState) {
       var ix = cx + avW + 28;
       var infoW = cw - avW - 42;
       var memberAge = m.age || 25;
-      Renderer.drawText(m.name, ix, cy + 17, {
-        fontSize: 24, color: COLORS.white, bold: true, maxWidth: infoW - 150
-      });
+      drawRatedName(m.name, StarSystem.getStarsText(m), ix, cy + 17, infoW - 150, 24, 15);
       Renderer.drawText(memberAge + '岁 · ' + (SPECIALTY_NAMES[m.specialty] || m.specialty || '无') + '专精', cx + cw - 14, cy + 20, {
         fontSize: 16, color: COLORS.grayLight, align: 'right'
       });
@@ -8680,19 +9027,18 @@ function create(gameState) {
         fontSize: 17, color: COLORS.white, maxWidth: infoW - 52
       });
 
-      var trait = MemberSystem.getTrait(m);
-      Renderer.drawText('特质', ix, cy + 172, { fontSize: 15, color: rarBg, bold: true });
-      Renderer.drawText(trait ? trait.name : '无', ix + 52, cy + 169, {
-        fontSize: 19, color: rarBg, bold: true, maxWidth: infoW - 52
-      });
-      if (trait) {
-        Renderer.drawText(trait.desc, ix, cy + 204, {
-          fontSize: 16, color: COLORS.grayLight, maxWidth: infoW
+      var memberTraits = MemberSystem.getTraits(m);
+      var unlockedTraits = MemberSystem.getUnlockedTraits(m);
+      Renderer.drawText('特质档案  ' + unlockedTraits.length + '/' + memberTraits.length, ix, cy + 153, { fontSize: 14, color: COLORS.grayMid, bold: true });
+      for (var traitIndex = 0; traitIndex < memberTraits.length; traitIndex++) {
+        var cardTrait = memberTraits[traitIndex];
+        var cardTraitLocked = (cardTrait.unlockStar || 1) > StarSystem.getStar(m);
+        var cardTraitX = ix + traitIndex * 72;
+        drawTraitIcon(m, cardTraitX, cy + 177, 52, rarBg, cardTrait, cardTraitLocked);
+        Renderer.drawText(cardTrait.name, cardTraitX + 26, cy + 237, {
+          fontSize: 11, color: cardTraitLocked ? COLORS.grayMid : COLORS.grayLight, align: 'center', bold: !cardTraitLocked, maxWidth: 64
         });
       }
-      Renderer.drawText(StarSystem.getStarsText(m), ix, cy + cardH - 30, {
-        fontSize: 16, color: COLORS.amber, bold: true
-      });
       Renderer.drawText('点击查看升星', cx + cw - 66, cy + cardH - 29, {
         fontSize: 14, color: COLORS.grayMid, align: 'right'
       });
@@ -8757,12 +9103,24 @@ function create(gameState) {
     var panelH = 1172;
     starOverlayState = { member: member, notice: '' };
 
-    function registerStarRegions() {
+    function closeAndReturnToTeam() {
+      closeStarOverlay();
+      showTeamCards(state.members || []);
+    }
+
+    function clearStarRegions() {
       Input.removeTouchRegion('dialog_overlay');
       Input.removeTouchRegion('dialog_btn_star_upgrade');
       Input.removeTouchRegion('dialog_btn_star_close');
       Input.removeTouchRegion('dialog_btn_star_panel');
-      Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeStarOverlay);
+      for (var clearTraitIndex = 0; clearTraitIndex < 4; clearTraitIndex++) {
+        Input.removeTouchRegion('dialog_btn_star_trait_' + clearTraitIndex);
+      }
+    }
+
+    function registerStarRegions() {
+      clearStarRegions();
+      Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeAndReturnToTeam);
       if (StarSystem.canUpgrade(state, member)) {
         Input.addTouchRegion('dialog_btn_star_upgrade', panelX + 38, panelY + panelH - 90, panelW - 76, 64, function () {
           var result = StarSystem.upgrade(state, member);
@@ -8772,7 +9130,20 @@ function create(gameState) {
           registerStarRegions();
         });
       }
-      Input.addTouchRegion('dialog_btn_star_close', panelX + panelW - 66, panelY + 12, 52, 52, closeStarOverlay);
+      Input.addTouchRegion('dialog_btn_star_close', panelX + panelW - 66, panelY + 12, 52, 52, closeAndReturnToTeam);
+      var traits = MemberSystem.getTraits(member);
+      function addTraitRegion(trait, traitIndex) {
+        Input.addTouchRegion('dialog_btn_star_trait_' + traitIndex, panelX + 268 + traitIndex * 72, panelY + 316, 62, 82, function () {
+          var locked = (trait.unlockStar || 1) > StarSystem.getStar(member);
+          clearStarRegions();
+          UI.showDialog({
+            title: trait.name,
+            message: trait.desc + '\n\n' + (locked ? '解锁条件：角色达到 ' + trait.unlockStar + ' 星' : '当前状态：已解锁，效果已生效'),
+            buttons: [{ text: '返回', callback: registerStarRegions }]
+          });
+        });
+      }
+      for (var traitIndex = 0; traitIndex < traits.length; traitIndex++) addTraitRegion(traits[traitIndex], traitIndex);
       Input.addTouchRegion('dialog_btn_star_panel', panelX, panelY, panelW, panelH, function() {});
     }
 
@@ -8799,13 +9170,27 @@ function create(gameState) {
       Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
 
       drawCharacterPortrait(member, panelX + 28, panelY + 118, 210, 270, 7);
-      Renderer.drawText(member.name, panelX + 268, panelY + 134, { fontSize: 37, color: COLORS.white, bold: true, maxWidth: 370 });
-      Renderer.drawText((member.rarity || 'N') + ' · ' + (SPECIALTY_NAMES[member.specialty] || member.specialty || '无') + '专精', panelX + 268, panelY + 188, {
+      drawRatedName(member.name, StarSystem.getStarsText(member), panelX + 268, panelY + 134, 370, 37, 18);
+      Renderer.drawText((member.rarity || 'N') + ' · ' + (SPECIALTY_NAMES[member.specialty] || member.specialty || '无') + '专精', panelX + 268, panelY + 194, {
         fontSize: 19, color: rarityColor, bold: true
       });
-      Renderer.drawText(StarSystem.getStarsText(member), panelX + 268, panelY + 232, { fontSize: 29, color: COLORS.amber, bold: true });
-      Renderer.drawText(member.personality || '沉着务实', panelX + 268, panelY + 288, { fontSize: 19, color: COLORS.grayLight, maxWidth: 370 });
-      Renderer.drawText('当前战力  ' + MemberSystem.getCombatPower(member, state), panelX + 268, panelY + 350, { fontSize: 23, color: COLORS.white, bold: true });
+      Renderer.drawText('当前战力 ' + MemberSystem.getCombatPower(member, state), panelX + panelW - 36, panelY + 194, {
+        fontSize: 18, color: COLORS.white, align: 'right', bold: true
+      });
+      Renderer.drawText(member.personality || '沉着务实', panelX + 268, panelY + 242, { fontSize: 19, color: COLORS.grayLight, maxWidth: 370 });
+      var allMemberTraits = MemberSystem.getTraits(member);
+      Renderer.drawText('特质档案  ' + MemberSystem.getUnlockedTraits(member).length + '/' + allMemberTraits.length, panelX + 268, panelY + 286, {
+        fontSize: 16, color: rarityColor, bold: true, maxWidth: 370
+      });
+      for (var traitIndex = 0; traitIndex < allMemberTraits.length; traitIndex++) {
+        var panelTrait = allMemberTraits[traitIndex];
+        var traitLocked = (panelTrait.unlockStar || 1) > currentStar;
+        var traitX = panelX + 268 + traitIndex * 72;
+        drawTraitIcon(member, traitX, panelY + 316, 54, rarityColor, panelTrait, traitLocked);
+        Renderer.drawText(panelTrait.name, traitX + 27, panelY + 380, {
+          fontSize: 11, color: traitLocked ? COLORS.grayMid : COLORS.grayLight, align: 'center', bold: !traitLocked, maxWidth: 66
+        });
+      }
 
       var progressY = panelY + 420;
       Renderer.drawRoundRect(panelX + 28, progressY, panelW - 56, 142, 7, 'rgba(255,255,255,0.045)', 'rgba(174,157,111,0.3)');
@@ -8826,7 +9211,7 @@ function create(gameState) {
       var rows = [
         { label: '基础属性', current: '+' + currentBonus.statPercent + '%', next: '+' + nextBonus.statPercent + '%' },
         { label: '专属特质', current: Math.round(currentBonus.traitMultiplier * 100) + '%', next: Math.round(nextBonus.traitMultiplier * 100) + '%' },
-        { label: '解锁能力', current: currentStar >= maxStar ? '全部解锁' : '未解锁', next: currentStar >= maxStar ? '全部解锁' : StarSystem.getUnlock(nextStar) }
+        { label: '解锁能力', current: currentStar >= maxStar ? '全部解锁' : '未解锁', next: currentStar >= maxStar ? '全部解锁' : StarSystem.getUnlock(nextStar, member) }
       ];
       for (var i = 0; i < rows.length; i++) {
         var rowY = panelY + 636 + i * 116;
@@ -8858,6 +9243,7 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_btn_star_upgrade');
     Input.removeTouchRegion('dialog_btn_star_close');
     Input.removeTouchRegion('dialog_btn_star_panel');
+    for (var traitIndex = 0; traitIndex < 4; traitIndex++) Input.removeTouchRegion('dialog_btn_star_trait_' + traitIndex);
   }
 
   function closeGachaOverlay() {

@@ -165,6 +165,16 @@ function drawButton(x, y, w, h, text, color, enabled) {
   });
 }
 
+function measureText(text, fontSize, bold) {
+  if (!Renderer.ctx || !text) return 0;
+  var ctx = Renderer.ctx;
+  ctx.save();
+  ctx.font = (bold ? 'bold ' : '') + Renderer.s(fontSize) + 'px sans-serif';
+  var width = ctx.measureText(text).width / Renderer.scale;
+  ctx.restore();
+  return width;
+}
+
 function drawCard(item, rect) {
   var selected = contains(state.selectedIds, item.id);
   var alerted = state.noticeItemId === item.id;
@@ -202,11 +212,21 @@ function drawCard(item, rect) {
     });
   }
 
-  var titleWidth = contentW - (item.badge ? 98 : 46);
+  var accessoryWidth = item.titleAccessory ? measureText(item.titleAccessory, 19, true) + 12 : 0;
+  var titleWidth = contentW - (item.badge ? 98 : 46) - accessoryWidth;
   Renderer.drawText(item.title || '', contentX, rect.y + 18, {
     fontSize: 23, color: item.disabled && !alerted ? Renderer.COLORS.grayLight : Renderer.COLORS.white,
     bold: true, maxWidth: titleWidth
   });
+  if (item.titleAccessory) {
+    var naturalTitleWidth = Math.min(titleWidth, measureText(item.title || '', 23, true));
+    Renderer.drawText(item.titleAccessory, contentX + naturalTitleWidth + 10, rect.y + 21, {
+      fontSize: 19,
+      color: item.titleAccessoryColor || Renderer.COLORS.amber,
+      bold: true,
+      maxWidth: accessoryWidth
+    });
+  }
   Renderer.drawRoundRect(rect.x + rect.w - 38, rect.y + 18, 22, 22, 3,
     selected ? Renderer.COLORS.success : null,
     selected ? null : (warning ? Renderer.COLORS.danger : Renderer.COLORS.grayMid));

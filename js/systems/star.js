@@ -69,7 +69,18 @@ var StarSystem = {
     return gameState && gameState.fragments && charId ? (gameState.fragments[charId] || 0) : 0;
   },
 
-  getUnlock: function (star) {
+  getTraitUnlocksAt: function (member, star) {
+    var traits = member && member.traits || [];
+    return traits.filter(function (trait) {
+      return (trait.unlockStar || 1) === star;
+    });
+  },
+
+  getUnlock: function (star, member) {
+    var unlockedTraits = this.getTraitUnlocksAt(member, star);
+    if (unlockedTraits.length > 0) {
+      return '解锁特质：' + unlockedTraits.map(function (trait) { return trait.name; }).join('、');
+    }
     return UNLOCKS[star] || '';
   },
 
@@ -109,7 +120,7 @@ var StarSystem = {
       star: member.star,
       spent: cost,
       remaining: gameState.fragments[charId],
-      unlock: UNLOCKS[member.star]
+      unlock: this.getUnlock(member.star, member)
     };
   }
 };

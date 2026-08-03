@@ -87,7 +87,10 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
-    Renderer.drawText('进入第' + state.day + '天', btnX + btnW / 2, btnY + btnH / 2, {
+    var buttonText = StorySystem.isGameComplete(state)
+      ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
+      : '进入第' + state.day + '天';
+    Renderer.drawText(buttonText, btnX + btnW / 2, btnY + btnH / 2, {
       fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
   }

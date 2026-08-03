@@ -40,6 +40,7 @@ var MemberSystem = {
       profileVersion: charData.profileVersion || 1,
       personality: charData.personality || '沉着务实',
       trait: cloneValue(charData.trait),
+      traits: cloneValue(charData.traits || [charData.trait]),
       appearance: cloneValue(charData.appearance),
       baseStats: {
         atk: charData.baseStats.atk,
@@ -91,11 +92,12 @@ var MemberSystem = {
     var s = this.getEffectiveStats(member, gameState);
     var power = s.atk + s.def + Math.floor(s.hp / 5);
     var traitBonus = this.getTraitEffect(member, 'combatPowerPercent') / 100;
+    var shootingBonus = this.getTraitEffect(member, 'shootingAccuracyPercent') / 100;
     var healthRatio = this.getHealthRatio(member, gameState);
     var injuryMultiplier = member.injury === 'infected' ? 0.55 : (member.injury === 'heavy' ? 0.7 : (member.injury === 'light' ? 0.9 : 1));
     var healthMultiplier = 0.45 + healthRatio * 0.55;
     var starPowerBonus = StarSystem.getBonus(member).combatPowerPercent / 100;
-    return Math.floor(power * (1 + (member.mealPowerBonus || 0)) * (1 + traitBonus) * (1 + starPowerBonus) * injuryMultiplier * healthMultiplier);
+    return Math.floor(power * (1 + (member.mealPowerBonus || 0)) * (1 + traitBonus + shootingBonus) * (1 + starPowerBonus) * injuryMultiplier * healthMultiplier);
   },
 
   getMaxHealth: function (member, gameState) {
@@ -198,6 +200,10 @@ var MemberSystem = {
   },
 
   updateMorale: function (member, delta) {
+    if (delta < 0) {
+      var lossReduction = Math.min(70, this.getTraitEffect(member, 'moraleLossReduction')) / 100;
+      delta = Math.ceil(delta * (1 - lossReduction));
+    }
     var floor = this.getTraitEffect(member, 'moraleFloor');
     member.morale = Math.max(floor, Math.min(100, member.morale + delta));
   },
@@ -211,17 +217,54 @@ var MemberSystem = {
   },
 
   getTrait: function (member) {
-    if (member && member.trait) return member.trait;
-    var profile = member && findCharacter(member.charId || member.id);
-    return profile && profile.trait || null;
+    var traits = this.getTraits(member);
+    return traits.length > 0 ? traits[0] : null;
+  },
+
+  getTraits: function (member) {
+    if (!member) return [];
+    if (member.traits && member.traits.length) return member.traits;
+    var profile = findCharacter(member.charId || member.id);
+    if (profile && profile.traits) return profile.traits;
+    if (member.trait) return [member.trait];
+    return profile && profile.trait ? [profile.trait] : [];
+  },
+
+  getUnlockedTraits: function (member) {
+    var star = StarSystem.getStar(member);
+    return this.getTraits(member).filter(function (trait) {
+      return (trait.unlockStar || 1) <= star;
+    });
+  },
+
+  getLockedTraits: function (member) {
+    var star = StarSystem.getStar(member);
+    return this.getTraits(member).filter(function (trait) {
+      return (trait.unlockStar || 1) > star;
+    });
   },
 
   getTraitEffect: function (member, key) {
-    var trait = this.getTrait(member);
-    var value = trait && trait.effects && trait.effects[key];
-    value = typeof value === 'number' ? value * StarSystem.getBonus(member).traitMultiplier : 0;
+    var traits = this.getUnlockedTraits(member);
+    var value = 0;
+    for (var i = 0; i < traits.length; i++) {
+      var effect = traits[i].effects && traits[i].effects[key];
+      if (typeof effect === 'number') value += effect;
+    }
+    value *= StarSystem.getBonus(member).traitMultiplier;
     if (key === 'staminaCostReduction') value += StarSystem.getBonus(member).staminaReduction;
     return value;
+  },
+
+  getMissionPower: function (member, gameState) {
+    var bonus = this.getTraitEffect(member, 'missionPowerPercent') / 100;
+    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus));
+  },
+
+  getTeamMissionPower: function (members, gameState) {
+    var total = 0;
+    for (var i = 0; i < members.length; i++) total += this.getMissionPower(members[i], gameState);
+    return total;
   },
 
   getTeamPower: function (members, gameState) {

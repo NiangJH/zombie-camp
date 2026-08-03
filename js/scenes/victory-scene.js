@@ -43,11 +43,11 @@ function create(gameState) {
       fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
     });
 
-    Renderer.drawText('你成功坚持到了直升机到来！', DW / 2, 370, {
+    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
       fontSize: 28, color: COLORS.white, align: 'center',
     });
 
-    Renderer.drawText('存活天数: ' + state.day + '天', DW / 2, 450, {
+    Renderer.drawText('生存目标: ' + StorySystem.getSurvivalTargetDay() + ' / ' + StorySystem.getSurvivalTargetDay() + '天', DW / 2, 450, {
       fontSize: 32, color: COLORS.militaryGreen, align: 'center', bold: true,
     });
     Renderer.drawText('击杀丧尸: ' + (state.stats.totalZombiesKilled || 0), DW / 2, 500, {

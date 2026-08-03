@@ -238,6 +238,7 @@ function migrate(state) {
       }
       if (needsProfileUpgrade || !members[j].personality) members[j].personality = profile.personality;
       if (needsProfileUpgrade || !members[j].trait) members[j].trait = cloneValue(profile.trait);
+      if (needsProfileUpgrade || !members[j].traits) members[j].traits = cloneValue(profile.traits);
       if (needsProfileUpgrade || !members[j].appearance) members[j].appearance = cloneValue(profile.appearance);
       members[j].profileVersion = profile.profileVersion || 1;
     }

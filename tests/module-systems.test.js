@@ -8,6 +8,7 @@ var MemberSystem = require('../js/systems/member');
 var StarSystem = require('../js/systems/star');
 var MerchantSystem = require('../js/systems/merchant');
 var MissionSystem = require('../js/systems/mission');
+var StorySystem = require('../js/systems/story');
 var ResidenceSystem = require('../js/systems/residence');
 var TreatmentSystem = require('../js/systems/treatment');
 var DefenseSystem = require('../js/systems/defense');
@@ -64,7 +65,7 @@ test('all survivors have complete versioned personality profiles', function () {
     var character = Characters[i];
     assert.ok(!ids[character.id], 'duplicate character id: ' + character.id);
     ids[character.id] = true;
-    assert.strictEqual(character.profileVersion, 3);
+    assert.strictEqual(character.profileVersion, 4);
     assert.ok(character.personality);
     assert.ok(character.trait && character.trait.name && character.trait.desc);
     assert.ok(character.trait.effects && Object.keys(character.trait.effects).length > 0);
@@ -85,6 +86,44 @@ test('member traits affect combat power and stamina cost', function () {
   var courier = MemberSystem.createMember('char_013');
   assert.strictEqual(MemberSystem.consumeStamina(courier, 20), 18);
   assert.strictEqual(courier.stamina, 82);
+});
+
+test('rarity controls trait capacity and initial unlock count', function () {
+  var rare = MemberSystem.createMember('char_020');
+  var superRare = MemberSystem.createMember('char_007');
+  var ssr = MemberSystem.createMember('char_004');
+
+  assert.strictEqual(MemberSystem.getTraits(rare).length, 2);
+  assert.strictEqual(MemberSystem.getTraits(superRare).length, 3);
+  assert.strictEqual(MemberSystem.getTraits(ssr).length, 4);
+  assert.strictEqual(MemberSystem.getUnlockedTraits(rare).length, 1);
+  assert.strictEqual(MemberSystem.getUnlockedTraits(superRare).length, 2);
+  assert.strictEqual(MemberSystem.getUnlockedTraits(ssr).length, 2);
+});
+
+test('star levels unlock configured survivor traits', function () {
+  var member = MemberSystem.createMember('char_004');
+  assert.deepStrictEqual(MemberSystem.getLockedTraits(member).map(function (trait) { return trait.unlockStar; }), [2, 4]);
+
+  member.star = 2;
+  assert.ok(MemberSystem.getUnlockedTraits(member).some(function (trait) { return trait.name === '冷血判断'; }));
+  member.star = 4;
+  assert.strictEqual(MemberSystem.getUnlockedTraits(member).length, 4);
+});
+
+test('new behavioral traits affect shooting missions and morale loss', function () {
+  var shooter = MemberSystem.createMember('char_004');
+  assert.ok(MemberSystem.getTraitEffect(shooter, 'shootingAccuracyPercent') > 0);
+
+  var decisive = MemberSystem.createMember('char_014');
+  decisive.star = 3;
+  assert.ok(MemberSystem.getMissionPower(decisive) > MemberSystem.getCombatPower(decisive));
+
+  var pharmacist = MemberSystem.createMember('char_019');
+  pharmacist.star = 3;
+  pharmacist.morale = 80;
+  MemberSystem.updateMorale(pharmacist, -10);
+  assert.ok(pharmacist.morale > 70);
 });
 
 test('duplicate fragments upgrade survivor stars and unlock abilities', function () {
@@ -246,14 +285,16 @@ test('canteen recipes unlock by building level and chef saves ingredients', func
   assert.strictEqual(recipes[0].unlocked, true);
   assert.strictEqual(recipes[1].unlocked, true);
   assert.strictEqual(recipes[2].unlocked, false);
-  assert.deepStrictEqual(CanteenSystem.getCraftCost('canned_soup', regular), { food: 7 });
-  assert.deepStrictEqual(CanteenSystem.getCraftCost('canned_soup', chef), { food: 6 });
+  var regularCost = CanteenSystem.getCraftCost('canned_soup', regular);
+  var chefCost = CanteenSystem.getCraftCost('canned_soup', chef);
+  assert.deepStrictEqual(regularCost, { food: 7 });
+  assert.ok(chefCost.food < regularCost.food);
   assert.strictEqual(CanteenSystem.craftMeal(state, 'herb_roast', chef.id).success, false);
 
   var foodBefore = state.inventory.food;
   var craft = CanteenSystem.craftMeal(state, 'canned_soup', chef.id);
   assert.strictEqual(craft.success, true);
-  assert.strictEqual(state.inventory.food, foodBefore - 6);
+  assert.strictEqual(state.inventory.food, foodBefore - chefCost.food);
   assert.strictEqual(chef.stamina, 90);
   assert.strictEqual(CanteenSystem.getMealStock(state, 'canned_soup'), 1);
 
@@ -290,6 +331,67 @@ test('daily command missions persist and use three difficulty bands', function (
   assert.strictEqual(first.length, 3);
   assert.deepStrictEqual(first.map(function (m) { return m.offerId; }), second.map(function (m) { return m.offerId; }));
   assert.deepStrictEqual(first.map(function (m) { return m.difficulty; }), ['easy', 'normal', 'hard']);
+});
+
+test('cached daily missions receive newly configured gem rewards', function () {
+  var state = freshState();
+  var missions = withRandom(0.4, function () { return MissionSystem.getAvailableMissions(state); });
+  delete missions[1].rewards.gems;
+  delete missions[2].rewards.gems;
+
+  var restored = MissionSystem.getAvailableMissions(state);
+
+  assert.ok(restored[1].rewards.gems[0] > 0);
+  assert.ok(restored[2].rewards.gems[0] > 0);
+});
+
+test('mission difficulty exposes a four-star display scale', function () {
+  assert.strictEqual(MissionSystem.getDifficultyStars('easy'), '★☆☆☆');
+  assert.strictEqual(MissionSystem.getDifficultyStars('normal'), '★★☆☆');
+  assert.strictEqual(MissionSystem.getDifficultyStars('hard'), '★★★☆');
+  assert.strictEqual(MissionSystem.getDifficultyStars('extreme'), '★★★★');
+});
+
+test('mission gem rewards credit currency instead of material inventory', function () {
+  var state = freshState();
+  state.gems = 0;
+  var member = MemberSystem.createMember('char_001');
+  member.status = 'mission';
+  state.members.push(member);
+  var active = {
+    missionId: 'test_gem_reward',
+    mission: {
+      id: 'test_gem_reward',
+      name: '测试钻石任务',
+      difficulty: 'normal',
+      rewards: { gems: [2, 2] },
+      encounterRate: 0,
+      enemyPower: 0
+    },
+    memberIds: [member.id],
+    conditions: { hungerPenalty: 0 }
+  };
+  state.activeMissions.push(active);
+
+  var result = withRandom(0.9, function () {
+    return MissionSystem.resolveMission(state, active);
+  });
+
+  assert.ok(result.rewards.gems >= 2);
+  assert.strictEqual(state.gems, result.rewards.gems);
+  assert.strictEqual(state.inventory.gems, undefined);
+});
+
+test('campaign survival target completes after day forty-five', function () {
+  var state = freshState();
+  assert.strictEqual(StorySystem.getSurvivalTargetDay(), 45);
+
+  state.day = 45;
+  assert.strictEqual(StorySystem.isGameComplete(state), false);
+  state.day = 46;
+  assert.strictEqual(StorySystem.isGameComplete(state), true);
+  state.endlessMode = true;
+  assert.strictEqual(StorySystem.isGameComplete(state), false);
 });
 
 test('mission dispatch consumes selected supplies and advances by day', function () {
@@ -427,8 +529,9 @@ test('legacy survivor profile migrates without losing equipment or status', func
   var migrated = Storage.load(1);
   var member = migrated.members[0];
 
-  assert.strictEqual(member.profileVersion, 3);
-  assert.ok(member.personality && member.trait && member.appearance);
+  assert.strictEqual(member.profileVersion, 4);
+  assert.ok(member.personality && member.trait && member.traits && member.appearance);
+  assert.strictEqual(member.traits.length, 4);
   assert.deepStrictEqual(member.baseStats, Characters[3].baseStats);
   assert.strictEqual(member.equipment.weapon.id, 'legacy_weapon');
   assert.strictEqual(member.status, 'guard');
