@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Portrait PNG Export</title>
+  <style>
+    body { margin: 0; padding: 32px; color: #f0ede3; background: #0d100f; font: 16px sans-serif; }
+    main { width: min(720px, 100%); margin: auto; }
+    button, a { display: inline-block; padding: 14px 20px; color: #fff; background: #c9513d; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; text-decoration: none; }
+    button:disabled { opacity: .55; cursor: wait; }
+    a[hidden] { display: none; }
+    canvas { display: block; width: 288px; height: 384px; margin-top: 24px; border: 1px solid #777b74; }
+    #status { color: #c5c3b9; margin-left: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Portrait PNG Export</h1>
+    <button id="export" type="button">Export 30 PNG files</button>
+    <button id="save" type="button" hidden>Save to repository</button>
+    <a id="download" download="portraits.zip" hidden>Download portraits.zip</a>
+    <span id="status">Loading modules...</span>
+    <canvas id="stage" width="768" height="1024"></canvas>
+  </main>
+  <script>
+    (function () {
+      'use strict';
+
+      var stage = document.getElementById('stage');
+      var button = document.getElementById('export');
+      var saveButton = document.getElementById('save');
+      var downloadLink = document.getElementById('download');
+      var status = document.getElementById('status');
+      var modules = {};
+      var Renderer = null;
+      var Characters = null;
+      var PortraitRenderer = null;
+      var currentZip = null;
+
+      window.tap = {
+        createCanvas: function () { return stage; },
+        getSystemInfoSync: function () { return { screenWidth: 768, screenHeight: 1024, pixelRatio: 1 }; }
+      };
+
+      function loadSource(path) {
+        return fetch(path, { cache: 'no-store' }).then(function (response) {
+          if (!response.ok) throw new Error('Failed to load ' + path);
+          return response.text();
+        });
+      }
+
+      function executeModule(source, dependencies) {
+        var module = { exports: {} };
+        var localRequire = function (id) {
+          if (!Object.prototype.hasOwnProperty.call(dependencies, id)) throw new Error('Unknown module: ' + id);
+          return dependencies[id];
+        };
+        new Function('module', 'exports', 'require', source)(module, module.exports, localRequire);
+        return module.exports;
+      }
+
+      function canvasPng() {
+        return new Promise(function (resolve, reject) {
+          stage.toBlob(function (blob) {
+            if (blob) resolve(blob);
+            else reject(new Error('Canvas PNG encoding failed'));
+          }, 'image/png');
+        });
+      }
+
+      var crcTable = (function () {
+        var table = new Uint32Array(256);
+        for (var i = 0; i < 256; i++) {
+          var value = i;
+          for (var bit = 0; bit < 8; bit++) value = (value & 1) ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+          table[i] = value >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(bytes) {
+        var crc = 0xffffffff;
+        for (var i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function makeHeader(size) {
+        return { bytes: new Uint8Array(size), view: null };
+      }
+
+      function buildZip(files) {
+        var encoder = new TextEncoder();
+        var parts = [];
+        var centralParts = [];
+        var offset = 0;
+        var centralSize = 0;
+
+        for (var i = 0; i < files.length; i++) {
+          var name = encoder.encode(files[i].name);
+          var data = files[i].data;
+          var crc = crc32(data);
+          var local = makeHeader(30);
+          local.view = new DataView(local.bytes.buffer);
+          local.view.setUint32(0, 0x04034b50, true);
+          local.view.setUint16(4, 20, true);
+          local.view.setUint16(6, 0, true);
+          local.view.setUint16(8, 0, true);
+          local.view.setUint16(10, 0, true);
+          local.view.setUint16(12, 0x5c21, true);
+          local.view.setUint32(14, crc, true);
+          local.view.setUint32(18, data.length, true);
+          local.view.setUint32(22, data.length, true);
+          local.view.setUint16(26, name.length, true);
+          local.view.setUint16(28, 0, true);
+          parts.push(local.bytes, name, data);
+
+          var central = makeHeader(46);
+          central.view = new DataView(central.bytes.buffer);
+          central.view.setUint32(0, 0x02014b50, true);
+          central.view.setUint16(4, 20, true);
+          central.view.setUint16(6, 20, true);
+          central.view.setUint16(8, 0, true);
+          central.view.setUint16(10, 0, true);
+          central.view.setUint16(12, 0, true);
+          central.view.setUint16(14, 0x5c21, true);
+          central.view.setUint32(16, crc, true);
+          central.view.setUint32(20, data.length, true);
+          central.view.setUint32(24, data.length, true);
+          central.view.setUint16(28, name.length, true);
+          central.view.setUint16(30, 0, true);
+          central.view.setUint16(32, 0, true);
+          central.view.setUint16(34, 0, true);
+          central.view.setUint16(36, 0, true);
+          central.view.setUint32(38, 0, true);
+          central.view.setUint32(42, offset, true);
+          centralParts.push(central.bytes, name);
+          offset += local.bytes.length + name.length + data.length;
+          centralSize += central.bytes.length + name.length;
+        }
+
+        var end = makeHeader(22);
+        end.view = new DataView(end.bytes.buffer);
+        end.view.setUint32(0, 0x06054b50, true);
+        end.view.setUint16(4, 0, true);
+        end.view.setUint16(6, 0, true);
+        end.view.setUint16(8, files.length, true);
+        end.view.setUint16(10, files.length, true);
+        end.view.setUint32(12, centralSize, true);
+        end.view.setUint32(16, offset, true);
+        end.view.setUint16(20, 0, true);
+        return new Blob(parts.concat(centralParts, [end.bytes]), { type: 'application/zip' });
+      }
+
+      function exposeDownload(blob) {
+        if (downloadLink.href) URL.revokeObjectURL(downloadLink.href);
+        downloadLink.href = URL.createObjectURL(blob);
+        downloadLink.hidden = false;
+      }
+
+      function initialize() {
+        return Promise.all([
+          loadSource('../js/core/renderer.js'),
+          loadSource('../js/data/characters.js'),
+          loadSource('../js/ui/portrait-renderer.js')
+        ]).then(function (sources) {
+          Renderer = executeModule(sources[0], {});
+          Characters = executeModule(sources[1], {});
+          PortraitRenderer = executeModule(sources[2], {
+            '../core/renderer': Renderer,
+            '../data/characters': Characters
+          });
+          Renderer.init();
+          PortraitRenderer.draw(Characters[0], 0, 0, 750, 1000, { radius: 0, showRarity: false });
+          status.textContent = 'Ready: ' + Characters.length + ' portraits';
+          button.disabled = false;
+        });
+      }
+
+      button.disabled = true;
+      button.addEventListener('click', function () {
+        button.disabled = true;
+        saveButton.hidden = true;
+        downloadLink.hidden = true;
+        var files = [];
+        var chain = Promise.resolve();
+        Characters.forEach(function (character, index) {
+          chain = chain.then(function () {
+            status.textContent = 'Rendering ' + (index + 1) + '/' + Characters.length;
+            Renderer.clear();
+            PortraitRenderer.draw(character, 0, 0, 750, 1000, { radius: 0, showRarity: false });
+            return canvasPng();
+          }).then(function (blob) {
+            return blob.arrayBuffer();
+          }).then(function (buffer) {
+            files.push({ name: character.id + '.png', data: new Uint8Array(buffer) });
+          });
+        });
+        chain.then(function () {
+          status.textContent = 'Packaging portraits.zip';
+          currentZip = buildZip(files);
+          exposeDownload(currentZip);
+          saveButton.hidden = false;
+          status.textContent = 'Export complete: download is ready';
+          button.disabled = false;
+        }).catch(function (error) {
+          status.textContent = error.message;
+          button.disabled = false;
+          console.error(error);
+        });
+      });
+
+      saveButton.addEventListener('click', function () {
+        if (!currentZip) return;
+        saveButton.disabled = true;
+        status.textContent = 'Sending archive to local receiver...';
+        fetch('http://localhost:8127/portraits.zip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/zip' },
+          body: currentZip
+        }).then(function (response) {
+          if (!response.ok) throw new Error('Local receiver rejected the archive');
+          status.textContent = 'Archive saved to local receiver';
+        }).catch(function (error) {
+          status.textContent = error.message;
+          console.error(error);
+        }).then(function () {
+          saveButton.disabled = false;
+        });
+      });
+
+      initialize().catch(function (error) {
+        status.textContent = error.message;
+        console.error(error);
+      });
+    })();
+  </script>
+</body>
+</html>

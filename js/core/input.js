@@ -2,6 +2,7 @@ let Renderer = null;
 let regions = {};
 let globalTapCallback = null;
 let touchStartInfo = null;
+let activeDragRegion = null;
 
 const TAP_THRESHOLD_MS = 300;
 const TAP_MOVE_TOLERANCE = 20;
@@ -29,12 +30,38 @@ function handleTouchStart(e) {
     y: touch.clientY,
     time: Date.now(),
   };
+
+  const pos = toDesignCoords(touch.clientX, touch.clientY);
+  const keys = Object.keys(regions);
+  for (let i = 0; i < keys.length; i++) {
+    const region = regions[keys[i]];
+    if (!region.drag || !hitTest(pos, region)) continue;
+    activeDragRegion = region;
+    region.callback(pos.x, pos.y, 'start');
+    break;
+  }
+}
+
+function handleTouchMove(e) {
+  if (!activeDragRegion) return;
+  const touch = e.touches[0];
+  if (!touch) return;
+  const pos = toDesignCoords(touch.clientX, touch.clientY);
+  activeDragRegion.callback(pos.x, pos.y, 'move');
 }
 
 function handleTouchEnd(e) {
   if (!touchStartInfo) return;
   const touch = e.changedTouches[0];
   if (!touch) return;
+
+  if (activeDragRegion) {
+    const pos = toDesignCoords(touch.clientX, touch.clientY);
+    activeDragRegion.callback(pos.x, pos.y, 'end');
+    activeDragRegion = null;
+    touchStartInfo = null;
+    return;
+  }
 
   const elapsed = Date.now() - touchStartInfo.time;
   const dx = touch.clientX - touchStartInfo.x;
@@ -60,6 +87,8 @@ function handleTouchEnd(e) {
     }
     // If dialog overlay is active, block all other input
     if (regions['dialog_overlay']) {
+      var overlay = regions['dialog_overlay'];
+      if (typeof overlay.callback === 'function') overlay.callback(pos);
       touchStartInfo = null;
       return;
     }
@@ -84,11 +113,17 @@ function handleTouchEnd(e) {
 function init() {
   Renderer = require('./renderer');
   tap.onTouchStart(handleTouchStart);
+  tap.onTouchMove(handleTouchMove);
   tap.onTouchEnd(handleTouchEnd);
+  tap.onTouchCancel(handleTouchEnd);
 }
 
 function addTouchRegion(id, x, y, w, h, callback) {
   regions[id] = { x: x, y: y, w: w, h: h, callback: callback };
+}
+
+function addDragRegion(id, x, y, w, h, callback) {
+  regions[id] = { x: x, y: y, w: w, h: h, callback: callback, drag: true };
 }
 
 function removeTouchRegion(id) {
@@ -97,6 +132,7 @@ function removeTouchRegion(id) {
 
 function clearAllRegions() {
   regions = {};
+  activeDragRegion = null;
 }
 
 function onTap(callback) {
@@ -110,6 +146,7 @@ function offTap() {
 module.exports = {
   init: init,
   addTouchRegion: addTouchRegion,
+  addDragRegion: addDragRegion,
   removeTouchRegion: removeTouchRegion,
   clearAllRegions: clearAllRegions,
   onTap: onTap,

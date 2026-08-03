@@ -65,15 +65,15 @@ module.exports = {
   },
 
   canteen: {
-    name: '食堂', emoji: '🍲', desc: '管理食物与烹饪',
+    name: '食堂', emoji: '🍲', desc: '制作餐食并组织全员用餐',
     category: 'logistics',
     unlockDay: 0,
     levels: [
       null,
-      { desc: '用餐恢复15体力，战力+5%，士气+3', mealStamina: 15, mealPower: 0.05, mealMorale: 3, cost: null },
-      { desc: '用餐恢复25体力，战力+8%，士气+5', mealStamina: 25, mealPower: 0.08, mealMorale: 5, cost: { wood: 15 } },
-      { desc: '用餐恢复35体力，战力+12%，士气+8', mealStamina: 35, mealPower: 0.12, mealMorale: 8, cost: { steel: 20 } },
-      { desc: '宴会恢复50体力，战力+18%，士气+12', mealStamina: 50, mealPower: 0.18, mealMorale: 12, cost: { steel: 30 } }
+      { desc: '可制作粗粮杂烩', recipeCount: 1, recipeName: '粗粮杂烩', mealTier: 1, cost: null },
+      { desc: '解锁罐头浓汤', recipeCount: 2, recipeName: '罐头浓汤', mealTier: 2, cost: { wood: 15 } },
+      { desc: '解锁药草炖肉', recipeCount: 3, recipeName: '药草炖肉', mealTier: 3, cost: { steel: 20 } },
+      { desc: '解锁营地庆功宴', recipeCount: 4, recipeName: '营地庆功宴', mealTier: 4, cost: { steel: 30 } }
     ]
   },
 

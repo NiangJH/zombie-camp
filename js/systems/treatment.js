@@ -18,6 +18,16 @@ function getMember(gameState, memberId) {
   return null;
 }
 
+function getHealSpeedBonus(gameState) {
+  var members = gameState.members || [];
+  var best = 0;
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].status === 'mission') continue;
+    best = Math.max(best, MemberSystem.getTraitEffect(members[i], 'healSpeedPercent'));
+  }
+  return best;
+}
+
 var TreatmentSystem = {
   getCapacity: function (gameState) {
     var building = getBuilding(gameState);
@@ -66,6 +76,7 @@ var TreatmentSystem = {
 
     var patientIds = this.getPatients(gameState).slice();
     var logs = [];
+    var healRate = 1 + getHealSpeedBonus(gameState) / 100;
     for (var i = 0; i < patientIds.length; i++) {
       var member = getMember(gameState, patientIds[i]);
       if (!member || !member.injury) continue;
@@ -74,7 +85,7 @@ var TreatmentSystem = {
         continue;
       }
 
-      member.healProgress = (member.healProgress || 0) + data.healSpeedMod;
+      member.healProgress = (member.healProgress || 0) + data.healSpeedMod * healRate;
       var required = REQUIRED_PROGRESS[member.injury] || 1;
       if (member.healProgress >= required) {
         MemberSystem.healMember(member);

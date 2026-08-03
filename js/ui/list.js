@@ -27,7 +27,7 @@ var List = {
     var dragThreshold = 8;
     var wasDrag = false;
 
-    Input.addTouchRegion(dragId, x, y, w, h, function(touchX, touchY, phase) {
+    Input.addDragRegion(dragId, x, y, w, h, function(touchX, touchY, phase) {
       if (phase === 'start') {
         touchStartY = touchY;
         touchStartScroll = scrollY;
@@ -91,6 +91,12 @@ var List = {
       render: function() {
         Renderer.drawRoundRect(x, y, w, h, 4, 'rgba(0,0,0,0.3)', null);
 
+        var ctx = Renderer.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(Renderer.s(x), Renderer.s(y), Renderer.s(w), Renderer.s(h));
+        ctx.clip();
+
         var startIdx = Math.floor(scrollY / itemHeight);
         var endIdx = Math.min(items.length - 1, Math.ceil((scrollY + h) / itemHeight));
 
@@ -99,6 +105,8 @@ var List = {
           if (itemY + itemHeight < y || itemY > y + h) continue;
           renderItem(items[i], i, x, itemY, w, itemHeight);
         }
+
+        ctx.restore();
 
         if (items.length * itemHeight > h) {
           var totalHeight = items.length * itemHeight;

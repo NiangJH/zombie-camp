@@ -6,7 +6,9 @@ var NightEventSystem = require('../systems/night-event');
 var NightScene = require('./night-scene');
 var StorySystem = require('../systems/story');
 var UI = require('../ui/ui-manager');
+var List = require('../ui/list');
 var MemberSystem = require('../systems/member');
+var StarSystem = require('../systems/star');
 var AvatarLoader = require('../core/avatar-loader');
 var Characters = require('../data/characters');
 var BuildingSystem = require('../systems/building');
@@ -21,6 +23,7 @@ var CanteenSystem = require('../systems/canteen');
 var WorkshopSystem = require('../systems/workshop');
 var EconomySystem = require('../systems/economy');
 var SalvageSystem = require('../systems/salvage');
+var InventorySystem = require('../systems/inventory');
 var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
@@ -87,7 +90,7 @@ var MEMBER_STATUS_NAMES = {
 var INJURY_NAMES = { light: '轻伤', heavy: '重伤', infected: '感染' };
 var EQUIPMENT_BONUS_NAMES = { atk: '攻击', def: '防御', hp: '生命' };
 var MATERIAL_NAMES = {
-  wood: '木材', steel: '钢铁', cloth: '布料', food: '食物',
+  wood: '木材', steel: '钢铁', cloth: '布料', food: '基础食材',
   medkit: '医疗包', electronics: '电子元件',
   lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币'
 };
@@ -95,10 +98,9 @@ var MATERIAL_NAMES = {
 function drawRoundedImageCover(image, x, y, w, h, radius) {
   if (!image) return false;
   var ctx = Renderer.ctx;
-  if (!ctx) return false;
   var iw = image.width || 0;
   var ih = image.height || 0;
-  if (!iw || !ih) return false;
+  if (!ctx || !iw || !ih) return false;
 
   var srcX = 0;
   var srcY = 0;
@@ -119,7 +121,6 @@ function drawRoundedImageCover(image, x, y, w, h, radius) {
   var sw = Renderer.s(w);
   var sh = Renderer.s(h);
   var sr = Renderer.s(radius || 0);
-
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(sx + sr, sy);
@@ -138,11 +139,22 @@ function drawRoundedImageCover(image, x, y, w, h, radius) {
   return true;
 }
 
+function drawCharacterPortrait(subject, x, y, w, h, radius) {
+  var charId = subject && (subject.charId || subject.id);
+  var image = AvatarLoader.load(charId);
+  if (drawRoundedImageCover(image, x, y, w, h, radius)) return;
+  Renderer.fillGradientRect(x, y, w, h, COLORS.surfaceRaised, COLORS.bgDeep);
+  Renderer.drawRoundRect(x, y, w, h, radius || 0, null, RARITY_BG[subject && subject.rarity] || COLORS.grayMid);
+}
+
 function create(gameState) {
   var state = gameState;
   var gachaOverlayRender = null;
   var gachaOverlayActive = false;
   var gachaRevealState = null;
+  var teamList = null;
+  var starOverlayRender = null;
+  var starOverlayState = null;
 
   // Pre-computed grid slot rects
   var slotWidth = (DW - GRID_PAD_X * 2 - GRID_GAP_X * (GRID_COLS - 1)) / GRID_COLS;
@@ -188,6 +200,7 @@ function create(gameState) {
         gachaRevealState.phase = 'reveal';
       }
     }
+    if (teamOverlayActive && teamList) teamList.update(dt || 0);
     UI.update(dt);
   }
 
@@ -202,6 +215,9 @@ function create(gameState) {
     renderNavBar();
     if (teamOverlayActive && teamOverlayRender) {
       teamOverlayRender();
+    }
+    if (starOverlayState && starOverlayRender) {
+      starOverlayRender();
     }
     if (gachaOverlayActive && gachaOverlayRender) {
       gachaOverlayRender();
@@ -240,7 +256,7 @@ function create(gameState) {
 
   function renderResourceBar() {
     var resources = [
-      { key: 'food', label: '食物', value: state.inventory && state.inventory.food || 0, color: '#9b9b65' },
+      { key: 'food', label: '食材', value: state.inventory && state.inventory.food || 0, color: '#9b9b65' },
       { key: 'wood', label: '木材', value: state.inventory && state.inventory.wood || 0, color: '#aa7958' },
       { key: 'steel', label: '钢铁', value: state.inventory && state.inventory.steel || 0, color: '#8b9894' },
       { key: 'medkit', label: '医疗', value: state.inventory && state.inventory.medkit || 0, color: '#b96759' }
@@ -362,7 +378,11 @@ function create(gameState) {
     }
     if (key === 'canteen') {
       var ate = state.lastMealDay === (state.day || 1);
-      return { primary: (state.inventory && state.inventory.food || 0) + ' 份食物', secondary: ate ? '今日已完成用餐' : '今日尚未用餐', attention: !ate };
+      return {
+        primary: CanteenSystem.getTotalMealStock(state) + ' 份餐食已备',
+        secondary: ate ? '今日已完成用餐' : '食材 ' + (state.inventory && state.inventory.food || 0) + ' · 等待开餐',
+        attention: !ate
+      };
     }
     if (key === 'workshop') {
       return { primary: WorkshopSystem.getBlueprints(state).length + ' 张图纸可用', secondary: (state.equipmentBag || []).length + ' 件装备待分配', attention: (state.equipmentBag || []).length > 0 };
@@ -490,9 +510,12 @@ function create(gameState) {
       }});
       buttons.push({ text: '十连(90💎)', callback: function () { handleGachaPull(10); } });
     } else if (key === 'canteen') {
-      lines.push('库存食物: ' + (state.inventory && state.inventory.food || 0));
+      lines.push('基础食材: ' + (state.inventory && state.inventory.food || 0));
+      lines.push('已制作餐食: ' + CanteenSystem.getTotalMealStock(state) + '份');
+      lines.push('当前解锁菜谱: ' + (levelData.recipeCount || 1) + '/4');
       lines.push(state.lastMealDay === (state.day || 1) ? '今日已用餐' : '今日尚未用餐');
-      buttons.push({ text: '集体用餐', callback: function () { handleMeal(); } });
+      buttons.push({ text: '制作餐食', callback: function () { handleMealCraft(); } });
+      buttons.push({ text: '选择用餐', callback: function () { handleMealServe(); } });
     } else if (key === 'tower') {
       var guards = DefenseSystem.getGuards(state).length;
       lines.push('守卫: ' + guards + ' / ' + DefenseSystem.getGuardCapacity(state));
@@ -557,8 +580,8 @@ function create(gameState) {
     }
     if (key === 'canteen') {
       return [
-        '用餐体力: +' + levelData.mealStamina + ' · 士气: +' + levelData.mealMorale,
-        '临时战力: +' + Math.round(levelData.mealPower * 100) + '%'
+        '可制作菜品: ' + levelData.recipeCount + '种',
+        '最高菜品等级: Lv.' + levelData.mealTier + ' · ' + levelData.recipeName
       ];
     }
     if (key === 'workshop') {
@@ -616,9 +639,9 @@ function create(gameState) {
     }
     if (key === 'canteen') {
       return [
-        { label: '用餐体力', current: '+' + current.mealStamina, next: '+' + next.mealStamina },
-        { label: '临时战力', current: '+' + Math.round(current.mealPower * 100) + '%', next: '+' + Math.round(next.mealPower * 100) + '%' },
-        { label: '用餐士气', current: '+' + current.mealMorale, next: '+' + next.mealMorale }
+        { label: '可制作菜品', current: current.recipeCount + '种', next: next.recipeCount + '种' },
+        { label: '最高菜品等级', current: 'Lv.' + current.mealTier, next: 'Lv.' + next.mealTier },
+        { label: '解锁新菜谱', current: '-', next: next.recipeName }
       ];
     }
     if (key === 'workshop') {
@@ -798,21 +821,21 @@ function create(gameState) {
   function getMemberCard(member) {
     var status = MEMBER_STATUS_NAMES[member.status || 'idle'] || member.status || '空闲';
     var specialty = SPECIALTY_NAMES[member.specialty] || member.specialty || '无';
-    var equipment = member.equipment || {};
-    var weapon = equipment.weapon ? equipment.weapon.name : '无';
-    var armor = equipment.armor ? equipment.armor.name : '无';
+    var trait = MemberSystem.getTrait(member);
     if (member.injury) status += ' · ' + (INJURY_NAMES[member.injury] || member.injury);
     return {
       id: member.id,
       value: member,
+      avatarId: member.charId || member.id,
       title: member.name,
       badge: member.rarity || 'N',
       badgeColor: RARITY_BG[member.rarity] || RARITY_BG.N,
-      subtitle: status + ' · ' + specialty,
+      subtitle: member.personality || '沉着务实',
       lines: [
-        '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0),
-        '战力 ' + MemberSystem.getCombatPower(member, state),
-        '装备 ' + weapon + ' / ' + armor
+        status + ' · ' + specialty + '专精',
+        '特质 ' + (trait ? trait.name : '无'),
+        '生命 ' + MemberSystem.getCurrentHealth(member, state) + '/' + MemberSystem.getMaxHealth(member, state) + '  战力 ' + MemberSystem.getCombatPower(member, state),
+        '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0)
       ]
     };
   }
@@ -888,6 +911,8 @@ function create(gameState) {
       multiple: true,
       minSelect: 0,
       maxSelect: DefenseSystem.getGuardCapacity(state),
+      showAvatar: true,
+      cardHeight: 238,
       confirmText: '保存驻防',
       onConfirm: function (selected) {
         var nextIds = [];
@@ -908,13 +933,185 @@ function create(gameState) {
     });
   }
 
-  function handleMeal() {
-    var result = CanteenSystem.serveMeal(state);
-    if (result.success) Storage.save(state);
-    var message = result.success
-      ? result.diners + '名成员完成用餐，消耗' + result.food + '份食物。\n体力、士气和战斗力获得临时提升。'
-      : result.reason;
-    UI.showDialog({ title: '营地食堂', message: message, buttons: [{ text: '确定' }] });
+  function getMealEffectLines(recipe) {
+    var lines = [
+      '全员体力 +' + recipe.stamina + ' · 士气 +' + recipe.morale,
+      '临时战力 +' + Math.round(recipe.power * 100) + '%'
+    ];
+    if (recipe.healthPercent > 0) lines.push('恢复最大生命 ' + recipe.healthPercent + '%');
+    else lines.push('不提供生命恢复');
+    return lines;
+  }
+
+  function getMealRecipeCards(mode) {
+    var entries = CanteenSystem.getRecipes(state);
+    var cooks = CanteenSystem.getEligibleCooks(state);
+    var cards = [];
+    var colors = [COLORS.grayMid, '#6f9191', '#7b9b75', COLORS.amber];
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var recipe = entry.recipe;
+      var disabled = !entry.unlocked;
+      var disabledReason = disabled ? '食堂达到 Lv.' + recipe.level + ' 后解锁' : '';
+      var subtitle = disabled ? '尚未解锁' : '库存 ' + entry.stock + ' 份';
+      var lines = getMealEffectLines(recipe);
+      if (mode === 'craft' && entry.unlocked) {
+        var bestCost = recipe.cost;
+        var canCraft = false;
+        if (cooks.length > 0) {
+          bestCost = CanteenSystem.getCraftCost(recipe, cooks[0]);
+          for (var c = 0; c < cooks.length; c++) {
+            if (CanteenSystem.canCraft(state, recipe.id, cooks[c].id).success) {
+              canCraft = true;
+              break;
+            }
+          }
+        }
+        lines.unshift('基础消耗 ' + formatCost(recipe.cost) + (formatCost(bestCost) !== formatCost(recipe.cost) ? ' · 最低 ' + formatCost(bestCost) : ''));
+        if (!canCraft) {
+          disabled = true;
+          disabledReason = cooks.length === 0 ? '当前没有可烹饪的成员' : '基础食材不足';
+        }
+      } else if (mode === 'serve' && entry.unlocked) {
+        if (entry.stock < 1) {
+          disabled = true;
+          disabledReason = '该餐食尚未制作，请先前往制作';
+        }
+      }
+      cards.push({
+        id: recipe.id,
+        value: recipe,
+        title: recipe.name,
+        badge: 'L' + recipe.level,
+        badgeColor: colors[recipe.level - 1],
+        subtitle: subtitle,
+        lines: lines,
+        disabled: disabled,
+        disabledReason: disabledReason,
+        warning: disabled
+      });
+    }
+    return cards;
+  }
+
+  function handleMealCraft() {
+    var cooks = CanteenSystem.getEligibleCooks(state);
+    if (cooks.length === 0) {
+      UI.showDialog({
+        title: '制作餐食',
+        message: '当前没有可烹饪的成员。\n制作人需要处于空闲状态且至少拥有10点体力。',
+        buttons: [{ text: '确定' }]
+      });
+      return;
+    }
+    UI.showSelectionPanel({
+      title: '选择要制作的菜品',
+      items: getMealRecipeCards('craft'),
+      multiple: false,
+      cardHeight: 224,
+      confirmText: '选择厨师',
+      notice: '高等级食堂会解锁更强的菜品。烹饪专精可降低食材消耗。',
+      onConfirm: function (selected) {
+        showCookSelection(selected[0].value);
+      }
+    });
+  }
+
+  function showCookSelection(recipe) {
+    var cooks = CanteenSystem.getEligibleCooks(state);
+    var items = [];
+    var baseFood = recipe.cost.food || 0;
+    for (var i = 0; i < cooks.length; i++) {
+      var cook = cooks[i];
+      var savePercent = CanteenSystem.getCookSavePercent(cook);
+      var cost = CanteenSystem.getCraftCost(recipe, cook);
+      var check = CanteenSystem.canCraft(state, recipe.id, cook.id);
+      items.push({
+        id: cook.id,
+        value: cook,
+        avatarId: cook.charId || cook.id,
+        title: cook.name,
+        badge: cook.rarity || 'N',
+        badgeColor: RARITY_BG[cook.rarity] || RARITY_BG.N,
+        subtitle: savePercent > 0 ? '烹饪专精 · 食材消耗 -' + savePercent + '%' : '普通烹饪',
+        lines: [
+          '制作 ' + recipe.name,
+          '食材消耗 ' + baseFood + (cost.food !== baseFood ? ' → ' + cost.food : ''),
+          '制作消耗体力 ' + CanteenSystem.getRules().cookStaminaCost
+        ],
+        disabled: !check.success,
+        disabledReason: check.reason,
+        warning: !check.success
+      });
+    }
+    UI.showSelectionPanel({
+      title: recipe.name + ' · 选择制作人',
+      items: items,
+      multiple: false,
+      showAvatar: true,
+      cardHeight: 238,
+      confirmText: '开始制作',
+      onCancel: handleMealCraft,
+      onConfirm: function (selected) {
+        var result = CanteenSystem.craftMeal(state, recipe.id, selected[0].value.id);
+        if (!result.success) {
+          UI.showDialog({
+            title: '制作失败',
+            message: result.reason,
+            buttons: [{ text: '返回', callback: handleMealCraft }]
+          });
+          return;
+        }
+        Storage.save(state);
+        var originalCost = recipe.cost.food || 0;
+        var actualCost = result.cost.food || 0;
+        var costText = actualCost + '份基础食材';
+        if (actualCost < originalCost) costText += '（节省' + (originalCost - actualCost) + '份）';
+        UI.showDialog({
+          title: recipe.name + '制作完成',
+          message: result.cook.name + '完成了烹饪。\n消耗' + costText + '，体力 -' + result.staminaCost + '。\n当前库存: ' + result.stock + '份',
+          buttons: [
+            { text: '继续制作', callback: handleMealCraft },
+            { text: '去用餐', callback: handleMealServe },
+            { text: '关闭' }
+          ]
+        });
+      }
+    });
+  }
+
+  function handleMealServe() {
+    if (state.lastMealDay === (state.day || 1)) {
+      var lastRecipe = CanteenSystem.getRecipe(state.lastMealRecipeId);
+      UI.showDialog({
+        title: '今日已经用餐',
+        message: lastRecipe ? '今天已享用过「' + lastRecipe.name + '」。\n餐食增益将持续到入夜结算。' : '今天已经组织过集体用餐。',
+        buttons: [{ text: '确定' }]
+      });
+      return;
+    }
+    UI.showSelectionPanel({
+      title: '选择今日餐食',
+      items: getMealRecipeCards('serve'),
+      multiple: false,
+      cardHeight: 218,
+      confirmText: '全员开餐',
+      notice: '一次用餐消耗1份已制作餐食，所有在营成员获得对应加成。',
+      onConfirm: function (selected) {
+        var result = CanteenSystem.serveMeal(state, selected[0].value.id);
+        if (result.success) Storage.save(state);
+        if (!result.success) {
+          UI.showDialog({ title: '无法用餐', message: result.reason, buttons: [{ text: '确定' }] });
+          return;
+        }
+        var recipe = result.recipe;
+        var message = result.diners + '名在营成员享用了「' + recipe.name + '」。\n' +
+          '全员体力 +' + recipe.stamina + '，士气 +' + (recipe.morale + result.moraleBonus) + '，战力 +' + Math.round(recipe.power * 100) + '%。';
+        if (recipe.healthPercent > 0) message += '\n共恢复生命 ' + result.recoveredHealth + ' 点。';
+        message += '\n剩余库存: ' + result.stock + '份';
+        UI.showDialog({ title: '集体用餐完成', message: message, buttons: [{ text: '确定' }] });
+      }
+    });
   }
 
   function handleWorkshop(index) {
@@ -926,6 +1123,7 @@ function create(gameState) {
     var items = [];
     for (var i = 0; i < blueprints.length; i++) {
       var canCraft = WorkshopSystem.canCraft(state, blueprints[i].id);
+      var inventoryText = formatOwnedCost(blueprints[i].cost);
       items.push({
         id: blueprints[i].id,
         value: blueprints[i],
@@ -933,9 +1131,13 @@ function create(gameState) {
         badge: 'Lv.' + blueprints[i].workshopLevel,
         badgeColor: Renderer.COLORS.militaryGreen,
         subtitle: canCraft ? '材料充足' : '材料不足',
-        lines: ['消耗 ' + formatCost(blueprints[i].cost)],
+        lines: [
+          '需求 ' + formatCost(blueprints[i].cost),
+          '库存 ' + inventoryText
+        ],
         disabled: !canCraft,
-        disabledReason: '制造材料不足'
+        warning: !canCraft,
+        disabledReason: '无法制造：' + formatMissingCost(blueprints[i].cost)
       });
     }
     UI.showSelectionPanel({
@@ -1088,37 +1290,34 @@ function create(gameState) {
   }
 
   function showSupplySelect(mission, memberIds) {
-    var plans = MissionSystem.getSupplyPlans();
-    var items = [];
-    for (var i = 0; i < plans.length; i++) {
-      items.push({
-        id: plans[i].id,
-        value: plans[i],
-        title: plans[i].name + '补给',
-        badge: '🎒',
-        badgeColor: Renderer.COLORS.militaryGreen,
-        subtitle: '消耗 ' + formatCost(plans[i].costs),
-        lines: [
-          '战力加成 ' + Math.round((plans[i].powerBonus || 0) * 100) + '%',
-          '危险降低 ' + Math.round((plans[i].encounterReduction || 0) * 100) + '%'
-        ]
-      });
-    }
-    UI.showSelectionPanel({
+    var recommendation = MissionSystem.getSupplyRecommendation(mission, memberIds.length);
+    var inventory = state.inventory || {};
+    UI.showSupplyPanel({
       title: '任务补给',
-      items: items,
-      columns: 1,
-      pageSize: 3,
-      cardHeight: 250,
-      confirmText: '确认派遣',
-      onConfirm: function (selected) {
-        doDispatch(mission, memberIds, selected[0].id);
+      subtitle: mission.name + ' · ' + mission.durationDays + '天 · ' + memberIds.length + '人',
+      resources: [
+        {
+          key: 'food', label: '任务口粮', owned: inventory.food || 0, max: inventory.food || 0,
+          recommended: recommendation.food, color: '#9b9b65'
+        },
+        {
+          key: 'medkit', label: '医疗包', owned: inventory.medkit || 0, max: inventory.medkit || 0,
+          recommended: recommendation.medkit, color: COLORS.danger
+        }
+      ],
+      getRisk: function (values) {
+        var risk = MissionSystem.getSupplyRisk(state, mission, memberIds, values);
+        risk.color = risk.score === 0 ? COLORS.success : (risk.score >= 5 ? COLORS.danger : COLORS.amber);
+        return risk;
+      },
+      onConfirm: function (supplies) {
+        doDispatch(mission, memberIds, supplies);
       }
     });
   }
 
-  function doDispatch(mission, memberIds, supplyPlanId) {
-    var result = MissionSystem.dispatch(state, mission.offerId || mission.id, memberIds, supplyPlanId);
+  function doDispatch(mission, memberIds, supplies) {
+    var result = MissionSystem.dispatch(state, mission.offerId || mission.id, memberIds, supplies);
     if (result && result.success) {
       Storage.save(state);
       var names = [];
@@ -1132,7 +1331,7 @@ function create(gameState) {
       }
       UI.showDialog({
         title: '派遣成功',
-        message: names.join('、') + ' 已出发执行\n' + mission.name + '！\n预计耗时: ' + mission.durationDays + '天',
+        message: names.join('、') + ' 已出发执行\n' + mission.name + '！\n预计耗时: ' + mission.durationDays + '天\n携带口粮: ' + (supplies.food || 0) + ' · 医疗包: ' + (supplies.medkit || 0),
         buttons: [{ text: '确定' }]
       });
     } else {
@@ -1236,14 +1435,36 @@ function create(gameState) {
   function showGachaResults(results, index) {
     var current = index || 0;
     var isLast = current >= results.length - 1;
-    var label = isLast ? '完成' : '下一个 ' + (current + 1) + '/' + results.length;
     showGachaReveal(results[current], function () {
-      if (!isLast) showGachaResults(results, current + 1);
-    }, label);
+      if (isLast && results.length > 1) showGachaSummary(results);
+      else if (!isLast) showGachaResults(results, current + 1);
+    }, {
+      index: current,
+      total: results.length,
+      actionLabel: isLast ? (results.length > 1 ? '查看招募记录' : '收下幸存者') : '接收下一频段'
+    });
   }
 
-  function showGachaReveal(result, onClose, actionLabel) {
+  function findMemberByCharId(charId) {
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i++) {
+      if ((members[i].charId || members[i].id) === charId) return members[i];
+    }
+    return null;
+  }
+
+  function drawSignalProgress(x, y, w, index, total, color) {
+    var gap = 6;
+    var segmentW = (w - gap * (total - 1)) / total;
+    for (var i = 0; i < total; i++) {
+      var fill = i < index ? COLORS.success : (i === index ? color : 'rgba(255,255,255,0.12)');
+      Renderer.drawRoundRect(x + i * (segmentW + gap), y, segmentW, 8, 4, fill, null);
+    }
+  }
+
+  function showGachaReveal(result, onClose, meta) {
     closeTeamOverlay();
+    closeStarOverlay();
     closeGachaOverlay();
 
     var charId = result.charId || result.id;
@@ -1254,8 +1475,11 @@ function create(gameState) {
     var age = result.age || (source && source.age) || 25;
     var specialty = result.specialty || (source && source.specialty) || '';
     var baseStats = result.baseStats || (source && source.baseStats) || { atk: 0, def: 0, hp: 0 };
+    var personality = result.personality || (source && source.personality) || '沉着务实';
+    var trait = result.trait || (source && source.trait) || null;
     var fakeMember = {
       baseStats: baseStats,
+      trait: trait,
       equipment: { weapon: null, armor: null }
     };
     var power = MemberSystem.getCombatPower(fakeMember);
@@ -1268,36 +1492,55 @@ function create(gameState) {
       desc: desc,
       age: age,
       specialty: specialty,
+      personality: personality,
+      trait: trait,
+      source: source || result,
       baseStats: baseStats,
       power: power,
       duplicate: !!result.duplicate,
       capacityFull: !!result.capacityFull,
       fragments: result.fragments || 0,
+      totalFragments: result.totalFragments || (state.fragments && state.fragments[charId]) || 0,
       charId: charId,
-      actionLabel: actionLabel || '收下'
+      index: meta && meta.index || 0,
+      total: meta && meta.total || 1,
+      actionLabel: meta && meta.actionLabel || '收下'
     };
 
-    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, function() {});
-    Input.addTouchRegion('dialog_btn_gacha_ok', DW / 2 - 80, Renderer.designHeight - 220, 160, 64, function() {
+    var panelX = 24;
+    var panelY = 76;
+    var panelW = 702;
+    var panelH = 1172;
+    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeGachaOverlay);
+    Input.addTouchRegion('dialog_btn_gacha_ok', panelX + 38, panelY + panelH - 90, panelW - 76, 64, function() {
       if (!gachaRevealState || gachaRevealState.phase !== 'reveal') return;
       closeGachaOverlay();
       if (onClose) onClose();
     });
+    Input.addTouchRegion('dialog_btn_gacha_close', panelX + panelW - 66, panelY + 12, 52, 52, closeGachaOverlay);
+    Input.addTouchRegion('dialog_btn_gacha_panel', panelX, panelY, panelW, panelH, function() {});
 
     gachaOverlayRender = function() {
       if (!gachaRevealState) return;
       var cx = DW / 2;
-      var panelW = 660;
-      var panelH = 980;
-      var panelX = (DW - panelW) / 2;
-      var panelY = 160;
       var rarityColor = RARITY_BG[gachaRevealState.rarity] || '#555555';
 
       Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.78)');
-      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 16, COLORS.bgDeep, rarityColor);
-      Renderer.drawText('📡 电台招募', cx, panelY + 28, {
-        fontSize: 30, color: COLORS.white, align: 'center', bold: true
+      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, 'rgba(18,24,22,0.99)', rarityColor);
+      Renderer.fillRect(panelX, panelY, 7, panelH, rarityColor);
+      Renderer.drawText('RADIO CONTACT', panelX + 28, panelY + 20, {
+        fontSize: 14, color: rarityColor, bold: true
       });
+      Renderer.drawText('幸存者信号已锁定', panelX + 28, panelY + 45, {
+        fontSize: 27, color: COLORS.white, bold: true
+      });
+      Renderer.drawText(('0' + (gachaRevealState.index + 1)).slice(-2) + ' / ' + ('0' + gachaRevealState.total).slice(-2), panelX + panelW - 86, panelY + 74, {
+        fontSize: 16, color: COLORS.grayLight, align: 'right', bold: true
+      });
+      drawSignalProgress(panelX + 28, panelY + 100, panelW - 56, gachaRevealState.index, gachaRevealState.total, rarityColor);
+      Renderer.drawRoundRect(panelX + panelW - 66, panelY + 12, 52, 52, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.16)');
+      Renderer.drawLine([{ x: panelX + panelW - 50, y: panelY + 28 }, { x: panelX + panelW - 30, y: panelY + 48 }], COLORS.grayLight, 3);
+      Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
 
       if (gachaRevealState.phase === 'rolling') {
         var t = gachaRevealState.elapsed || 0;
@@ -1306,72 +1549,149 @@ function create(gameState) {
         for (var i = 0; i < n; i++) dots += ' .';
         var pulse = 0.5 + 0.5 * Math.sin(t * 10);
         var alpha = 0.35 + pulse * 0.35;
-        var radarY = panelY + 180;
+        var radarY = panelY + 260;
         var radarSize = 260;
         Renderer.drawRoundRect(cx - radarSize / 2, radarY, radarSize, radarSize, 130, 'rgba(74,124,89,' + alpha + ')', rarityColor);
         Renderer.drawRoundRect(cx - 86, radarY + 86, 172, 172, 86, 'rgba(22,33,62,0.95)', 'rgba(255,255,255,0.35)');
-        Renderer.drawText('信号搜索中' + dots, cx, panelY + 500, {
+        Renderer.drawText('解析频段中' + dots, cx, panelY + 610, {
           fontSize: 30, color: COLORS.amber, align: 'center', bold: true
         });
-        Renderer.drawText('正在锁定幸存者频段', cx, panelY + 560, {
+        Renderer.drawText('识别身份与生命体征', cx, panelY + 666, {
           fontSize: 22, color: COLORS.grayLight, align: 'center'
         });
         return;
       }
 
-      var avatarX = cx - 130;
-      var avatarY = panelY + 90;
-      var avatarW = 260;
-      var avatarH = 300;
-      Renderer.drawRoundRect(avatarX, avatarY, avatarW, avatarH, 12, rarityColor, null);
-      var avatar = AvatarLoader.load(gachaRevealState.charId);
-      var hasAvatar = drawRoundedImageCover(avatar, avatarX + 6, avatarY + 6, avatarW - 12, avatarH - 12, 10);
-      if (!hasAvatar) {
-        Renderer.drawText(gachaRevealState.rarity, cx, avatarY + 120, {
-          fontSize: 74, color: '#fff', align: 'center', baseline: 'middle', bold: true
+      var avatarX = panelX + 28;
+      var avatarY = panelY + 138;
+      var avatarW = 286;
+      var avatarH = 374;
+      drawCharacterPortrait(gachaRevealState.source, avatarX, avatarY, avatarW, avatarH, 8);
+      Renderer.fillRect(avatarX, avatarY + avatarH - 42, avatarW, 42, 'rgba(0,0,0,0.74)');
+      Renderer.drawText(gachaRevealState.rarity + '  CONTACT', avatarX + 14, avatarY + avatarH - 31, {
+        fontSize: 18, color: rarityColor, bold: true
+      });
+
+      var infoX = panelX + 340;
+      Renderer.drawText(gachaRevealState.name, infoX, panelY + 155, {
+        fontSize: 38, color: COLORS.white, bold: true, maxWidth: 320
+      });
+      var revealMember = findMemberByCharId(gachaRevealState.charId) || { star: 1 };
+      Renderer.drawText(StarSystem.getStarsText(revealMember), infoX, panelY + 208, {
+        fontSize: 25, color: COLORS.amber, bold: true
+      });
+      Renderer.drawText(gachaRevealState.age + '岁 · ' + (SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || '无') + '专精', infoX, panelY + 252, {
+        fontSize: 20, color: COLORS.grayLight, maxWidth: 320
+      });
+      Renderer.drawText(gachaRevealState.personality, infoX, panelY + 294, {
+        fontSize: 20, color: COLORS.white, maxWidth: 310
+      });
+      Renderer.drawLine([{ x: infoX, y: panelY + 344 }, { x: panelX + panelW - 28, y: panelY + 344 }], 'rgba(255,255,255,0.16)', 1);
+      Renderer.drawText('攻击', infoX, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.atk || 0, infoX, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('防御', infoX + 104, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.def || 0, infoX + 104, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('生命', infoX + 208, panelY + 370, { fontSize: 16, color: COLORS.grayMid });
+      Renderer.drawText(gachaRevealState.baseStats.hp || 0, infoX + 208, panelY + 396, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawText('基础战力 ' + gachaRevealState.power, infoX, panelY + 462, { fontSize: 20, color: COLORS.amber, bold: true });
+
+      var traitY = panelY + 548;
+      Renderer.drawRoundRect(panelX + 28, traitY, panelW - 56, 176, 7, 'rgba(255,255,255,0.045)', 'rgba(255,255,255,0.16)');
+
+      if (gachaRevealState.trait) {
+        Renderer.drawText('专属特质 / ' + gachaRevealState.trait.name, panelX + 52, traitY + 24, {
+          fontSize: 22, color: rarityColor, bold: true
         });
-        Renderer.drawText((SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || ''), cx, avatarY + 230, {
-          fontSize: 24, color: 'rgba(255,255,255,0.9)', align: 'center'
+        Renderer.drawText(gachaRevealState.trait.desc, panelX + 52, traitY + 70, {
+          fontSize: 20, color: COLORS.grayLight, maxWidth: panelW - 104
         });
       }
 
-      Renderer.drawText('[' + gachaRevealState.rarity + '] ' + gachaRevealState.name, cx, panelY + 425, {
-        fontSize: 34, color: rarityColor, align: 'center', bold: true
-      });
-      Renderer.drawText('年龄:' + gachaRevealState.age + '  专精:' + (SPECIALTY_NAMES[gachaRevealState.specialty] || gachaRevealState.specialty || '-'), cx, panelY + 472, {
-        fontSize: 22, color: COLORS.grayLight, align: 'center'
-      });
-
-      var statY = panelY + 530;
-      Renderer.drawRoundRect(panelX + 40, statY, panelW - 80, 190, 10, 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.18)');
-      Renderer.drawText('攻击: ' + (gachaRevealState.baseStats.atk || 0), panelX + 70, statY + 26, { fontSize: 24, color: COLORS.white });
-      Renderer.drawText('防御: ' + (gachaRevealState.baseStats.def || 0), panelX + 300, statY + 26, { fontSize: 24, color: COLORS.white });
-      Renderer.drawText('生命: ' + (gachaRevealState.baseStats.hp || 0), panelX + 70, statY + 76, { fontSize: 24, color: COLORS.white });
-      Renderer.drawText('战力: ' + gachaRevealState.power, panelX + 300, statY + 76, { fontSize: 24, color: COLORS.amber, bold: true });
-
+      var resultY = panelY + 748;
+      Renderer.drawRoundRect(panelX + 28, resultY, panelW - 56, 126, 7,
+        gachaRevealState.duplicate ? 'rgba(151,76,57,0.18)' : 'rgba(74,124,89,0.2)',
+        gachaRevealState.duplicate ? COLORS.danger : COLORS.success);
       if (gachaRevealState.duplicate) {
         var fragmentReason = gachaRevealState.capacityFull ? '宿舍已满' : '重复角色';
-        Renderer.drawText(fragmentReason + '：转化碎片 +' + gachaRevealState.fragments, cx, statY + 136, {
-          fontSize: 22, color: COLORS.bloodRed, align: 'center', bold: true
+        var starCost = StarSystem.getUpgradeCost(revealMember);
+        Renderer.drawText(fragmentReason + ' · 已转化角色碎片 +' + gachaRevealState.fragments, panelX + 52, resultY + 22, {
+          fontSize: 21, color: COLORS.danger, bold: true
+        });
+        Renderer.drawText(starCost ? '升星进度  ' + gachaRevealState.totalFragments + ' / ' + starCost : '该角色已达到五星', panelX + 52, resultY + 66, {
+          fontSize: 19, color: COLORS.grayLight
         });
       } else {
-        Renderer.drawText('已加入小队', cx, statY + 136, {
-          fontSize: 22, color: '#4CAF50', align: 'center', bold: true
+        Renderer.drawText('NEW SURVIVOR', panelX + 52, resultY + 22, {
+          fontSize: 15, color: COLORS.success, bold: true
+        });
+        Renderer.drawText('已加入营地小队 · 初始星级 1 星', panelX + 52, resultY + 57, {
+          fontSize: 22, color: COLORS.white, bold: true
         });
       }
 
       if (gachaRevealState.desc) {
-        Renderer.drawText(gachaRevealState.desc, cx, panelY + 752, {
-          fontSize: 20, color: COLORS.grayLight, align: 'center', maxWidth: panelW - 90
+        Renderer.drawText(gachaRevealState.desc, panelX + 38, panelY + 910, {
+          fontSize: 20, color: COLORS.grayLight, maxWidth: panelW - 76
         });
       }
 
-      Renderer.drawRoundRect(cx - 80, Renderer.designHeight - 220, 160, 64, 10, COLORS.bloodRed, null);
-      Renderer.drawText(gachaRevealState.actionLabel, cx, Renderer.designHeight - 188, {
-        fontSize: 30, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+      Renderer.drawRoundRect(panelX + 38, panelY + panelH - 90, panelW - 76, 64, 7, COLORS.danger, null);
+      Renderer.drawText(gachaRevealState.actionLabel, cx, panelY + panelH - 58, {
+        fontSize: 24, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
       });
     };
 
+    gachaOverlayActive = true;
+  }
+
+  function showGachaSummary(results) {
+    closeGachaOverlay();
+    var panelX = 24;
+    var panelY = 76;
+    var panelW = 702;
+    var panelH = 1172;
+    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeGachaOverlay);
+    Input.addTouchRegion('dialog_btn_gacha_ok', panelX + 38, panelY + panelH - 86, panelW - 76, 60, closeGachaOverlay);
+    Input.addTouchRegion('dialog_btn_gacha_close', panelX + panelW - 66, panelY + 12, 52, 52, closeGachaOverlay);
+    Input.addTouchRegion('dialog_btn_gacha_panel', panelX, panelY, panelW, panelH, function() {});
+    gachaRevealState = { phase: 'summary', elapsed: 0, results: results };
+    gachaOverlayRender = function () {
+      Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.8)');
+      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, 'rgba(18,24,22,0.99)', COLORS.panelBorder);
+      Renderer.fillRect(panelX, panelY, 7, panelH, COLORS.amber);
+      Renderer.drawText('RECRUITMENT LOG', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
+      Renderer.drawText('本次接收  ' + results.length + ' 个幸存者信号', panelX + 28, panelY + 48, { fontSize: 27, color: COLORS.white, bold: true });
+      Renderer.drawRoundRect(panelX + panelW - 66, panelY + 12, 52, 52, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.16)');
+      Renderer.drawLine([{ x: panelX + panelW - 50, y: panelY + 28 }, { x: panelX + panelW - 30, y: panelY + 48 }], COLORS.grayLight, 3);
+      Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
+
+      var cardW = 315;
+      var cardH = 162;
+      var gapX = 16;
+      var gapY = 12;
+      for (var i = 0; i < results.length; i++) {
+        var result = results[i];
+        var charId = result.charId || result.id;
+        var source = findCharacterById(charId) || result;
+        var rarity = result.rarity || source.rarity || 'N';
+        var color = RARITY_BG[rarity] || COLORS.grayMid;
+        var col = i % 2;
+        var row = Math.floor(i / 2);
+        var x = panelX + 28 + col * (cardW + gapX);
+        var y = panelY + 112 + row * (cardH + gapY);
+        Renderer.drawRoundRect(x, y, cardW, cardH, 6, COLORS.surfaceRaised, color);
+        drawCharacterPortrait(source, x + 8, y + 8, 104, cardH - 16, 4);
+        Renderer.drawText(rarity, x + 126, y + 14, { fontSize: 15, color: color, bold: true });
+        Renderer.drawText(result.name || source.name, x + 126, y + 42, { fontSize: 22, color: COLORS.white, bold: true, maxWidth: 174 });
+        var summaryMember = findMemberByCharId(charId) || { star: 1 };
+        Renderer.drawText(StarSystem.getStarsText(summaryMember), x + 126, y + 76, { fontSize: 17, color: COLORS.amber, bold: true });
+        Renderer.drawText(result.duplicate ? '碎片 +' + (result.fragments || 0) : '新成员', x + 126, y + 112, {
+          fontSize: 18, color: result.duplicate ? COLORS.danger : COLORS.success, bold: true
+        });
+      }
+      Renderer.drawRoundRect(panelX + 38, panelY + panelH - 86, panelW - 76, 60, 7, COLORS.danger, null);
+      Renderer.drawText('收下全部', DW / 2, panelY + panelH - 56, { fontSize: 24, color: COLORS.white, align: 'center', baseline: 'middle', bold: true });
+    };
     gachaOverlayActive = true;
   }
 
@@ -1385,159 +1705,152 @@ function create(gameState) {
     return parts.join(' ');
   }
 
+  function formatOwnedCost(cost) {
+    var inventory = state.inventory || {};
+    var parts = [];
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      var label = MATERIAL_NAMES[keys[i]] || keys[i];
+      parts.push(label + '×' + (inventory[keys[i]] || 0));
+    }
+    return parts.join(' ');
+  }
+
+  function formatMissingCost(cost) {
+    var inventory = state.inventory || {};
+    var parts = [];
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      var owned = inventory[keys[i]] || 0;
+      var required = cost[keys[i]];
+      if (owned >= required) continue;
+      var label = MATERIAL_NAMES[keys[i]] || keys[i];
+      parts.push(label + ' ' + owned + '/' + required + '（缺' + (required - owned) + '）');
+    }
+    return parts.length > 0 ? parts.join(' · ') : '材料不足';
+  }
+
   function handleTeam() {
     var members = state.members || [];
     if (members.length === 0) {
       UI.showDialog({ title: '小队', message: '当前没有队员。', buttons: [{ text: '确定' }] });
       return;
     }
-    showTeamCards(members, 0);
+    showTeamCards(members);
   }
 
-  function showTeamCards(members, page) {
-    var CARDS_PER_PAGE = 5;
-    var totalPages = Math.ceil(members.length / CARDS_PER_PAGE);
-    if (page < 0) page = 0;
-    if (page >= totalPages) page = totalPages - 1;
-
-    var SPECIALTY_NAMES = {
-      warrior: '战斗', doctor: '医疗', artisan: '工匠',
-      scout: '侦察', chef: '烹饪', leader: '领导',
-      shooter: '射击', lucky: '幸运'
-    };
-    var RARITY_BG = {
-      N: '#555555', R: '#2A5EA8', SR: '#6E3B9E', SSR: '#C77E0A'
-    };
-
-    var startIdx = page * CARDS_PER_PAGE;
-    var endIdx = Math.min(startIdx + CARDS_PER_PAGE, members.length);
-    var pageMembers = members.slice(startIdx, endIdx);
-
-    var panelW = 700;
-    var cardH = 100;
-    var cardGap = 10;
-    var contentH = pageMembers.length * (cardH + cardGap);
-    var panelH = contentH + 160;
+  function showTeamCards(members) {
+    var panelW = 702;
+    var panelH = 1182;
     var panelX = (DW - panelW) / 2;
-    var panelY = (Renderer.designHeight - panelH) / 2;
+    var panelY = 76;
+    var cardH = 250;
+    var cardGap = 14;
+    var closeSize = 56;
+    var closeX = panelX + panelW - closeSize - 10;
+    var closeY = panelY + 10;
+    var listX = panelX + 12;
+    var listY = panelY + 92;
+    var listW = panelW - 24;
+    var listH = panelH - 108;
 
-    // Clear old team touch regions (use dialog_btn_ prefix so input.js priority works)
-    var oldIds = ['dialog_overlay', 'dialog_btn_tprev', 'dialog_btn_tclose', 'dialog_btn_tnext'];
+    var oldIds = ['dialog_overlay', 'dialog_btn_team_panel', 'dialog_btn_tclose'];
     for (var r = 0; r < oldIds.length; r++) Input.removeTouchRegion(oldIds[r]);
+    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeTeamOverlay);
+    Input.addTouchRegion('dialog_btn_tclose', closeX, closeY, closeSize, closeSize, closeTeamOverlay);
+    Input.addTouchRegion('dialog_btn_team_panel', panelX, panelY, panelW, panelH, function() {});
 
-    // Overlay blocker
-    Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, function() {});
+    function drawMemberCard(m, cx, cy, cw) {
+      var rarBg = RARITY_BG[m.rarity] || '#555';
+      Renderer.drawRoundRect(cx, cy, cw, cardH, 7, COLORS.surfaceRaised, rarBg);
 
-    var customRender = function() {
-      Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.7)');
-      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 16, COLORS.bgDeep, COLORS.panelBorder);
+      var avW = 164;
+      var avH = cardH - 20;
+      drawCharacterPortrait(m, cx + 10, cy + 10, avW, avH, 6);
 
-      // Title
-      Renderer.drawText('小队（' + members.length + '/' + ResidenceSystem.getCapacity(state) + '人）',
-        DW / 2, panelY + 36, { fontSize: 28, color: COLORS.white, align: 'center', bold: true });
+      var ix = cx + avW + 28;
+      var infoW = cw - avW - 42;
+      var memberAge = m.age || 25;
+      Renderer.drawText(m.name, ix, cy + 17, {
+        fontSize: 24, color: COLORS.white, bold: true, maxWidth: infoW - 150
+      });
+      Renderer.drawText(memberAge + '岁 · ' + (SPECIALTY_NAMES[m.specialty] || m.specialty || '无') + '专精', cx + cw - 14, cy + 20, {
+        fontSize: 16, color: COLORS.grayLight, align: 'right'
+      });
 
-      for (var i = 0; i < pageMembers.length; i++) {
-        var m = pageMembers[i];
-        var cy = panelY + 66 + i * (cardH + cardGap);
-        var cx = panelX + 16;
-        var cw = panelW - 32;
-        var rarBg = RARITY_BG[m.rarity] || '#555';
+      var hasInjury = !!m.injury;
+      var normalizedStatus = hasInjury ? 'injured' : (m.status || 'idle');
+      if (!hasInjury && normalizedStatus === 'injured') normalizedStatus = 'idle';
+      var sText = MEMBER_STATUS_NAMES[normalizedStatus] || normalizedStatus || '空闲';
+      if (hasInjury) sText += '（' + (INJURY_NAMES[m.injury] || m.injury) + '）';
+      var sColor = normalizedStatus === 'idle' ? COLORS.success : (hasInjury ? COLORS.danger : COLORS.amber);
+      Renderer.drawText(sText + '  体力 ' + Math.floor(m.stamina || 0) + '  士气 ' + Math.floor(m.morale || 0), ix, cy + 53, {
+        fontSize: 17, color: sColor, maxWidth: infoW
+      });
 
-        // Card background
-        Renderer.drawRoundRect(cx, cy, cw, cardH, 10, 'rgba(30,30,50,0.95)', rarBg);
+      var es = MemberSystem.getEffectiveStats(m, state);
+      var cp = MemberSystem.getCombatPower(m, state);
+      Renderer.drawText('攻击 ' + es.atk + '   防御 ' + es.def + '   生命 ' + MemberSystem.getCurrentHealth(m, state) + '/' + es.hp + '   战力 ' + cp, ix, cy + 84, {
+        fontSize: 17, color: COLORS.grayLight, maxWidth: infoW
+      });
+      Renderer.drawLine([{ x: ix, y: cy + 119 }, { x: cx + cw - 14, y: cy + 119 }], 'rgba(197,195,185,0.16)', 1);
+      Renderer.drawText('性格', ix, cy + 133, { fontSize: 15, color: COLORS.grayMid, bold: true });
+      Renderer.drawText(m.personality || '沉着务实', ix + 52, cy + 131, {
+        fontSize: 17, color: COLORS.white, maxWidth: infoW - 52
+      });
 
-        // === Left: avatar block ===
-        var avW = 78, avH = cardH - 16;
-        Renderer.drawRoundRect(cx + 8, cy + 8, avW, avH, 8, rarBg, null);
-        var avatarId = m.charId || m.id;
-        var avatar = AvatarLoader.load(avatarId);
-        var hasAvatar = drawRoundedImageCover(avatar, cx + 8, cy + 8, avW, avH, 8);
-        if (!hasAvatar) {
-          // Fallback when no matching image is provided.
-          Renderer.drawText(m.rarity, cx + 8 + avW / 2, cy + 8 + avH * 0.4, {
-            fontSize: 30, color: '#fff', align: 'center', baseline: 'middle', bold: true
-          });
-          var specLabel = SPECIALTY_NAMES[m.specialty] || m.specialty || '';
-          Renderer.drawText(specLabel, cx + 8 + avW / 2, cy + 8 + avH * 0.72, {
-            fontSize: 14, color: 'rgba(255,255,255,0.85)', align: 'center', baseline: 'middle'
-          });
-        }
-
-        // === Right: info rows ===
-        var ix = cx + avW + 24;
-        var rowH = 24;
-
-        // Row 1: Name + Age
-        var memberAge = m.age || 25;
-        Renderer.drawText(m.name + '  ' + memberAge + '岁', ix, cy + 14, {
-          fontSize: 20, color: COLORS.white, bold: true
-        });
-
-        // Row 2: Status
-        var hasInjury = !!m.injury;
-        var normalizedStatus = m.status || 'idle';
-        if (hasInjury) normalizedStatus = 'injured';
-        if (!hasInjury && normalizedStatus === 'injured') normalizedStatus = 'idle';
-        var sText = MEMBER_STATUS_NAMES[normalizedStatus] || normalizedStatus || '空闲';
-        if (hasInjury) sText += '（' + (INJURY_NAMES[m.injury] || m.injury) + '）';
-        var sColor = normalizedStatus === 'idle' ? '#4CAF50' : (hasInjury ? '#F44336' : '#FFC107');
-        Renderer.drawText('状态:' + sText + '  体力:' + Math.floor(m.stamina || 0) + '/100  士气:' + Math.floor(m.morale || 0) + '/100', ix, cy + 14 + rowH, {
-          fontSize: 17, color: sColor
-        });
-
-        // Row 3: Combat stats
-        var es = MemberSystem.getEffectiveStats(m, state);
-        var cp = MemberSystem.getCombatPower(m, state);
-        Renderer.drawText('攻:' + es.atk + '  防:' + es.def + '  血:' + es.hp + '  战力:' + cp, ix, cy + 14 + rowH * 2, {
-          fontSize: 17, color: COLORS.grayLight
+      var trait = MemberSystem.getTrait(m);
+      Renderer.drawText('特质', ix, cy + 172, { fontSize: 15, color: rarBg, bold: true });
+      Renderer.drawText(trait ? trait.name : '无', ix + 52, cy + 169, {
+        fontSize: 19, color: rarBg, bold: true, maxWidth: infoW - 52
+      });
+      if (trait) {
+        Renderer.drawText(trait.desc, ix, cy + 204, {
+          fontSize: 16, color: COLORS.grayLight, maxWidth: infoW
         });
       }
+      Renderer.drawText(StarSystem.getStarsText(m), ix, cy + cardH - 30, {
+        fontSize: 16, color: COLORS.amber, bold: true
+      });
+      Renderer.drawText('点击查看升星', cx + cw - 66, cy + cardH - 29, {
+        fontSize: 14, color: COLORS.grayMid, align: 'right'
+      });
+      Renderer.drawRoundRect(cx + cw - 54, cy + cardH - 34, 40, 22, 3, rarBg, null);
+      Renderer.drawText(m.rarity || 'N', cx + cw - 34, cy + cardH - 23, {
+        fontSize: 13, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+      });
+    }
 
-      // === Bottom nav buttons ===
-      var btnY2 = panelY + panelH - 56;
-      var btnW2 = 110, btnH2 = 42;
-      // Close (always)
-      Renderer.drawRoundRect(DW / 2 - btnW2 / 2, btnY2, btnW2, btnH2, 8, COLORS.bloodRed, null);
-      Renderer.drawText('关闭', DW / 2, btnY2 + btnH2 / 2, {
-          fontSize: 22, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
-        });
-      // Prev
-      if (page > 0) {
-        Renderer.drawRoundRect(panelX + 30, btnY2, btnW2, btnH2, 8, COLORS.panelBg, COLORS.panelBorder);
-        Renderer.drawText('< 上一页', panelX + 30 + btnW2 / 2, btnY2 + btnH2 / 2, {
-            fontSize: 18, color: COLORS.white, align: 'center', baseline: 'middle'
-          });
+    teamList = List.create({
+      x: listX,
+      y: listY,
+      w: listW,
+      h: listH,
+      itemHeight: cardH + cardGap,
+      renderItem: function(member, index, x, y, w) {
+        drawMemberCard(member, x, y + 2, w - 10);
+      },
+      onItemTap: function(member) {
+        closeTeamOverlay();
+        showStarPanel(member);
       }
-      // Next
-      if (page < totalPages - 1) {
-        Renderer.drawRoundRect(panelX + panelW - 30 - btnW2, btnY2, btnW2, btnH2, 8, COLORS.panelBg, COLORS.panelBorder);
-        Renderer.drawText('下一页 >', panelX + panelW - 30 - btnW2 / 2, btnY2 + btnH2 / 2, {
-            fontSize: 18, color: COLORS.white, align: 'center', baseline: 'middle'
-          });
-      }
-    };
-
-    // Register button regions with dialog_btn_ prefix for input priority
-    var btnY2 = panelY + panelH - 62;
-    var btnW2 = 110, btnH2 = 46;
-
-    Input.addTouchRegion('dialog_btn_tclose', DW / 2 - btnW2 / 2, btnY2, btnW2, btnH2, function() {
-      closeTeamOverlay();
     });
-    if (page > 0) {
-      Input.addTouchRegion('dialog_btn_tprev', panelX + 30, btnY2, btnW2, btnH2, function() {
-        closeTeamOverlay();
-        showTeamCards(members, page - 1);
-      });
-    }
-    if (page < totalPages - 1) {
-      Input.addTouchRegion('dialog_btn_tnext', panelX + panelW - 30 - btnW2, btnY2, btnW2, btnH2, function() {
-        closeTeamOverlay();
-        showTeamCards(members, page + 1);
-      });
-    }
+    teamList.setItems(members);
 
-    teamOverlayRender = customRender;
+    teamOverlayRender = function() {
+      Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.74)');
+      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, COLORS.bgDeep, COLORS.panelBorder);
+      Renderer.drawText('幸存者档案', panelX + 24, panelY + 24, {
+        fontSize: 28, color: COLORS.white, bold: true
+      });
+      Renderer.drawText(members.length + '/' + ResidenceSystem.getCapacity(state), panelX + 228, panelY + 30, {
+        fontSize: 19, color: COLORS.grayMid
+      });
+      Renderer.drawRoundRect(closeX, closeY, closeSize, closeSize, 6, COLORS.surfaceRaised, 'rgba(174,157,111,0.34)');
+      Renderer.drawLine([{ x: closeX + 18, y: closeY + 18 }, { x: closeX + 38, y: closeY + 38 }], COLORS.grayLight, 3);
+      Renderer.drawLine([{ x: closeX + 38, y: closeY + 18 }, { x: closeX + 18, y: closeY + 38 }], COLORS.grayLight, 3);
+      teamList.render();
+    };
     teamOverlayActive = true;
   }
 
@@ -1547,10 +1860,123 @@ function create(gameState) {
   function closeTeamOverlay() {
     teamOverlayActive = false;
     teamOverlayRender = null;
+    if (teamList) teamList.destroy();
+    teamList = null;
     Input.removeTouchRegion('dialog_overlay');
-    Input.removeTouchRegion('dialog_btn_tprev');
+    Input.removeTouchRegion('dialog_btn_team_panel');
     Input.removeTouchRegion('dialog_btn_tclose');
-    Input.removeTouchRegion('dialog_btn_tnext');
+  }
+
+  function showStarPanel(member) {
+    closeStarOverlay();
+    closeGachaOverlay();
+    var panelX = 24;
+    var panelY = 76;
+    var panelW = 702;
+    var panelH = 1172;
+    starOverlayState = { member: member, notice: '' };
+
+    function registerStarRegions() {
+      Input.removeTouchRegion('dialog_overlay');
+      Input.removeTouchRegion('dialog_btn_star_upgrade');
+      Input.removeTouchRegion('dialog_btn_star_close');
+      Input.removeTouchRegion('dialog_btn_star_panel');
+      Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeStarOverlay);
+      if (StarSystem.canUpgrade(state, member)) {
+        Input.addTouchRegion('dialog_btn_star_upgrade', panelX + 38, panelY + panelH - 90, panelW - 76, 64, function () {
+          var result = StarSystem.upgrade(state, member);
+          if (!result.success) return;
+          Storage.save(state);
+          starOverlayState.notice = '升星成功 · ' + result.unlock;
+          registerStarRegions();
+        });
+      }
+      Input.addTouchRegion('dialog_btn_star_close', panelX + panelW - 66, panelY + 12, 52, 52, closeStarOverlay);
+      Input.addTouchRegion('dialog_btn_star_panel', panelX, panelY, panelW, panelH, function() {});
+    }
+
+    registerStarRegions();
+    starOverlayRender = function () {
+      if (!starOverlayState) return;
+      var currentStar = StarSystem.getStar(member);
+      var maxStar = StarSystem.getMaxStar();
+      var nextStar = Math.min(maxStar, currentStar + 1);
+      var currentBonus = StarSystem.getBonus(currentStar);
+      var nextBonus = StarSystem.getBonus(nextStar);
+      var cost = StarSystem.getUpgradeCost(currentStar);
+      var fragments = StarSystem.getFragments(state, member);
+      var canUpgrade = StarSystem.canUpgrade(state, member);
+      var rarityColor = RARITY_BG[member.rarity] || COLORS.grayMid;
+
+      Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.8)');
+      Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, 'rgba(18,24,22,0.99)', rarityColor);
+      Renderer.fillRect(panelX, panelY, 7, panelH, rarityColor);
+      Renderer.drawText('SURVIVOR ASCENSION', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
+      Renderer.drawText('幸存者升星', panelX + 28, panelY + 46, { fontSize: 29, color: COLORS.white, bold: true });
+      Renderer.drawRoundRect(panelX + panelW - 66, panelY + 12, 52, 52, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.16)');
+      Renderer.drawLine([{ x: panelX + panelW - 50, y: panelY + 28 }, { x: panelX + panelW - 30, y: panelY + 48 }], COLORS.grayLight, 3);
+      Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
+
+      drawCharacterPortrait(member, panelX + 28, panelY + 118, 210, 270, 7);
+      Renderer.drawText(member.name, panelX + 268, panelY + 134, { fontSize: 37, color: COLORS.white, bold: true, maxWidth: 370 });
+      Renderer.drawText((member.rarity || 'N') + ' · ' + (SPECIALTY_NAMES[member.specialty] || member.specialty || '无') + '专精', panelX + 268, panelY + 188, {
+        fontSize: 19, color: rarityColor, bold: true
+      });
+      Renderer.drawText(StarSystem.getStarsText(member), panelX + 268, panelY + 232, { fontSize: 29, color: COLORS.amber, bold: true });
+      Renderer.drawText(member.personality || '沉着务实', panelX + 268, panelY + 288, { fontSize: 19, color: COLORS.grayLight, maxWidth: 370 });
+      Renderer.drawText('当前战力  ' + MemberSystem.getCombatPower(member, state), panelX + 268, panelY + 350, { fontSize: 23, color: COLORS.white, bold: true });
+
+      var progressY = panelY + 420;
+      Renderer.drawRoundRect(panelX + 28, progressY, panelW - 56, 142, 7, 'rgba(255,255,255,0.045)', 'rgba(174,157,111,0.3)');
+      Renderer.drawText(currentStar >= maxStar ? '已达到最高星级' : currentStar + ' 星  →  ' + nextStar + ' 星', panelX + 52, progressY + 20, {
+        fontSize: 25, color: currentStar >= maxStar ? COLORS.success : COLORS.white, bold: true
+      });
+      Renderer.drawText(currentStar >= maxStar ? '该角色的全部能力均已解锁' : '角色碎片  ' + fragments + ' / ' + cost, panelX + panelW - 52, progressY + 23, {
+        fontSize: 20, color: fragments >= cost ? COLORS.success : COLORS.amber, align: 'right', bold: true
+      });
+      Renderer.drawRoundRect(panelX + 52, progressY + 86, panelW - 104, 12, 6, COLORS.grayDark, null);
+      if (currentStar >= maxStar || fragments > 0) {
+        var progress = currentStar >= maxStar ? 1 : Math.min(1, fragments / cost);
+        Renderer.drawRoundRect(panelX + 52, progressY + 86, Math.max(12, (panelW - 104) * progress), 12, 6,
+          progress >= 1 ? COLORS.success : COLORS.amber, null);
+      }
+
+      Renderer.drawText('升星效果预览', panelX + 28, panelY + 592, { fontSize: 23, color: COLORS.white, bold: true });
+      var rows = [
+        { label: '基础属性', current: '+' + currentBonus.statPercent + '%', next: '+' + nextBonus.statPercent + '%' },
+        { label: '专属特质', current: Math.round(currentBonus.traitMultiplier * 100) + '%', next: Math.round(nextBonus.traitMultiplier * 100) + '%' },
+        { label: '解锁能力', current: currentStar >= maxStar ? '全部解锁' : '未解锁', next: currentStar >= maxStar ? '全部解锁' : StarSystem.getUnlock(nextStar) }
+      ];
+      for (var i = 0; i < rows.length; i++) {
+        var rowY = panelY + 636 + i * 116;
+        Renderer.drawRoundRect(panelX + 28, rowY, panelW - 56, 98, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.13)');
+        Renderer.drawText(rows[i].label, panelX + 50, rowY + 17, { fontSize: 17, color: COLORS.grayMid, bold: true });
+        Renderer.drawText(rows[i].current, panelX + 50, rowY + 51, { fontSize: 21, color: COLORS.grayLight, bold: true, maxWidth: 180 });
+        Renderer.drawText('→', panelX + 250, rowY + 54, { fontSize: 25, color: COLORS.amber, align: 'center', baseline: 'middle' });
+        Renderer.drawText(rows[i].next, panelX + 286, rowY + 51, { fontSize: i === 2 ? 17 : 22, color: COLORS.success, bold: true, maxWidth: 350 });
+      }
+
+      if (starOverlayState.notice) {
+        Renderer.drawText(starOverlayState.notice, panelX + 38, panelY + panelH - 130, {
+          fontSize: 17, color: COLORS.success, bold: true, maxWidth: panelW - 76
+        });
+      }
+      var buttonColor = canUpgrade ? COLORS.danger : COLORS.grayDark;
+      var buttonText = currentStar >= maxStar ? '已达最高星级' : (canUpgrade ? '消耗 ' + cost + ' 碎片升至 ' + nextStar + ' 星' : '碎片不足 · 还差 ' + Math.max(0, cost - fragments));
+      Renderer.drawRoundRect(panelX + 38, panelY + panelH - 90, panelW - 76, 64, 7, buttonColor, null);
+      Renderer.drawText(buttonText, DW / 2, panelY + panelH - 58, {
+        fontSize: 22, color: canUpgrade ? COLORS.white : COLORS.grayLight, align: 'center', baseline: 'middle', bold: true, maxWidth: panelW - 110
+      });
+    };
+  }
+
+  function closeStarOverlay() {
+    starOverlayRender = null;
+    starOverlayState = null;
+    Input.removeTouchRegion('dialog_overlay');
+    Input.removeTouchRegion('dialog_btn_star_upgrade');
+    Input.removeTouchRegion('dialog_btn_star_close');
+    Input.removeTouchRegion('dialog_btn_star_panel');
   }
 
   function closeGachaOverlay() {
@@ -1559,30 +1985,16 @@ function create(gameState) {
     gachaRevealState = null;
     Input.removeTouchRegion('dialog_overlay');
     Input.removeTouchRegion('dialog_btn_gacha_ok');
+    Input.removeTouchRegion('dialog_btn_gacha_close');
+    Input.removeTouchRegion('dialog_btn_gacha_panel');
   }
 
   function handleBag() {
-    var MATERIAL_NAMES = {
-      wood: '🪵木材', steel: '⚙️钢铁', cloth: '🧵布料',
-      food: '🍖食物', medkit: '💊医疗包', electronics: '📱电子元件',
-      lightAmmo: '🔸轻型子弹', rifleAmmo: '🔹步枪子弹'
-    };
-    var inv = state.inventory || {};
-    var keys = Object.keys(inv);
-    var lines = [];
-    lines.push('💰金币: ' + (state.money || 0));
-    lines.push('💎宝石: ' + (state.gems || 0));
-    for (var i = 0; i < keys.length; i++) {
-      if (inv[keys[i]] > 0) {
-        var label = MATERIAL_NAMES[keys[i]] || keys[i];
-        lines.push(label + ': ' + inv[keys[i]]);
-      }
-    }
-    lines.push('🧰装备: ' + (state.equipmentBag || []).length + '件');
-    if (lines.length === 2 && keys.length === 0) {
-      lines.push('背包空空如也...');
-    }
-    UI.showDialog({ title: '物资仓库', message: lines.join('\n'), buttons: [{ text: '确定' }] });
+    UI.showInventoryPanel({
+      materials: InventorySystem.getMaterialEntries(state),
+      equipment: InventorySystem.getEquipmentEntries(state),
+      summary: InventorySystem.getSummary(state)
+    });
   }
 
   function handleSave() {

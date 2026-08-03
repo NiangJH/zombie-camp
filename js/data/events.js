@@ -84,7 +84,7 @@ module.exports = [
       if (Math.random() < 0.6) {
         var food = randInt(5, 15);
         EconomySystem.addMaterial(state, 'food', food);
-        return '捕获了野生动物，获得' + food + '份食物';
+        return '捕获了野生动物，获得' + food + '次进食机会';
       } else {
         if (state.members && state.members.length > 0) {
           var m = pick(state.members);
@@ -104,7 +104,7 @@ module.exports = [
         state.inventory.food = Math.max(0, (state.inventory.food || 0) - foodLoss);
         state.inventory.wood = Math.max(0, (state.inventory.wood || 0) - woodLoss);
       }
-      return '暴风雨来袭！损失了' + foodLoss + '食物和' + woodLoss + '木材';
+      return '暴风雨来袭！损失了' + foodLoss + '次进食机会和' + woodLoss + '木材';
     }
   },
   {

@@ -77,14 +77,14 @@ var EconomySystem = {
 
   consumeFood: function (gameState, memberCount) {
     if (!gameState.inventory) gameState.inventory = {};
-    var needed = memberCount;
+    var diners = Math.max(0, memberCount || 0);
+    if (diners === 0) return { fed: true, shortage: 0, consumed: 0, diners: 0 };
     var available = gameState.inventory.food || 0;
-    if (available >= needed) {
-      gameState.inventory.food -= needed;
-      return { fed: true, shortage: 0 };
+    if (available >= 1) {
+      gameState.inventory.food -= 1;
+      return { fed: true, shortage: 0, consumed: 1, diners: diners };
     }
-    gameState.inventory.food = 0;
-    return { fed: false, shortage: needed - available };
+    return { fed: false, shortage: 1, consumed: 0, diners: diners };
   }
 };
 

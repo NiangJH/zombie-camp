@@ -2,10 +2,19 @@ var LEGACY_SAVE_KEY = 'saveData';
 var SAVE_KEY_PREFIX = 'saveData_slot_';
 var MAX_SAVE_SLOTS = 3;
 var CURRENT_VERSION = '2.0';
+var Characters = require('../data/characters');
+
+function getCharacterProfile(charId) {
+  for (var i = 0; i < Characters.length; i++) {
+    if (Characters[i].id === charId) return Characters[i];
+  }
+  return null;
+}
 
 function getDefaultState() {
   return {
     version: CURRENT_VERSION,
+    saveSlot: 1,
     day: 1,
     money: 0,
     gems: 200,
@@ -20,6 +29,8 @@ function getDefaultState() {
       wall: { level: 1 },
     },
     members: [],
+    fragments: {},
+    preparedMeals: {},
     inventory: {
       wood: 10,
       steel: 0,
@@ -83,8 +94,10 @@ function save(gameState, slot) {
   try {
     migrateLegacySaveIfNeeded();
     if (!gameState) return false;
+    var targetSlot = normalizeSlot(slot || gameState.saveSlot || 1);
+    gameState.saveSlot = targetSlot;
     gameState.lastSavedAt = Date.now();
-    tap.setStorageSync(slotKey(slot), JSON.stringify(gameState));
+    tap.setStorageSync(slotKey(targetSlot), JSON.stringify(gameState));
     return true;
   } catch (e) {
     console.error('Save failed:', e);
@@ -97,8 +110,9 @@ function load(slot) {
     migrateLegacySaveIfNeeded();
     var raw = tap.getStorageSync(slotKey(slot));
     if (!raw) return null;
-    var state = JSON.parse(raw);
-    return migrate(state);
+    var state = migrate(JSON.parse(raw));
+    state.saveSlot = normalizeSlot(slot);
+    return state;
   } catch (e) {
     console.error('Load failed:', e);
     return null;
@@ -192,10 +206,44 @@ function migrate(state) {
     }
     if (typeof members[j].stamina !== 'number') members[j].stamina = 100;
     if (typeof members[j].morale !== 'number') members[j].morale = 80;
-    if (members[j].injury) {
+    if (typeof members[j].star !== 'number' || members[j].star < 1) members[j].star = 1;
+    if (members[j].star > 5) members[j].star = 5;
+    var needsCurrentHp = typeof members[j].currentHp !== 'number';
+    var memberOnMission = false;
+    var existingMissions = state.activeMissions || [];
+    for (var am = 0; am < existingMissions.length; am++) {
+      if ((existingMissions[am].memberIds || []).indexOf(members[j].id) !== -1) {
+        memberOnMission = true;
+        break;
+      }
+    }
+    if (memberOnMission) {
+      members[j].status = 'mission';
+    } else if (members[j].injury) {
       members[j].status = 'injured';
     } else if (!members[j].status || members[j].status === 'injured') {
       members[j].status = 'idle';
+    }
+
+    var profile = getCharacterProfile(members[j].charId || members[j].id);
+    if (profile) {
+      var needsProfileUpgrade = (members[j].profileVersion || 0) < (profile.profileVersion || 1);
+      if (needsProfileUpgrade) {
+        members[j].baseStats = cloneValue(profile.baseStats);
+        members[j].name = profile.name;
+        members[j].rarity = profile.rarity;
+        members[j].specialty = profile.specialty;
+        members[j].age = profile.age;
+        members[j].desc = profile.desc;
+      }
+      if (needsProfileUpgrade || !members[j].personality) members[j].personality = profile.personality;
+      if (needsProfileUpgrade || !members[j].trait) members[j].trait = cloneValue(profile.trait);
+      if (needsProfileUpgrade || !members[j].appearance) members[j].appearance = cloneValue(profile.appearance);
+      members[j].profileVersion = profile.profileVersion || 1;
+    }
+    if (needsCurrentHp) {
+      var memberStats = members[j].baseStats || members[j].stats || {};
+      members[j].currentHp = typeof memberStats.hp === 'number' ? memberStats.hp : 50;
     }
   }
 
@@ -203,6 +251,9 @@ function migrate(state) {
   for (var k = 0; k < activeMissions.length; k++) {
     if (typeof activeMissions[k].remainingDays !== 'number') activeMissions[k].remainingDays = 1;
     if (!activeMissions[k].supplies) activeMissions[k].supplies = {};
+    if (activeMissions[k].supplies.costs) activeMissions[k].supplies = cloneValue(activeMissions[k].supplies.costs);
+    if (!activeMissions[k].conditions) activeMissions[k].conditions = { hungerDays: 0, hungerPenalty: 0 };
+    if (!activeMissions[k].eventLog) activeMissions[k].eventLog = [];
   }
 
   state.version = CURRENT_VERSION;

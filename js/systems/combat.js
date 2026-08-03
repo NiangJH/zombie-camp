@@ -107,13 +107,13 @@ var CombatSystem = {
         log.push('丧尸冲击了防线，经过激烈战斗成功击退。');
         var foodLoss = randInt(2, 5);
         damages.push({ type: 'material', detail: { food: -foodLoss } });
-        log.push('战斗中损失了' + foodLoss + '份食物。');
+        log.push('战斗中损失了' + foodLoss + '次进食机会。');
       } else {
         log.push('防线差点被突破！勉强守住了营地。');
         var foodLoss = randInt(5, 10);
         var woodLoss = randInt(3, 6);
         damages.push({ type: 'material', detail: { food: -foodLoss, wood: -woodLoss } });
-        log.push('损失了' + foodLoss + '份食物和' + woodLoss + '木材。');
+        log.push('损失了' + foodLoss + '次进食机会和' + woodLoss + '木材。');
 
         if (gameState.members && gameState.members.length > 0) {
           var unlucky = pick(gameState.members);
@@ -126,7 +126,7 @@ var CombatSystem = {
       var foodLoss = randInt(10, 20);
       var woodLoss = randInt(5, 10);
       damages.push({ type: 'material', detail: { food: -foodLoss, wood: -woodLoss } });
-      log.push('损失了' + foodLoss + '份食物和' + woodLoss + '木材。');
+      log.push('损失了' + foodLoss + '次进食机会和' + woodLoss + '木材。');
 
       if (gameState.members) {
         var injuredCount = Math.min(randInt(1, 3), gameState.members.length);

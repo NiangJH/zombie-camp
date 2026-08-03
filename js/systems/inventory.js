@@ -1,0 +1,151 @@
+var CanteenSystem = require('./canteen');
+
+var MATERIALS = [
+  { key: 'food', name: '基础食材', category: '生存物资', detail: '用于制作餐食、行动口粮与夜间配给', color: '#9b9b65' },
+  { key: 'wood', name: '木材', category: '建造材料', detail: '建筑升级与基础装备制造', color: '#aa7958' },
+  { key: 'steel', name: '钢铁', category: '建造材料', detail: '高级建筑与武器制造', color: '#8b9894' },
+  { key: 'cloth', name: '布料', category: '建造材料', detail: '帐篷、宿舍与护具制造', color: '#8f8577' },
+  { key: 'medkit', name: '医疗包', category: '医疗物资', detail: '任务治疗、感染控制与建筑升级', color: '#b96759' },
+  { key: 'electronics', name: '电子元件', category: '精密材料', detail: '电台、指挥所与高级设施升级', color: '#6f9191' },
+  { key: 'lightAmmo', name: '轻型子弹', category: '弹药', detail: '轻型枪械射击所需弹药', color: '#d4a44d' },
+  { key: 'rifleAmmo', name: '步枪子弹', category: '弹药', detail: '步枪、突击步枪与狙击枪弹药', color: '#c9513d' }
+];
+var TIER_ORDER = { SSR: 4, SR: 3, R: 2, N: 1 };
+
+function cloneEntry(entry) {
+  var copy = {};
+  var keys = Object.keys(entry);
+  for (var i = 0; i < keys.length; i++) copy[keys[i]] = entry[keys[i]];
+  return copy;
+}
+
+function getEquipmentType(item, slot) {
+  if (slot === 'weapon' || slot === 'armor') return slot;
+  if (item && item.type === 'armor') return 'armor';
+  if (item && item.type === 'weapon') return 'weapon';
+  return item && item.id && item.id.indexOf('arm_') === 0 ? 'armor' : 'weapon';
+}
+
+function addEquipment(groups, item, location, owner, slot) {
+  if (!item) return;
+  var id = item.id || item.name || 'unknown';
+  if (!groups[id]) {
+    groups[id] = {
+      id: id,
+      name: item.name || '未知装备',
+      tier: item.tier || 'N',
+      type: getEquipmentType(item, slot),
+      desc: item.desc || '',
+      bonus: item.bonus || {},
+      firearm: !!item.firearm,
+      ammoType: item.ammoType || '',
+      storage: 0,
+      equipped: 0,
+      owners: []
+    };
+  }
+  if (location === 'storage') groups[id].storage++;
+  else {
+    groups[id].equipped++;
+    if (owner && groups[id].owners.indexOf(owner) === -1) groups[id].owners.push(owner);
+  }
+}
+
+var InventorySystem = {
+  getMaterialEntries: function (gameState) {
+    var inventory = gameState.inventory || {};
+    var result = [];
+    for (var i = 0; i < MATERIALS.length; i++) {
+      var entry = cloneEntry(MATERIALS[i]);
+      entry.value = inventory[entry.key] || 0;
+      if (entry.value > 0) result.push(entry);
+    }
+
+    var meals = CanteenSystem.getRecipes(gameState);
+    for (var m = 0; m < meals.length; m++) {
+      if (meals[m].stock <= 0) continue;
+      var recipe = meals[m].recipe;
+      result.push({
+        key: 'meal_' + recipe.id,
+        name: recipe.name,
+        category: '已制作餐食 · Lv.' + recipe.level,
+        detail: '全员体力 +' + recipe.stamina + ' · 士气 +' + recipe.morale + ' · 战力 +' + Math.round(recipe.power * 100) + '%',
+        value: meals[m].stock,
+        color: '#7b9b75'
+      });
+    }
+
+    var fragments = gameState.fragments || {};
+    var fragmentKeys = Object.keys(fragments);
+    var fragmentTotal = 0;
+    var fragmentTypes = 0;
+    for (var f = 0; f < fragmentKeys.length; f++) {
+      if ((fragments[fragmentKeys[f]] || 0) <= 0) continue;
+      fragmentTotal += fragments[fragmentKeys[f]];
+      fragmentTypes++;
+    }
+    if (fragmentTotal > 0) {
+      result.push({
+        key: 'fragments', name: '角色碎片', category: '角色成长',
+        detail: fragmentTypes + '名角色拥有可用碎片，可在角色档案中升星',
+        value: fragmentTotal, color: '#8b6ca8'
+      });
+    }
+    var blueprintCount = (gameState.unlockedBlueprints || []).length;
+    if (blueprintCount > 0) {
+      result.push({
+        key: 'blueprints', name: '已解锁图纸', category: '工坊资料',
+        detail: '在维修工坊中用于制造装备与弹药',
+        value: blueprintCount, color: '#b69b68'
+      });
+    }
+    return result;
+  },
+
+  getEquipmentEntries: function (gameState) {
+    var groups = {};
+    var bag = gameState.equipmentBag || [];
+    for (var i = 0; i < bag.length; i++) addEquipment(groups, bag[i], 'storage');
+
+    var members = gameState.members || [];
+    for (var m = 0; m < members.length; m++) {
+      var equipment = members[m].equipment || {};
+      addEquipment(groups, equipment.weapon, 'equipped', members[m].name, 'weapon');
+      addEquipment(groups, equipment.armor, 'equipped', members[m].name, 'armor');
+    }
+
+    var inventory = gameState.inventory || {};
+    var ids = Object.keys(groups);
+    var result = [];
+    for (var g = 0; g < ids.length; g++) {
+      var group = groups[ids[g]];
+      group.total = group.storage + group.equipped;
+      group.ammo = group.ammoType ? (inventory[group.ammoType] || 0) : null;
+      result.push(group);
+    }
+    result.sort(function (a, b) {
+      var tierDiff = (TIER_ORDER[b.tier] || 0) - (TIER_ORDER[a.tier] || 0);
+      if (tierDiff !== 0) return tierDiff;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+    return result;
+  },
+
+  getSummary: function (gameState) {
+    var equipment = this.getEquipmentEntries(gameState);
+    var equipmentTotal = 0;
+    var equippedTotal = 0;
+    for (var i = 0; i < equipment.length; i++) {
+      equipmentTotal += equipment[i].total;
+      equippedTotal += equipment[i].equipped;
+    }
+    return {
+      money: gameState.money || 0,
+      gems: gameState.gems || 0,
+      equipmentTotal: equipmentTotal,
+      equippedTotal: equippedTotal
+    };
+  }
+};
+
+module.exports = InventorySystem;

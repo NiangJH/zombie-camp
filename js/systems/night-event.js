@@ -59,10 +59,12 @@ var NightEventSystem = {
     }
     var foodResult = EconomySystem.consumeFood(state, campMemberCount);
     log.push('');
-    if (foodResult.fed) {
-      log.push('营地消耗了' + campMemberCount + '份食物。');
+    if (campMemberCount === 0) {
+      log.push('营地当前无人需要进食。');
+    } else if (foodResult.fed) {
+      log.push('消耗1份基础口粮，' + campMemberCount + '名成员完成晚餐。');
     } else {
-      log.push('食物不足！缺少' + foodResult.shortage + '份，所有人士气下降。');
+      log.push('基础口粮不足！所有人士气下降。');
       for (var i = 0; i < members.length; i++) {
         MemberSystem.updateMorale(members[i], -10);
       }
@@ -115,8 +117,11 @@ var NightEventSystem = {
       var activeMission = activeMissions[i];
       var missionName = activeMission.mission && activeMission.mission.name || activeMission.missionId || '未知任务';
       var progress = MissionSystem.advanceMissionDay(state, activeMission);
+      log.push('【任务途中: ' + missionName + '】');
+      var dailyMissionLog = progress.dailyLog || [];
+      for (var dl = 0; dl < dailyMissionLog.length; dl++) log.push(dailyMissionLog[dl]);
       if (!progress.completed) {
-        log.push('【任务进行中: ' + missionName + '】剩余' + progress.remainingDays + '天。');
+        log.push('任务继续进行，剩余' + progress.remainingDays + '天。');
         events.push({ type: 'mission_progress', id: activeMission.missionId, remainingDays: progress.remainingDays });
         continue;
       }

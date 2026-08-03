@@ -51,7 +51,7 @@ var SalvageSystem = {
     if (!MATERIALS[material]) return { success: false, reason: '未知材料类型' };
     if (this.getRemainingRuns(state) <= 0) return { success: false, reason: '今日回收次数已用完' };
     if (!state.inventory || (state.inventory.food || 0) < FOOD_COST) {
-      return { success: false, reason: '食物不足，需要1份食物' };
+      return { success: false, reason: '食物不足，需要1份行动口粮' };
     }
     var member = findMember(state, memberId);
     if (!member || !MemberSystem.isAvailable(member) || member.stamina < STAMINA_COST) {
@@ -65,7 +65,9 @@ var SalvageSystem = {
     if (!check.success) return check;
     var info = MATERIALS[material];
     var amount = info.min + Math.floor(Math.random() * (info.max - info.min + 1));
-    MemberSystem.consumeStamina(check.member, STAMINA_COST);
+    var yieldBonus = MemberSystem.getTraitEffect(check.member, 'salvageYieldPercent');
+    amount = Math.floor(amount * (1 + yieldBonus / 100));
+    var staminaCost = MemberSystem.consumeStamina(check.member, STAMINA_COST);
     EconomySystem.spendMaterials(state, { food: FOOD_COST });
     EconomySystem.addMaterial(state, material, amount);
     getTracker(state).runs++;
@@ -75,7 +77,7 @@ var SalvageSystem = {
       material: material,
       materialName: info.name,
       amount: amount,
-      staminaCost: STAMINA_COST,
+      staminaCost: staminaCost,
       foodCost: FOOD_COST,
       remainingRuns: this.getRemainingRuns(state)
     };

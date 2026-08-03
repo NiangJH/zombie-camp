@@ -82,7 +82,8 @@ function addFragments(gameState, char, rarity, capacityFull) {
     charId: char.id,
     name: char.name,
     rarity: rarity,
-    fragments: count
+    fragments: count,
+    totalFragments: gameState.fragments[char.id]
   };
 }
 

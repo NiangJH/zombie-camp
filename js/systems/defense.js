@@ -68,7 +68,8 @@ var DefenseSystem = {
     var guards = this.getGuards(gameState);
     for (var i = 0; i < guards.length; i++) {
       var member = getMember(gameState, guards[i]);
-      total += Math.floor(MemberSystem.getCombatPower(member, gameState) * (towerData.guardPowerRate || 1));
+      var guardBonus = MemberSystem.getTraitEffect(member, 'guardPowerPercent') / 100;
+      total += Math.floor(MemberSystem.getCombatPower(member, gameState) * (towerData.guardPowerRate || 1) * (1 + guardBonus));
     }
     return total;
   },
@@ -84,8 +85,8 @@ var DefenseSystem = {
         gameState.inventory[weapon.ammoType]--;
         logs.push(member.name + '站岗消耗1发' + weapon.ammoType + '。');
       }
-      MemberSystem.consumeStamina(member, 30);
-      logs.push(member.name + '完成哨塔值守，消耗30点体力。');
+      var staminaCost = MemberSystem.consumeStamina(member, 30);
+      logs.push(member.name + '完成哨塔值守，消耗' + staminaCost + '点体力。');
       if (member.stamina < 30) {
         this.removeGuard(gameState, member.id);
         logs.push(member.name + '体力不足，已退出守卫岗位。');

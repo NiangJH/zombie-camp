@@ -1,4 +1,5 @@
 var Characters = require('../data/characters');
+var StarSystem = require('./star');
 
 var SPECIALTY_BONUS = {
   warrior:  { label: '战斗专精', combatAtkPercent: 15 },
@@ -11,15 +12,21 @@ var SPECIALTY_BONUS = {
   lucky:    { label: '幸运专精', dropBonus: 25 }
 };
 
+function findCharacter(charId) {
+  for (var i = 0; i < Characters.length; i++) {
+    if (Characters[i].id === charId) return Characters[i];
+  }
+  return null;
+}
+
+function cloneValue(value) {
+  if (!value || typeof value !== 'object') return value;
+  return JSON.parse(JSON.stringify(value));
+}
+
 var MemberSystem = {
   createMember: function (charId) {
-    var charData = null;
-    for (var i = 0; i < Characters.length; i++) {
-      if (Characters[i].id === charId) {
-        charData = Characters[i];
-        break;
-      }
-    }
+    var charData = findCharacter(charId);
     if (!charData) return null;
 
     return {
@@ -30,15 +37,21 @@ var MemberSystem = {
       specialty: charData.specialty,
       age: charData.age || 25,
       desc: charData.desc,
+      profileVersion: charData.profileVersion || 1,
+      personality: charData.personality || '沉着务实',
+      trait: cloneValue(charData.trait),
+      appearance: cloneValue(charData.appearance),
       baseStats: {
         atk: charData.baseStats.atk,
         def: charData.baseStats.def,
         hp: charData.baseStats.hp
       },
       level: 1,
+      star: 1,
       exp: 0,
       stamina: 100,
       morale: 80,
+      currentHp: charData.baseStats.hp,
       injury: null,
       equipment: { weapon: null, armor: null },
       status: 'idle',
@@ -53,6 +66,10 @@ var MemberSystem = {
       def: typeof base.def === 'number' ? base.def : 10,
       hp: typeof base.hp === 'number' ? base.hp : 50
     };
+    var starBonus = StarSystem.getBonus(member);
+    stats.atk = Math.floor(stats.atk * (1 + starBonus.statPercent / 100));
+    stats.def = Math.floor(stats.def * (1 + starBonus.statPercent / 100));
+    stats.hp = Math.floor(stats.hp * (1 + starBonus.statPercent / 100));
 
     var equipment = member.equipment || {};
     var slots = ['weapon', 'armor'];
@@ -73,7 +90,39 @@ var MemberSystem = {
   getCombatPower: function (member, gameState) {
     var s = this.getEffectiveStats(member, gameState);
     var power = s.atk + s.def + Math.floor(s.hp / 5);
-    return Math.floor(power * (1 + (member.mealPowerBonus || 0)));
+    var traitBonus = this.getTraitEffect(member, 'combatPowerPercent') / 100;
+    var healthRatio = this.getHealthRatio(member, gameState);
+    var injuryMultiplier = member.injury === 'infected' ? 0.55 : (member.injury === 'heavy' ? 0.7 : (member.injury === 'light' ? 0.9 : 1));
+    var healthMultiplier = 0.45 + healthRatio * 0.55;
+    var starPowerBonus = StarSystem.getBonus(member).combatPowerPercent / 100;
+    return Math.floor(power * (1 + (member.mealPowerBonus || 0)) * (1 + traitBonus) * (1 + starPowerBonus) * injuryMultiplier * healthMultiplier);
+  },
+
+  getMaxHealth: function (member, gameState) {
+    return Math.max(1, this.getEffectiveStats(member, gameState).hp || 1);
+  },
+
+  getCurrentHealth: function (member, gameState) {
+    var maxHealth = this.getMaxHealth(member, gameState);
+    if (typeof member.currentHp !== 'number') member.currentHp = maxHealth;
+    member.currentHp = Math.max(0, Math.min(maxHealth, member.currentHp));
+    return member.currentHp;
+  },
+
+  getHealthRatio: function (member, gameState) {
+    return this.getCurrentHealth(member, gameState) / this.getMaxHealth(member, gameState);
+  },
+
+  damageHealth: function (member, amount, gameState) {
+    var current = this.getCurrentHealth(member, gameState);
+    member.currentHp = Math.max(0, current - Math.max(0, amount || 0));
+    return member.currentHp;
+  },
+
+  recoverHealth: function (member, amount, gameState) {
+    var maxHealth = this.getMaxHealth(member, gameState);
+    member.currentHp = Math.min(maxHealth, this.getCurrentHealth(member, gameState) + Math.max(0, amount || 0));
+    return member.currentHp;
   },
 
   equipItem: function (member, item, slot) {
@@ -92,24 +141,38 @@ var MemberSystem = {
     return item;
   },
 
-  applyInjury: function (member, type) {
+  applyInjury: function (member, type, keepStatus) {
     if (type !== 'light' && type !== 'heavy' && type !== 'infected') return;
-    member.injury = type;
-    member.status = 'injured';
-    if (type === 'light') {
+    var ranks = { light: 1, heavy: 2, infected: 3 };
+    if (!member.injury || ranks[type] > ranks[member.injury]) member.injury = type;
+    if (!keepStatus) member.status = 'injured';
+    if (member.injury === 'light') {
       member.stamina = Math.max(0, member.stamina - 20);
-    } else if (type === 'heavy') {
+      this.damageHealth(member, 6);
+    } else if (member.injury === 'heavy') {
       member.stamina = Math.max(0, member.stamina - 50);
-    } else if (type === 'infected') {
+      this.damageHealth(member, 14);
+    } else if (member.injury === 'infected') {
       member.stamina = 0;
       member.morale = Math.max(0, member.morale - 30);
+      this.damageHealth(member, 20);
     }
+  },
+
+  treatFieldInjury: function (member, gameState) {
+    if (!member.injury) return false;
+    if (member.injury === 'infected') member.injury = 'heavy';
+    else if (member.injury === 'heavy') member.injury = 'light';
+    else member.injury = null;
+    this.recoverHealth(member, Math.ceil(this.getMaxHealth(member, gameState) * 0.18), gameState);
+    return true;
   },
 
   healMember: function (member) {
     if (!member.injury) return false;
     member.injury = null;
     member.stamina = Math.min(100, member.stamina + 30);
+    this.recoverHealth(member, Math.ceil(this.getMaxHealth(member) * 0.5));
     if (!member.status || member.status === 'injured') {
       member.status = 'idle';
     }
@@ -124,7 +187,10 @@ var MemberSystem = {
   },
 
   consumeStamina: function (member, amount) {
-    member.stamina = Math.max(0, member.stamina - amount);
+    var reduction = this.getTraitEffect(member, 'staminaCostReduction');
+    var actual = Math.max(0, Math.ceil(amount * (1 - Math.min(50, reduction) / 100)));
+    member.stamina = Math.max(0, member.stamina - actual);
+    return actual;
   },
 
   recoverStamina: function (member, amount) {
@@ -132,11 +198,30 @@ var MemberSystem = {
   },
 
   updateMorale: function (member, delta) {
-    member.morale = Math.max(0, Math.min(100, member.morale + delta));
+    var floor = this.getTraitEffect(member, 'moraleFloor');
+    member.morale = Math.max(floor, Math.min(100, member.morale + delta));
   },
 
   getSpecialtyBonus: function (specialty) {
     return SPECIALTY_BONUS[specialty] || null;
+  },
+
+  getCharacterData: function (charId) {
+    return findCharacter(charId);
+  },
+
+  getTrait: function (member) {
+    if (member && member.trait) return member.trait;
+    var profile = member && findCharacter(member.charId || member.id);
+    return profile && profile.trait || null;
+  },
+
+  getTraitEffect: function (member, key) {
+    var trait = this.getTrait(member);
+    var value = trait && trait.effects && trait.effects[key];
+    value = typeof value === 'number' ? value * StarSystem.getBonus(member).traitMultiplier : 0;
+    if (key === 'staminaCostReduction') value += StarSystem.getBonus(member).staminaReduction;
+    return value;
   },
 
   getTeamPower: function (members, gameState) {

@@ -1,5 +1,7 @@
 var Renderer = require('../core/renderer');
 var Input = require('../core/input');
+var AvatarLoader = require('../core/avatar-loader');
+var List = require('./list');
 
 var state = {
   visible: false,
@@ -9,15 +11,16 @@ var state = {
   multiple: false,
   minSelect: 1,
   maxSelect: 1,
-  page: 0,
-  pageSize: 8,
-  columns: 2,
   cardHeight: 210,
+  showAvatar: false,
   confirmText: '确认',
   notice: '',
+  noticeItemId: null,
+  noticeTone: 'info',
   onConfirm: null,
   onCancel: null,
-  regionIds: []
+  regionIds: [],
+  list: null
 };
 
 var PANEL_X = 24;
@@ -25,7 +28,9 @@ var PANEL_Y = 44;
 var PANEL_W = 702;
 var PANEL_H = 1246;
 var CONTENT_Y = 148;
-var CONTENT_H = 920;
+var CONTENT_H = 924;
+var CONTENT_X = PANEL_X + 24;
+var CONTENT_W = PANEL_W - 48;
 var CARD_GAP = 16;
 
 function contains(values, value) {
@@ -45,84 +50,55 @@ function addRegion(id, x, y, w, h, callback) {
   Input.addTouchRegion(id, x, y, w, h, callback);
 }
 
-function getPageCount() {
-  return Math.max(1, Math.ceil(state.items.length / state.pageSize));
-}
-
-function getCardRect(indexOnPage) {
-  var column = indexOnPage % state.columns;
-  var row = Math.floor(indexOnPage / state.columns);
-  var cardW = (PANEL_W - 48 - (state.columns - 1) * CARD_GAP) / state.columns;
-  return {
-    x: PANEL_X + 24 + column * (cardW + CARD_GAP),
-    y: CONTENT_Y + row * (state.cardHeight + CARD_GAP),
-    w: cardW,
-    h: state.cardHeight
-  };
-}
-
 function toggleItem(item) {
   if (item.disabled) {
     state.notice = item.disabledReason || '当前不可选择';
+    state.noticeItemId = item.id;
+    state.noticeTone = 'danger';
     return;
   }
   var index = state.selectedIds.indexOf(item.id);
   if (!state.multiple) {
     state.selectedIds = [item.id];
     state.notice = '';
+    state.noticeItemId = null;
     return;
   }
   if (index !== -1) {
     state.selectedIds.splice(index, 1);
     state.notice = '';
+    state.noticeItemId = null;
     return;
   }
   if (state.selectedIds.length >= state.maxSelect) {
     state.notice = '最多选择' + state.maxSelect + '项';
+    state.noticeItemId = item.id;
+    state.noticeTone = 'danger';
     return;
   }
   state.selectedIds.push(item.id);
   state.notice = '';
+  state.noticeItemId = null;
+}
+
+function cancelSelection() {
+  var callback = state.onCancel;
+  SelectionPanel.hide();
+  if (callback) callback();
 }
 
 function registerRegions() {
   clearRegions();
-  Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, function () {});
-
-  var start = state.page * state.pageSize;
-  var end = Math.min(start + state.pageSize, state.items.length);
-  for (var i = start; i < end; i++) {
-    var rect = getCardRect(i - start);
-    (function (item, itemIndex, cardRect) {
-      addRegion('dialog_btn_select_card_' + itemIndex, cardRect.x, cardRect.y, cardRect.w, cardRect.h, function () {
-        toggleItem(item);
-      });
-    })(state.items[i], i, rect);
-  }
-
-  var pageCount = getPageCount();
-  if (state.page > 0) {
-    addRegion('dialog_btn_select_prev', 48, 1188, 72, 64, function () {
-      state.page--;
-      state.notice = '';
-      registerRegions();
-    });
-  }
-  if (state.page < pageCount - 1) {
-    addRegion('dialog_btn_select_next', 136, 1188, 72, 64, function () {
-      state.page++;
-      state.notice = '';
-      registerRegions();
-    });
-  }
+  Input.addTouchRegion('dialog_overlay', 0, 0, Renderer.designWidth, Renderer.designHeight, cancelSelection);
+  addRegion('dialog_btn_select_close', PANEL_X + PANEL_W - 74, PANEL_Y + 14, 56, 56, cancelSelection);
   addRegion('dialog_btn_select_cancel', 390, 1188, 140, 64, function () {
-    var callback = state.onCancel;
-    SelectionPanel.hide();
-    if (callback) callback();
+    cancelSelection();
   });
   addRegion('dialog_btn_select_confirm', 546, 1188, 156, 64, function () {
     if (state.selectedIds.length < state.minSelect) {
       state.notice = '请至少选择' + state.minSelect + '项';
+      state.noticeItemId = null;
+      state.noticeTone = 'danger';
       return;
     }
     var selected = [];
@@ -133,6 +109,48 @@ function registerRegions() {
     SelectionPanel.hide();
     if (callback) callback(selected);
   });
+  // Register the panel blocker last so actionable controls receive taps first.
+  addRegion('dialog_btn_select_panel', PANEL_X, PANEL_Y, PANEL_W, PANEL_H, function () {});
+}
+
+function drawImageCover(image, x, y, w, h, radius) {
+  if (!image || !image.width || !image.height || !Renderer.ctx) return false;
+  var sourceRatio = image.width / image.height;
+  var targetRatio = w / h;
+  var sx = 0;
+  var sy = 0;
+  var sw = image.width;
+  var sh = image.height;
+  if (sourceRatio > targetRatio) {
+    sw = image.height * targetRatio;
+    sx = (image.width - sw) / 2;
+  } else {
+    sh = image.width / targetRatio;
+    sy = (image.height - sh) / 2;
+  }
+
+  var ctx = Renderer.ctx;
+  var dx = Renderer.s(x);
+  var dy = Renderer.s(y);
+  var dw = Renderer.s(w);
+  var dh = Renderer.s(h);
+  var dr = Renderer.s(radius || 0);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(dx + dr, dy);
+  ctx.lineTo(dx + dw - dr, dy);
+  ctx.arcTo(dx + dw, dy, dx + dw, dy + dr, dr);
+  ctx.lineTo(dx + dw, dy + dh - dr);
+  ctx.arcTo(dx + dw, dy + dh, dx + dw - dr, dy + dh, dr);
+  ctx.lineTo(dx + dr, dy + dh);
+  ctx.arcTo(dx, dy + dh, dx, dy + dh - dr, dr);
+  ctx.lineTo(dx, dy + dr);
+  ctx.arcTo(dx, dy, dx + dr, dy, dr);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.restore();
+  return true;
 }
 
 function drawButton(x, y, w, h, text, color, enabled) {
@@ -149,52 +167,96 @@ function drawButton(x, y, w, h, text, color, enabled) {
 
 function drawCard(item, rect) {
   var selected = contains(state.selectedIds, item.id);
-  var bg = item.disabled ? 'rgba(24,28,26,0.92)' : (selected ? 'rgba(82,108,79,0.4)' : 'rgba(31,38,35,0.98)');
-  var border = item.disabled ? Renderer.COLORS.grayDark : (selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.34)');
+  var alerted = state.noticeItemId === item.id;
+  var warning = !!item.warning;
+  var bg = item.disabled
+    ? (alerted ? 'rgba(92,37,31,0.94)' : 'rgba(34,30,27,0.96)')
+    : (selected ? 'rgba(82,108,79,0.4)' : 'rgba(31,38,35,0.98)');
+  var border = item.disabled
+    ? (alerted || warning ? Renderer.COLORS.danger : Renderer.COLORS.grayDark)
+    : (selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.34)');
   Renderer.drawRoundRect(rect.x, rect.y, rect.w, rect.h, 8, bg, border);
-  Renderer.fillRect(rect.x, rect.y, 5, rect.h, selected ? Renderer.COLORS.success : (item.badgeColor || Renderer.COLORS.grayDark));
+  Renderer.fillRect(rect.x, rect.y, 5, rect.h,
+    selected ? Renderer.COLORS.success : (warning ? Renderer.COLORS.danger : (item.badgeColor || Renderer.COLORS.grayDark)));
+
+  var contentX = rect.x + 16;
+  var contentW = rect.w - 32;
+  if (state.showAvatar && item.avatarId) {
+    var avatarW = 138;
+    var avatarH = rect.h - 24;
+    var avatarX = rect.x + 14;
+    var avatarY = rect.y + 12;
+    var avatar = AvatarLoader.load(item.avatarId);
+    if (!drawImageCover(avatar, avatarX, avatarY, avatarW, avatarH, 6)) {
+      Renderer.drawRoundRect(avatarX, avatarY, avatarW, avatarH, 6, Renderer.COLORS.bgDeep, item.badgeColor || Renderer.COLORS.grayDark);
+    }
+    contentX = avatarX + avatarW + 18;
+    contentW = rect.x + rect.w - contentX - 16;
+  }
 
   if (item.badge) {
-    Renderer.drawRoundRect(rect.x + 14, rect.y + 14, 48, 42, 6, item.badgeColor || Renderer.COLORS.grayDark, null);
-    Renderer.drawText(item.badge, rect.x + 38, rect.y + 35, {
+    Renderer.drawRoundRect(rect.x + rect.w - 92, rect.y + 14, 44, 34, 5, item.badgeColor || Renderer.COLORS.grayDark, null);
+    Renderer.drawText(item.badge, rect.x + rect.w - 70, rect.y + 31, {
       fontSize: 18, color: Renderer.COLORS.white, align: 'center', baseline: 'middle', bold: true,
-      maxWidth: 42
+      maxWidth: 38
     });
   }
 
-  var titleX = rect.x + (item.badge ? 76 : 16);
-  var titleWidth = rect.w - (item.badge ? 126 : 66);
-  Renderer.drawText(item.title || '', titleX, rect.y + 18, {
-    fontSize: 23, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.white,
+  var titleWidth = contentW - (item.badge ? 98 : 46);
+  Renderer.drawText(item.title || '', contentX, rect.y + 18, {
+    fontSize: 23, color: item.disabled && !alerted ? Renderer.COLORS.grayLight : Renderer.COLORS.white,
     bold: true, maxWidth: titleWidth
   });
   Renderer.drawRoundRect(rect.x + rect.w - 38, rect.y + 18, 22, 22, 3,
-    selected ? Renderer.COLORS.success : null, selected ? null : Renderer.COLORS.grayMid);
+    selected ? Renderer.COLORS.success : null,
+    selected ? null : (warning ? Renderer.COLORS.danger : Renderer.COLORS.grayMid));
   if (selected) {
     Renderer.drawLine([
       { x: rect.x + rect.w - 33, y: rect.y + 29 },
       { x: rect.x + rect.w - 28, y: rect.y + 34 },
       { x: rect.x + rect.w - 20, y: rect.y + 24 }
     ], Renderer.COLORS.white, 3);
+  } else if (warning) {
+    Renderer.drawText('!', rect.x + rect.w - 27, rect.y + 29, {
+      fontSize: 18, color: Renderer.COLORS.danger, align: 'center', baseline: 'middle', bold: true
+    });
   }
 
   if (item.subtitle) {
-    Renderer.drawText(item.subtitle, rect.x + 16, rect.y + 62, {
-      fontSize: 19, color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.amber,
-      maxWidth: rect.w - 32
+    Renderer.drawText(item.subtitle, contentX, rect.y + 57, {
+      fontSize: 19, color: warning ? Renderer.COLORS.danger : (item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.amber),
+      bold: warning, maxWidth: contentW
     });
   }
   var lines = item.lines || [];
-  var lineY = rect.y + 94;
-  var lineHeight = 27;
-  var maxLines = Math.floor((rect.h - 105) / lineHeight);
+  var lineY = rect.y + 91;
+  var lineHeight = 30;
+  var maxLines = Math.floor((rect.h - 102) / lineHeight);
   for (var i = 0; i < Math.min(lines.length, maxLines); i++) {
-    Renderer.drawText(lines[i], rect.x + 16, lineY + i * lineHeight, {
+    Renderer.drawText(lines[i], contentX, lineY + i * lineHeight, {
       fontSize: 18,
       color: item.disabled ? Renderer.COLORS.grayMid : Renderer.COLORS.grayLight,
-      maxWidth: rect.w - 32
+      maxWidth: contentW
     });
   }
+}
+
+function createScrollList() {
+  if (state.list) state.list.destroy();
+  state.list = List.create({
+    x: CONTENT_X,
+    y: CONTENT_Y,
+    w: CONTENT_W,
+    h: CONTENT_H,
+    itemHeight: state.cardHeight + CARD_GAP,
+    renderItem: function (item, index, x, y, w) {
+      drawCard(item, { x: x, y: y + 2, w: w - 10, h: state.cardHeight });
+    },
+    onItemTap: function (item) {
+      toggleItem(item);
+    }
+  });
+  state.list.setItems(state.items);
 }
 
 var SelectionPanel = {
@@ -207,20 +269,29 @@ var SelectionPanel = {
     state.multiple = !!opts.multiple;
     state.minSelect = opts.minSelect === undefined ? 1 : opts.minSelect;
     state.maxSelect = opts.maxSelect || (state.multiple ? state.items.length : 1);
-    state.page = 0;
-    state.columns = opts.columns || 2;
-    state.pageSize = opts.pageSize || (state.columns === 1 ? 3 : 8);
-    state.cardHeight = opts.cardHeight || (state.columns === 1 ? 250 : 210);
+    state.showAvatar = opts.showAvatar === undefined
+      ? state.items.some(function (item) { return !!item.avatarId; })
+      : !!opts.showAvatar;
+    state.cardHeight = opts.cardHeight || (state.showAvatar ? 238 : 210);
     state.confirmText = opts.confirmText || '确认';
     state.notice = opts.notice || '';
+    state.noticeItemId = null;
+    state.noticeTone = opts.noticeTone || 'info';
     state.onConfirm = opts.onConfirm || null;
     state.onCancel = opts.onCancel || null;
     registerRegions();
+    createScrollList();
   },
 
   hide: function () {
+    if (state.list) state.list.destroy();
+    state.list = null;
     clearRegions();
     state.visible = false;
+  },
+
+  update: function (dt) {
+    if (state.visible && state.list) state.list.update(dt || 0);
   },
 
   render: function () {
@@ -234,34 +305,40 @@ var SelectionPanel = {
       fontSize: 13, color: Renderer.COLORS.amber, bold: true
     });
     Renderer.drawText(state.title, PANEL_X + 26, PANEL_Y + 40, {
-      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: 480
+      fontSize: 28, color: Renderer.COLORS.white, bold: true, maxWidth: 430
     });
     var maxText = state.multiple ? '/' + state.maxSelect : '';
-    Renderer.drawText('已选 ' + state.selectedIds.length + maxText, PANEL_X + PANEL_W - 28, PANEL_Y + 32, {
+    Renderer.drawText('已选 ' + state.selectedIds.length + maxText, PANEL_X + PANEL_W - 98, PANEL_Y + 53, {
       fontSize: 20, color: Renderer.COLORS.grayLight, align: 'right'
     });
+    var closeX = PANEL_X + PANEL_W - 74;
+    var closeY = PANEL_Y + 14;
+    Renderer.drawRoundRect(closeX, closeY, 56, 56, 6, Renderer.COLORS.surfaceRaised, 'rgba(174,157,111,0.34)');
+    Renderer.drawLine([{ x: closeX + 17, y: closeY + 17 }, { x: closeX + 39, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
+    Renderer.drawLine([{ x: closeX + 39, y: closeY + 17 }, { x: closeX + 17, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
 
     if (state.items.length === 0) {
       Renderer.drawText('没有符合条件的选项', Renderer.designWidth / 2, 560, {
         fontSize: 24, color: Renderer.COLORS.grayMid, align: 'center'
       });
     } else {
-      var start = state.page * state.pageSize;
-      var end = Math.min(start + state.pageSize, state.items.length);
-      for (var i = start; i < end; i++) drawCard(state.items[i], getCardRect(i - start));
+      state.list.render();
     }
 
-    var pageCount = getPageCount();
-    if (state.page > 0) drawButton(48, 1188, 72, 64, '‹', Renderer.COLORS.panelBg, true);
-    if (state.page < pageCount - 1) drawButton(136, 1188, 72, 64, '›', Renderer.COLORS.panelBg, true);
-    if (pageCount > 1) {
-      Renderer.drawText((state.page + 1) + '/' + pageCount, 250, 1220, {
-        fontSize: 20, color: Renderer.COLORS.grayLight, align: 'center', baseline: 'middle'
-      });
-    }
     if (state.notice) {
-      Renderer.drawText(state.notice, PANEL_X + 26, 1138, {
-        fontSize: 19, color: Renderer.COLORS.amber, maxWidth: 330
+      var noticeDanger = state.noticeTone === 'danger';
+      var noticeX = PANEL_X + 24;
+      var noticeY = 1092;
+      var noticeW = PANEL_W - 48;
+      Renderer.drawRoundRect(noticeX, noticeY, noticeW, 72, 6,
+        noticeDanger ? 'rgba(116,43,34,0.96)' : 'rgba(75,67,42,0.96)',
+        noticeDanger ? Renderer.COLORS.danger : Renderer.COLORS.amber);
+      Renderer.fillRect(noticeX, noticeY, 6, 72, noticeDanger ? Renderer.COLORS.danger : Renderer.COLORS.amber);
+      Renderer.drawText(noticeDanger ? '!' : 'i', noticeX + 30, noticeY + 36, {
+        fontSize: 26, color: Renderer.COLORS.white, align: 'center', baseline: 'middle', bold: true
+      });
+      Renderer.drawText(state.notice, noticeX + 54, noticeY + 23, {
+        fontSize: 19, color: Renderer.COLORS.white, bold: noticeDanger, maxWidth: noticeW - 72
       });
     }
     drawButton(390, 1188, 140, 64, '取消', Renderer.COLORS.surfaceRaised, true);

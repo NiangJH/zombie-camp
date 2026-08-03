@@ -2,6 +2,8 @@ var Dialog = require('./dialog');
 var TextBox = require('./text-box');
 var SelectionPanel = require('./selection-panel');
 var UpgradePanel = require('./upgrade-panel');
+var SupplyPanel = require('./supply-panel');
+var InventoryPanel = require('./inventory-panel');
 
 var activeTextBox = null;
 
@@ -9,6 +11,8 @@ var UI = {
   showDialog: function(opts) {
     SelectionPanel.hide();
     UpgradePanel.hide();
+    SupplyPanel.hide();
+    InventoryPanel.hide();
     Dialog.show(opts);
   },
 
@@ -19,6 +23,8 @@ var UI = {
   showSelectionPanel: function(opts) {
     Dialog.hide();
     UpgradePanel.hide();
+    SupplyPanel.hide();
+    InventoryPanel.hide();
     SelectionPanel.show(opts);
   },
 
@@ -29,7 +35,25 @@ var UI = {
   showUpgradePanel: function(opts) {
     Dialog.hide();
     SelectionPanel.hide();
+    SupplyPanel.hide();
+    InventoryPanel.hide();
     UpgradePanel.show(opts);
+  },
+
+  showSupplyPanel: function(opts) {
+    Dialog.hide();
+    SelectionPanel.hide();
+    UpgradePanel.hide();
+    InventoryPanel.hide();
+    SupplyPanel.show(opts);
+  },
+
+  showInventoryPanel: function(opts) {
+    Dialog.hide();
+    SelectionPanel.hide();
+    UpgradePanel.hide();
+    SupplyPanel.hide();
+    InventoryPanel.show(opts);
   },
 
   hideUpgradePanel: function() {
@@ -67,6 +91,8 @@ var UI = {
   },
 
   update: function(dt) {
+    SelectionPanel.update(dt);
+    InventoryPanel.update(dt);
     if (activeTextBox && activeTextBox.isVisible()) {
       activeTextBox.update(dt);
     }
@@ -79,17 +105,21 @@ var UI = {
     Dialog.render();
     SelectionPanel.render();
     UpgradePanel.render();
+    SupplyPanel.render();
+    InventoryPanel.render();
   },
 
   hasOverlay: function() {
     var hasTextBox = activeTextBox && activeTextBox.isVisible();
-    return Dialog.isVisible() || SelectionPanel.isVisible() || UpgradePanel.isVisible() || hasTextBox;
+    return Dialog.isVisible() || SelectionPanel.isVisible() || UpgradePanel.isVisible() || SupplyPanel.isVisible() || InventoryPanel.isVisible() || hasTextBox;
   },
 
   clear: function() {
     Dialog.hide();
     SelectionPanel.hide();
     UpgradePanel.hide();
+    SupplyPanel.hide();
+    InventoryPanel.hide();
     if (activeTextBox) {
       activeTextBox.destroy();
       activeTextBox = null;
