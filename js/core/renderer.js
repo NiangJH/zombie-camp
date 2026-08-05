@@ -72,6 +72,39 @@ function drawText(text, x, y, options) {
   ctx.fillText(text, s(x), s(y), maxWidth);
 }
 
+function measureText(text, options) {
+  const opts = options || {};
+  const fontSize = opts.fontSize || 28;
+  ctx.font = (opts.bold ? 'bold ' : '') + s(fontSize) + 'px sans-serif';
+  return ctx.measureText(String(text || '')).width / scale;
+}
+
+function wrapText(text, maxWidth, options) {
+  const sourceLines = String(text == null ? '' : text).split('\n');
+  const result = [];
+  const trailingPunctuation = '，。；：！？、）》】”’';
+  for (let lineIndex = 0; lineIndex < sourceLines.length; lineIndex++) {
+    const source = sourceLines[lineIndex];
+    if (!source) {
+      result.push('');
+      continue;
+    }
+    let current = '';
+    for (let i = 0; i < source.length; i++) {
+      const next = source.charAt(i);
+      const candidate = current + next;
+      if (!current || measureText(candidate, options) <= maxWidth || trailingPunctuation.indexOf(next) !== -1) {
+        current = candidate;
+      } else {
+        result.push(current);
+        current = next;
+      }
+    }
+    if (current) result.push(current);
+  }
+  return result.length ? result : [''];
+}
+
 function drawImage(image, x, y, w, h) {
   if (!image) return;
   ctx.drawImage(image, s(x), s(y), s(w), s(h));
@@ -183,6 +216,8 @@ module.exports = {
   fillRect: fillRect,
   fillGradientRect: fillGradientRect,
   drawText: drawText,
+  measureText: measureText,
+  wrapText: wrapText,
   drawImage: drawImage,
   drawCircle: drawCircle,
   drawLine: drawLine,

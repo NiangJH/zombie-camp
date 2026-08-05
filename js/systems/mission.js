@@ -2,6 +2,8 @@ var MemberSystem = require('./member');
 var EconomySystem = require('./economy');
 var BuildingSystem = require('./building');
 var CombatSystem = require('./combat');
+var TreatmentSystem = require('./treatment');
+var MissionInteractionSystem = require('./mission-interaction');
 var missionData = require('../data/missions');
 
 var LEGACY_SUPPLY_PLANS = {
@@ -15,6 +17,13 @@ var SUPPLY_KEYS = ['food', 'medkit'];
 var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
 var DIFFICULTY_STARS = { easy: 1, normal: 2, hard: 3, extreme: 4 };
 var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
+var BATTLE_RESULT_LABELS = {
+  great_victory: '大获全胜',
+  narrow_victory: '险胜',
+  narrow_defeat: '惜败',
+  crushing_defeat: '惨败'
+};
+var AMMO_LABELS = { lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹' };
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -82,7 +91,6 @@ function syncDailyMissionRewards(missions) {
     var templateKeys = Object.keys(template.rewards);
     for (var j = 0; j < templateKeys.length; j++) {
       var key = templateKeys[j];
-      if (mission.rewards[key] !== undefined) continue;
       var multiplier = mission.highReward ? 1.5 : 1;
       mission.rewards[key] = [
         Math.floor(template.rewards[key][0] * multiplier),
@@ -168,6 +176,210 @@ function injuryLabel(type) {
   return type === 'infected' ? '感染' : (type === 'heavy' ? '重伤' : '轻伤');
 }
 
+function getMissionActionLabel(type) {
+  if (type === 'rescue') return '救援行动';
+  if (type === 'collect') return '收集行动';
+  if (type === 'explore') return '探索行动';
+  if (type === 'eliminate') return '歼灭行动';
+  return '任务行动';
+}
+
+function getMissionEncounterRate(members, mission) {
+  var encounterRate = mission.encounterRate || 0;
+  if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
+  encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
+  return Math.max(0.05, Math.min(0.95, encounterRate));
+}
+
+function getMissionBasePower(gameState, members) {
+  var total = 0;
+  var ammoRemaining = clone(gameState.inventory || {});
+  for (var i = 0; i < members.length; i++) {
+    var weapon = members[i].equipment && members[i].equipment.weapon;
+    var powerState = gameState;
+    if (weapon && weapon.firearm && weapon.ammoType) {
+      var hasAmmo = (ammoRemaining[weapon.ammoType] || 0) > 0;
+      if (hasAmmo) ammoRemaining[weapon.ammoType]--;
+      powerState = { inventory: {} };
+      powerState.inventory[weapon.ammoType] = hasAmmo ? 1 : 0;
+    }
+    total += MemberSystem.getMissionPower(members[i], powerState);
+  }
+  return total;
+}
+
+function getMissionReadiness(gameState, mission, members, supplies, conditions) {
+  members = members || [];
+  var normalizedSupplies = normalizeSupplies(supplies);
+  var recommendation = MissionSystem.getSupplyRecommendation(mission, members.length);
+  var basePower = getMissionBasePower(gameState, members);
+  var memberCountBonus = Math.min(0.18, Math.max(0, members.length - 1) * 0.06);
+  var foodCoverage = recommendation.food > 0
+    ? Math.min(1, normalizedSupplies.food / recommendation.food) : 1;
+  var medkitCoverage = recommendation.medkit > 0
+    ? Math.min(1, normalizedSupplies.medkit / recommendation.medkit) : 1;
+  var supplyBonus = foodCoverage * 0.08 + medkitCoverage * 0.04;
+  var hungerPenalty = Math.min(0.55, conditions && conditions.hungerPenalty || 0);
+  var choicePowerBonus = Math.max(0, conditions && conditions.choicePowerBonus || 0);
+  var effectivePower = Math.max(0, Math.floor(basePower * (1 + memberCountBonus + supplyBonus + choicePowerBonus) * (1 - hungerPenalty)));
+  var enemyPower = Math.max(0, Math.floor((mission.enemyPower || mission.requiredPower || 0) *
+    (1 + (gameState.day || 1) * 0.02)));
+  var encounterRate = getMissionEncounterRate(members, mission);
+  encounterRate = Math.max(0.05, Math.min(0.95, encounterRate + (conditions && conditions.encounterModifier || 0)));
+  var battleWinRate = CombatSystem.calculateWinRate(effectivePower, enemyPower);
+  var overallSuccessRate = 1 - encounterRate * (1 - battleWinRate);
+
+  return {
+    basePower: basePower,
+    effectivePower: effectivePower,
+    enemyPower: enemyPower,
+    memberCountBonus: memberCountBonus,
+    supplyBonus: supplyBonus,
+    choicePowerBonus: choicePowerBonus,
+    foodCoverage: foodCoverage,
+    medkitCoverage: medkitCoverage,
+    hungerPenalty: hungerPenalty,
+    encounterRate: encounterRate,
+    battleWinRate: battleWinRate,
+    overallSuccessRate: Math.max(0.05, Math.min(0.99, overallSuccessRate))
+  };
+}
+
+function getMissionOutcome(mission, result) {
+  if (!result.success) {
+    if (result.battleResult) {
+      var assessmentText = result.assessment
+        ? '综合战力' + result.assessment.effectivePower + '对敌方' + result.assessment.enemyPower +
+          '（胜算' + Math.round(result.assessment.battleWinRate * 100) + '%），'
+        : '';
+      return '遭遇敌情，' + assessmentText + '队伍战斗' +
+        (BATTLE_RESULT_LABELS[result.battleResult] || result.battleResult) +
+        '，无法继续执行' + getMissionActionLabel(mission.type) + '，已撤回营地';
+    }
+    return '行动未能达成目标，小队已撤回营地';
+  }
+  if (mission.type === 'rescue') return '救援目标已安全撤离，幸存者得到妥善安置';
+  if (mission.type === 'collect') return '目标区域搜集完成，可用物资已运回营地';
+  if (mission.type === 'explore') return '目标区域勘察完成，关键路线已经记录';
+  if (mission.type === 'eliminate') return '任务区域威胁已清除，周边暂时恢复安全';
+  return '任务目标已经完成，小队安全返营';
+}
+
+function localizeLogText(text, memberNames) {
+  var result = MissionInteractionSystem.normalizeMemberText(text, memberNames);
+  var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
+  for (var i = 0; i < battleKeys.length; i++) {
+    result = result.split(battleKeys[i]).join(BATTLE_RESULT_LABELS[battleKeys[i]]);
+  }
+  var ammoKeys = Object.keys(AMMO_LABELS);
+  for (var j = 0; j < ammoKeys.length; j++) {
+    result = result.split(ammoKeys[j]).join(AMMO_LABELS[ammoKeys[j]]);
+  }
+  return result;
+}
+
+function findBattleResult(events) {
+  var lines = events || [];
+  var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
+  for (var i = 0; i < lines.length; i++) {
+    var line = String(lines[i] || '');
+    for (var j = 0; j < battleKeys.length; j++) {
+      if (line.indexOf(battleKeys[j]) !== -1 || line.indexOf(BATTLE_RESULT_LABELS[battleKeys[j]]) !== -1) {
+        return battleKeys[j];
+      }
+    }
+  }
+  return null;
+}
+
+function getReportOutcome(report) {
+  if (report.success) return report.outcome || '任务目标已经完成，小队安全返营';
+  var battleResult = report.battleResult || findBattleResult(report.events);
+  if (!battleResult) return report.outcome || '行动未能达成目标，小队已撤回营地';
+  return getMissionOutcome({ type: report.type }, {
+    success: false,
+    battleResult: battleResult,
+    assessment: report.assessment || null
+  });
+}
+
+function settleMissionSupplies(gameState, activeMission, ammoUsed) {
+  var initial = normalizeSupplies(activeMission.initialSupplies || activeMission.supplies);
+  var remaining = normalizeSupplies(activeMission.supplies);
+  var consumed = {};
+  var returned = {};
+
+  for (var i = 0; i < SUPPLY_KEYS.length; i++) {
+    var key = SUPPLY_KEYS[i];
+    var used = Math.max(0, (initial[key] || 0) - (remaining[key] || 0));
+    if (used > 0) consumed[key] = used;
+    if (remaining[key] > 0) {
+      returned[key] = remaining[key];
+      EconomySystem.addMaterial(gameState, key, remaining[key]);
+    }
+  }
+
+  var ammoKeys = Object.keys(ammoUsed || {});
+  for (var j = 0; j < ammoKeys.length; j++) {
+    if (ammoUsed[ammoKeys[j]] > 0) consumed[ammoKeys[j]] = ammoUsed[ammoKeys[j]];
+  }
+  return { consumed: consumed, returned: returned };
+}
+
+function queueMissionReport(gameState, activeMission, mission, members, result, supplySettlement) {
+  if (!gameState.pendingMissionReports) gameState.pendingMissionReports = [];
+  var patientIds = TreatmentSystem.getPatients(gameState);
+  var conditions = [];
+  var memberNames = [];
+
+  for (var i = 0; i < members.length; i++) {
+    var member = members[i];
+    memberNames.push(member.name);
+    conditions.push({
+      memberId: member.id,
+      name: member.name,
+      injury: member.injury || null,
+      injuryLabel: member.injury ? injuryLabel(member.injury) : '无伤',
+      currentHp: MemberSystem.getCurrentHealth(member, gameState),
+      maxHp: MemberSystem.getMaxHealth(member, gameState),
+      treatment: member.injury
+        ? (patientIds.indexOf(member.id) !== -1 ? '已进入医疗帐篷' : '等待治疗床位')
+        : '无需治疗'
+    });
+  }
+
+  var reportEvents = (activeMission.eventLog || []).concat(result.log || []);
+  for (var e = 0; e < reportEvents.length; e++) reportEvents[e] = localizeLogText(reportEvents[e], memberNames);
+
+  var reportedRewards = clone(result.rewards || {});
+  var interactionRewards = activeMission.interactionRewards || {};
+  var interactionRewardKeys = Object.keys(interactionRewards);
+  for (var ir = 0; ir < interactionRewardKeys.length; ir++) {
+    var rewardKey = interactionRewardKeys[ir];
+    reportedRewards[rewardKey] = (reportedRewards[rewardKey] || 0) + interactionRewards[rewardKey];
+  }
+
+  gameState.pendingMissionReports.push({
+    id: (activeMission.offerId || mission.id) + '_return_' + (gameState.day || 1),
+    missionId: mission.id,
+    name: mission.name,
+    type: mission.type,
+    difficulty: mission.difficulty,
+    success: result.success,
+    battleResult: result.battleResult,
+    returnDay: gameState.day || 1,
+    memberNames: memberNames,
+    outcome: getMissionOutcome(mission, result),
+    rewards: reportedRewards,
+    interactionRewards: clone(interactionRewards),
+    suppliesConsumed: clone(supplySettlement.consumed),
+    suppliesReturned: clone(supplySettlement.returned),
+    assessment: result.assessment ? clone(result.assessment) : null,
+    events: clone(reportEvents),
+    memberConditions: conditions
+  });
+}
+
 var MissionSystem = {
   refreshDailyMissions: function (gameState) {
     var day = gameState.day || 1;
@@ -232,23 +444,38 @@ var MissionSystem = {
     for (var i = 0; i < memberIds.length; i++) {
       if (memberMap['$' + memberIds[i]]) members.push(memberMap['$' + memberIds[i]]);
     }
-    var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
+    var projectedMembers = clone(members);
+    for (var p = 0; p < projectedMembers.length; p++) {
+      MemberSystem.consumeStamina(projectedMembers[p], mission.staminaCost || 0);
+    }
     var foodGap = Math.max(0, recommendation.food - supplies.food);
     var medGap = Math.max(0, recommendation.medkit - supplies.medkit);
-    var score = foodGap * 2 + medGap + (teamPower < mission.requiredPower ? 2 : 0);
+    var projectedConditions = { hungerPenalty: Math.min(0.55, foodGap * 0.18) };
+    var readiness = getMissionReadiness(gameState, mission, projectedMembers, supplies, projectedConditions);
+    var successPercent = Math.round(readiness.overallSuccessRate * 100);
+    var score = successPercent >= 90 ? 0 : (successPercent >= 75 ? 1 : (successPercent >= 60 ? 3 : 5));
     var level = score >= 5 ? '极高' : (score >= 3 ? '高' : (score > 0 ? '中等' : '较低'));
     return {
       level: level,
       score: score,
-      teamPower: teamPower,
+      teamPower: readiness.effectivePower,
+      successRate: readiness.overallSuccessRate,
+      battleWinRate: readiness.battleWinRate,
+      encounterRate: readiness.encounterRate,
       recommendation: recommendation,
       foodGap: foodGap,
       medGap: medGap,
       lines: [
-        '当前战力 ' + teamPower + ' / 建议战力 ' + mission.requiredPower,
+        '综合战力 ' + readiness.effectivePower + ' / 敌方战力 ' + readiness.enemyPower +
+          ' · 预计成功率 ' + successPercent + '%',
+        '遭遇概率 ' + Math.round(readiness.encounterRate * 100) + '% · 遭遇战胜算 ' +
+          Math.round(readiness.battleWinRate * 100) + '%',
+        members.length > 1
+          ? '队伍协作 +' + Math.round(readiness.memberCountBonus * 100) + '% · 补给准备 +' +
+            Math.round(readiness.supplyBonus * 100) + '%'
+          : '单人行动 · 补给准备 +' + Math.round(readiness.supplyBonus * 100) + '%',
         foodGap > 0 ? '口粮不足：预计缺少' + foodGap + '次进食，饥饿会降低战力' : '口粮可覆盖预计任务时长',
-        medGap > 0 ? '医疗不足：伤势可能恶化并转为感染' : '医疗储备可处理常规意外',
-        '途中事件会随机额外消耗口粮或医疗包'
+        medGap > 0 ? '医疗不足：伤势可能恶化并转为感染' : '医疗储备可处理常规意外'
       ]
     };
   },
@@ -307,6 +534,12 @@ var MissionSystem = {
       initialSupplies: clone(check.supplies),
       conditions: { hungerDays: 0, hungerPenalty: 0 },
       eventLog: [],
+      interactionRewards: {},
+      interactionsUsed: [],
+      eventChain: null,
+      lastInteractionElapsedDay: 0,
+      awaitingInteractionId: null,
+      daysElapsed: 0,
       startDay: gameState.day || 1,
       remainingDays: check.mission.durationDays
     });
@@ -318,8 +551,21 @@ var MissionSystem = {
   },
 
   advanceMissionDay: function (gameState, activeMission) {
+    activeMission.daysElapsed = (activeMission.daysElapsed || 0) + 1;
     var dailyLog = this.processMissionDay(gameState, activeMission);
     activeMission.remainingDays = Math.max(0, (activeMission.remainingDays || 1) - 1);
+    var interaction = MissionInteractionSystem.queueInteraction(gameState, activeMission);
+    if (interaction) {
+      for (var i = 0; i < interaction.logLines.length; i++) dailyLog.push(interaction.logLines[i]);
+      return {
+        completed: false,
+        awaitingDecision: true,
+        remainingDays: activeMission.remainingDays,
+        mission: activeMission.mission,
+        dailyLog: dailyLog,
+        interaction: interaction
+      };
+    }
     if (activeMission.remainingDays > 0) {
       return { completed: false, remainingDays: activeMission.remainingDays, mission: activeMission.mission, dailyLog: dailyLog };
     }
@@ -332,7 +578,7 @@ var MissionSystem = {
     var conditions = activeMission.conditions || { hungerDays: 0, hungerPenalty: 0 };
     activeMission.conditions = conditions;
     activeMission.supplies = normalizeSupplies(activeMission.supplies);
-    var log = [];
+    var log = MissionInteractionSystem.buildDailyStory(gameState, activeMission);
 
     if (useSupply(activeMission, 'food', 1)) {
       log.push('队伍消耗1份任务口粮，剩余' + activeMission.supplies.food + '份。');
@@ -360,29 +606,7 @@ var MissionSystem = {
       }
     }
 
-    var eventRoll = Math.random();
-    if (members.length > 0 && eventRoll < Math.min(0.42, (mission.encounterRate || 0.25) * 0.45)) {
-      var target = members[Math.floor(Math.random() * members.length)];
-      var severeRoll = Math.random();
-      var injuryType = severeRoll < 0.22 ? 'heavy' : 'light';
-      MemberSystem.applyInjury(target, injuryType, true);
-      log.push('途中突发意外：' + target.name + '受到' + injuryLabel(injuryType) + '。');
-      if (useSupply(activeMission, 'medkit', 1)) {
-        MemberSystem.treatFieldInjury(target, gameState);
-        log.push('队伍立即消耗1个医疗包处理伤势，剩余' + activeMission.supplies.medkit + '个。');
-      } else {
-        log.push('没有医疗包可用，伤口将在后续行程中继续恶化。');
-      }
-    } else if (eventRoll < 0.62) {
-      if (useSupply(activeMission, 'food', 1)) {
-        log.push('绕路避开危险区域，额外消耗1份任务口粮。');
-      } else {
-        applyHunger(members, conditions, false);
-        log.push('绕路导致行程延误且无口粮补充，饥饿惩罚进一步加重。');
-      }
-    } else {
-      log.push('今日行程平稳，未发生额外补给消耗。');
-    }
+    log.push('今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。');
 
     if (!activeMission.eventLog) activeMission.eventLog = [];
     for (var l = 0; l < log.length; l++) activeMission.eventLog.push(log[l]);
@@ -408,29 +632,35 @@ var MissionSystem = {
     }
 
     var conditions = activeMission.conditions || {};
-    var hungerPenalty = Math.min(0.55, conditions.hungerPenalty || 0);
-    var teamPower = MemberSystem.getTeamMissionPower(members, gameState) * (1 - hungerPenalty);
-    var encounterRate = mission.encounterRate;
-    if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
-    encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
-    var encountered = Math.random() < Math.max(0.05, encounterRate);
+    var readiness = getMissionReadiness(gameState, mission, members,
+      activeMission.initialSupplies || activeMission.supplies, conditions);
+    var encountered = Math.random() < readiness.encounterRate;
     var battleResult = 'great_victory';
-    var result = { success: true, log: [], rewards: {}, injuries: [], battleResult: null };
+    var result = {
+      success: true,
+      log: [],
+      rewards: {},
+      injuries: [],
+      battleResult: null,
+      assessment: readiness
+    };
+    var ammoUsed = {};
 
-    if (hungerPenalty > 0) {
-      result.log.push('队伍因持续饥饿，最终战力降低' + Math.round(hungerPenalty * 100) + '%。');
+    if (readiness.hungerPenalty > 0) {
+      result.log.push('队伍因持续饥饿，最终战力降低' + Math.round(readiness.hungerPenalty * 100) + '%。');
     }
 
     if (encountered) {
-      var ammoUsed = consumeFirearmAmmo(gameState, members);
-      var enemyPower = mission.enemyPower * (1 + (gameState.day || 1) * 0.02);
-      battleResult = CombatSystem.rollBattle(CombatSystem.calculateWinRate(teamPower, enemyPower));
+      ammoUsed = consumeFirearmAmmo(gameState, members);
+      battleResult = CombatSystem.rollBattle(readiness.battleWinRate);
       result.battleResult = battleResult;
       result.success = battleResult === 'great_victory' || battleResult === 'narrow_victory';
-      result.log.push('队伍在' + mission.name + '中遭遇敌情，战斗结果：' + battleResult + '。');
+      result.log.push('战力评估：队伍' + readiness.effectivePower + ' / 敌方' + readiness.enemyPower +
+        '，遭遇战胜算' + Math.round(readiness.battleWinRate * 100) + '%。');
+      result.log.push('队伍在' + mission.name + '中遭遇敌情，战斗结果：' + BATTLE_RESULT_LABELS[battleResult] + '。');
       var ammoTypes = Object.keys(ammoUsed);
       for (var au = 0; au < ammoTypes.length; au++) {
-        result.log.push('战斗消耗' + ammoUsed[ammoTypes[au]] + '发' + ammoTypes[au] + '。');
+        result.log.push('战斗消耗' + ammoUsed[ammoTypes[au]] + '发' + (AMMO_LABELS[ammoTypes[au]] || ammoTypes[au]) + '。');
       }
       result.injuries = CombatSystem.calculateInjuries(members, battleResult);
     } else {
@@ -464,12 +694,33 @@ var MissionSystem = {
     for (var m = 0; m < members.length; m++) {
       if (members[m].status === 'mission') members[m].status = members[m].injury ? 'injured' : 'idle';
     }
-    removeActiveMission(gameState, activeMission);
     if (mission.specialReward === 'free_recruit' && result.success) {
       gameState.freeRecruit = true;
       result.log.push('救援行动带回一名幸存者，获得一次免费招募。');
     }
+    var supplySettlement = settleMissionSupplies(gameState, activeMission, ammoUsed);
+    result.suppliesConsumed = supplySettlement.consumed;
+    result.suppliesReturned = supplySettlement.returned;
+    var admission = TreatmentSystem.autoAdmitInjured(gameState);
+    if (admission.admitted.length > 0) {
+      result.log.push('返营伤员已自动进入医疗帐篷：' + admission.admitted.map(function (member) { return member.name; }).join('、') + '。');
+    }
+    if (admission.waiting.length > 0) {
+      result.log.push('医疗床位已满，等待治疗：' + admission.waiting.map(function (member) { return member.name; }).join('、') + '。');
+    }
+    queueMissionReport(gameState, activeMission, mission, members, result, supplySettlement);
+    removeActiveMission(gameState, activeMission);
     return result;
+  },
+
+  resumeAfterInteraction: function (gameState, activeMissionId) {
+    var activeMission = MissionInteractionSystem.findActiveMission(gameState, activeMissionId);
+    if (!activeMission) return { completed: false, reason: '远征任务已不存在' };
+    if (activeMission.awaitingInteractionId) return { completed: false, reason: '仍有远征抉择等待处理' };
+    if ((activeMission.remainingDays || 0) > 0) {
+      return { completed: false, remainingDays: activeMission.remainingDays };
+    }
+    return { completed: true, result: this.resolveMission(gameState, activeMission) };
   },
 
   getDifficultyLabel: function (difficulty) {
@@ -483,6 +734,22 @@ var MissionSystem = {
 
   getTypeLabel: function (type) {
     return TYPE_LABELS[type] || type;
+  },
+
+  getBattleResultLabel: function (battleResult) {
+    return BATTLE_RESULT_LABELS[battleResult] || battleResult;
+  },
+
+  localizeLogText: function (text, memberNames) {
+    return localizeLogText(text, memberNames);
+  },
+
+  getReportOutcome: function (report) {
+    return getReportOutcome(report);
+  },
+
+  getMissionReadiness: function (gameState, mission, members, supplies, conditions) {
+    return getMissionReadiness(gameState, mission, members, supplies, conditions);
   }
 };
 

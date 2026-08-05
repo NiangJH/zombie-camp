@@ -5,10 +5,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '同时治疗1人，标准治疗速度', treatSlots: 1, healSpeedMod: 1.0, canTreatInfection: false, cost: null },
-      { desc: '同时治疗2人，治疗速度+30%', treatSlots: 2, healSpeedMod: 1.3, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
-      { desc: '同时治疗3人，治疗速度+70%，可治感染', treatSlots: 3, healSpeedMod: 1.7, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
-      { desc: '同时治疗5人，治疗速度+120%', treatSlots: 5, healSpeedMod: 2.2, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
+      { desc: '同时治疗3人，可制作基础药品', treatSlots: 3, healSpeedMod: 1.0, medicineTier: 1, canTreatInfection: false, cost: null },
+      { desc: '同时治疗4人，治疗速度+30%，可制作医疗包', treatSlots: 4, healSpeedMod: 1.3, medicineTier: 2, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
+      { desc: '同时治疗5人，治疗速度+70%，可治感染', treatSlots: 5, healSpeedMod: 1.7, medicineTier: 3, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
+      { desc: '同时治疗7人，治疗速度+120%', treatSlots: 7, healSpeedMod: 2.2, medicineTier: 4, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
     ]
   },
 

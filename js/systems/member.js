@@ -258,7 +258,11 @@ var MemberSystem = {
 
   getMissionPower: function (member, gameState) {
     var bonus = this.getTraitEffect(member, 'missionPowerPercent') / 100;
-    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus));
+    var staminaRatio = Math.max(0, Math.min(1, (member.stamina || 0) / 100));
+    var moraleRatio = Math.max(0, Math.min(1, (member.morale || 0) / 100));
+    var staminaMultiplier = 0.8 + staminaRatio * 0.2;
+    var moraleMultiplier = 0.9 + moraleRatio * 0.1;
+    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus) * staminaMultiplier * moraleMultiplier);
   },
 
   getTeamMissionPower: function (members, gameState) {

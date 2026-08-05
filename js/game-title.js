@@ -34,8 +34,8 @@ function createTitleScene() {
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'load',
             onLoad: function (gameState) {
-              var CampScene = require('./scenes/camp-scene');
-              GameLoop.replaceScene(CampScene.create(gameState));
+              var DayStart = require('./scenes/day-start');
+              GameLoop.replaceScene(DayStart.create(gameState));
             },
             onBack: function () {
               GameLoop.replaceScene(createTitleScene());

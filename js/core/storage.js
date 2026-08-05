@@ -37,6 +37,9 @@ function getDefaultState() {
       cloth: 5,
       food: 20,
       medkit: 1,
+      bandage: 0,
+      herb: 0,
+      herbalMedicine: 0,
       electronics: 0,
       lightAmmo: 0,
       rifleAmmo: 0,
@@ -44,6 +47,8 @@ function getDefaultState() {
     equipmentBag: [],
     unlockedBlueprints: ['bp_club', 'bp_bow', 'bp_light_ammo'],
     activeMissions: [],
+    pendingMissionInteractions: [],
+    pendingMissionReports: [],
     dailyMissions: [],
     missionRefreshDay: 0,
     lastMealDay: 0,
@@ -255,7 +260,14 @@ function migrate(state) {
     if (activeMissions[k].supplies.costs) activeMissions[k].supplies = cloneValue(activeMissions[k].supplies.costs);
     if (!activeMissions[k].conditions) activeMissions[k].conditions = { hungerDays: 0, hungerPenalty: 0 };
     if (!activeMissions[k].eventLog) activeMissions[k].eventLog = [];
+    if (!activeMissions[k].initialSupplies) activeMissions[k].initialSupplies = cloneValue(activeMissions[k].supplies);
+    if (!activeMissions[k].interactionRewards) activeMissions[k].interactionRewards = {};
+    if (!activeMissions[k].interactionsUsed) activeMissions[k].interactionsUsed = [];
+    if (typeof activeMissions[k].daysElapsed !== 'number') activeMissions[k].daysElapsed = 0;
   }
+
+  if (!Array.isArray(state.pendingMissionInteractions)) state.pendingMissionInteractions = [];
+  if (!Array.isArray(state.pendingMissionReports)) state.pendingMissionReports = [];
 
   state.version = CURRENT_VERSION;
 

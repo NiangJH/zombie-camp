@@ -98,13 +98,18 @@ module.exports = [
   {
     id: 'storm', name: '暴风雨', weight: 8,
     effect: function(state) {
-      var foodLoss = randInt(3, 8);
-      var woodLoss = randInt(2, 5);
-      if (state.inventory) {
-        state.inventory.food = Math.max(0, (state.inventory.food || 0) - foodLoss);
-        state.inventory.wood = Math.max(0, (state.inventory.wood || 0) - woodLoss);
-      }
-      return '暴风雨来袭！损失了' + foodLoss + '次进食机会和' + woodLoss + '木材';
+      var dayStage = Math.min(5, Math.floor((Math.max(1, state.day || 1) - 1) / 10));
+      var inventory = state.inventory || {};
+      var foodLoss = Math.min(inventory.food || 0, randInt(1 + dayStage, 2 + dayStage * 2));
+      var woodLoss = Math.min(inventory.wood || 0, randInt(dayStage > 0 ? 1 : 0, 1 + dayStage));
+      inventory.food = Math.max(0, (inventory.food || 0) - foodLoss);
+      inventory.wood = Math.max(0, (inventory.wood || 0) - woodLoss);
+      state.inventory = inventory;
+      if (foodLoss === 0 && woodLoss === 0) return '暴风雨冲击了营地，但物资储备没有进一步损失';
+      var losses = [];
+      if (foodLoss > 0) losses.push(foodLoss + '次进食机会');
+      if (woodLoss > 0) losses.push(woodLoss + '木材');
+      return '暴风雨来袭！损失了' + losses.join('和');
     }
   },
   {
@@ -121,7 +126,7 @@ module.exports = [
     }
   },
   {
-    id: 'peaceful', name: '平安夜晚', weight: 31,
+    id: 'peaceful', name: '平安夜晚', weight: 31, requiresCalmNight: true,
     effect: function(state) {
       if (state.members) {
         for (var i = 0; i < state.members.length; i++) {

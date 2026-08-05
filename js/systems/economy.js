@@ -68,6 +68,9 @@ var EconomySystem = {
         steel: inv.steel || 0,
         cloth: inv.cloth || 0,
         food: inv.food || 0,
+        herb: inv.herb || 0,
+        bandage: inv.bandage || 0,
+        herbalMedicine: inv.herbalMedicine || 0,
         medkit: inv.medkit || 0,
         electronics: inv.electronics || 0
       },

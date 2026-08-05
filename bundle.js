@@ -102,6 +102,39 @@ function drawText(text, x, y, options) {
   ctx.fillText(text, s(x), s(y), maxWidth);
 }
 
+function measureText(text, options) {
+  const opts = options || {};
+  const fontSize = opts.fontSize || 28;
+  ctx.font = (opts.bold ? 'bold ' : '') + s(fontSize) + 'px sans-serif';
+  return ctx.measureText(String(text || '')).width / scale;
+}
+
+function wrapText(text, maxWidth, options) {
+  const sourceLines = String(text == null ? '' : text).split('\n');
+  const result = [];
+  const trailingPunctuation = '，。；：！？、）》】”’';
+  for (let lineIndex = 0; lineIndex < sourceLines.length; lineIndex++) {
+    const source = sourceLines[lineIndex];
+    if (!source) {
+      result.push('');
+      continue;
+    }
+    let current = '';
+    for (let i = 0; i < source.length; i++) {
+      const next = source.charAt(i);
+      const candidate = current + next;
+      if (!current || measureText(candidate, options) <= maxWidth || trailingPunctuation.indexOf(next) !== -1) {
+        current = candidate;
+      } else {
+        result.push(current);
+        current = next;
+      }
+    }
+    if (current) result.push(current);
+  }
+  return result.length ? result : [''];
+}
+
 function drawImage(image, x, y, w, h) {
   if (!image) return;
   ctx.drawImage(image, s(x), s(y), s(w), s(h));
@@ -213,6 +246,8 @@ module.exports = {
   fillRect: fillRect,
   fillGradientRect: fillGradientRect,
   drawText: drawText,
+  measureText: measureText,
+  wrapText: wrapText,
   drawImage: drawImage,
   drawCircle: drawCircle,
   drawLine: drawLine,
@@ -856,6 +891,9 @@ function getDefaultState() {
       cloth: 5,
       food: 20,
       medkit: 1,
+      bandage: 0,
+      herb: 0,
+      herbalMedicine: 0,
       electronics: 0,
       lightAmmo: 0,
       rifleAmmo: 0,
@@ -863,6 +901,8 @@ function getDefaultState() {
     equipmentBag: [],
     unlockedBlueprints: ['bp_club', 'bp_bow', 'bp_light_ammo'],
     activeMissions: [],
+    pendingMissionInteractions: [],
+    pendingMissionReports: [],
     dailyMissions: [],
     missionRefreshDay: 0,
     lastMealDay: 0,
@@ -1074,7 +1114,14 @@ function migrate(state) {
     if (activeMissions[k].supplies.costs) activeMissions[k].supplies = cloneValue(activeMissions[k].supplies.costs);
     if (!activeMissions[k].conditions) activeMissions[k].conditions = { hungerDays: 0, hungerPenalty: 0 };
     if (!activeMissions[k].eventLog) activeMissions[k].eventLog = [];
+    if (!activeMissions[k].initialSupplies) activeMissions[k].initialSupplies = cloneValue(activeMissions[k].supplies);
+    if (!activeMissions[k].interactionRewards) activeMissions[k].interactionRewards = {};
+    if (!activeMissions[k].interactionsUsed) activeMissions[k].interactionsUsed = [];
+    if (typeof activeMissions[k].daysElapsed !== 'number') activeMissions[k].daysElapsed = 0;
   }
+
+  if (!Array.isArray(state.pendingMissionInteractions)) state.pendingMissionInteractions = [];
+  if (!Array.isArray(state.pendingMissionReports)) state.pendingMissionReports = [];
 
   state.version = CURRENT_VERSION;
 
@@ -1608,6 +1655,369 @@ module.exports = {
 
 };
 
+__modules["js/data/story-scripts.js"] = function(module, exports, require) {
+module.exports = [
+  {
+    id: 'quest_001', day: 1, title: '序章：末日降临',
+    triggerType: 'day', triggerValue: 1,
+    narrative: [
+      '病毒爆发后的第14天...',
+      '你带着两名幸存者在废墟中找到了一块空地。',
+      '"我们需要建立一个营地，才能在这个末日中活下去。"',
+      '你看了看周围的断壁残垣，决定就地扎营。'
+    ],
+    rewards: { money: 50 },
+    unlocks: {},
+    nextQuest: 'quest_002'
+  },
+  {
+    id: 'quest_002', day: 3, title: '发现废弃电台',
+    triggerType: 'day', triggerValue: 3,
+    narrative: [
+      '搜索附近区域时，你发现了一台废弃的军用电台。',
+      '"如果能修好它，也许能联系到其他幸存者..."',
+      '你决定把它搬回营地。'
+    ],
+    rewards: { gems: 10 },
+    unlocks: { building: 'radio' },
+    nextQuest: 'quest_003'
+  },
+  {
+    id: 'quest_003', day: 5, title: '第一次尸潮',
+    triggerType: 'day', triggerValue: 5,
+    narrative: [
+      '入夜后，远处传来密集的脚步声和嘶吼。',
+      '"不好！是尸潮！大量丧尸正在逼近！"',
+      '你意识到营地的防御远远不够。',
+      '"我们必须修建哨塔，才能在尸潮中活下来。"'
+    ],
+    rewards: { money: 100, wood: 20 },
+    unlocks: { building: 'tower' },
+    nextQuest: 'quest_004'
+  },
+  {
+    id: 'quest_004', day: 7, title: '武器蓝图',
+    triggerType: 'day', triggerValue: 7,
+    narrative: [
+      '一名幸存者在废弃工厂里找到了一份武器改造蓝图。',
+      '"有了这个，我们就能制造更强的武器了！"',
+      '你立刻决定建造工坊来研发装备。',
+      '末日之中，拥有更好的武器意味着更多生存的希望。'
+    ],
+    rewards: { steel: 15, gems: 5 },
+    unlocks: { building: 'workshop' },
+    nextQuest: 'quest_005'
+  },
+  {
+    id: 'quest_005', day: 10, title: '军事基地线索',
+    triggerType: 'day', triggerValue: 10,
+    narrative: [
+      '电台偶然接收到一段微弱的军方信号。',
+      '"这里是...区域指挥部...在城市北部..."',
+      '信号中提到了一个军事基地的坐标。',
+      '"也许那里还有物资和幸存者，我们应该派人去侦察。"',
+      '你决定开放特殊探索任务。'
+    ],
+    rewards: { money: 200, medkit: 3 },
+    unlocks: { feature: 'special_missions' },
+    nextQuest: 'quest_006'
+  },
+  {
+    id: 'quest_006', day: 15, title: '尸潮升级',
+    triggerType: 'day', triggerValue: 15,
+    narrative: [
+      '最近几天，丧尸数量明显增多，而且出现了变异个体。',
+      '"这些变异丧尸比普通的强壮太多了..."',
+      '你决定修筑围墙来加强营地的整体防御。',
+      '"没有围墙，下一次尸潮我们可能撑不住。"'
+    ],
+    rewards: { wood: 30, steel: 20 },
+    unlocks: { building: 'wall' },
+    nextQuest: 'quest_007'
+  },
+  {
+    id: 'quest_007', day: 20, title: '电台修复',
+    triggerType: 'day', triggerValue: 20,
+    narrative: [
+      '经过多天的努力，营地的电台终于修复完成。',
+      '"信号稳定了！我们可以向外界发送求救信号了！"',
+      '你拿起话筒，深吸一口气。',
+      '"这里是末日营地，请求支援，如有人收到请回复..."',
+      'SOS信号开始向四面八方扩散。'
+    ],
+    rewards: { gems: 20 },
+    unlocks: { feature: 'sos_signal' },
+    nextQuest: 'quest_008'
+  },
+  {
+    id: 'quest_008', day: 25, title: '收到回应',
+    triggerType: 'day', triggerValue: 25,
+    narrative: [
+      '电台突然响起刺耳的噪音，随后传来一个声音。',
+      '"收到你们的信号...我们是安全区救援队..."',
+      '"预计20天后可以派直升机接应，你们需要准备降落场。"',
+      '营地里欢呼声一片，但你知道接下来的日子不会轻松。'
+    ],
+    rewards: { money: 300, gems: 10 },
+    unlocks: { feature: 'landing_zone' },
+    nextQuest: 'quest_009'
+  },
+  {
+    id: 'quest_009', day: 30, title: '变异首领',
+    triggerType: 'day', triggerValue: 30,
+    narrative: [
+      '一个前所未见的巨型变异丧尸出现在营地附近。',
+      '它的身高超过三米，皮肤覆盖着坚硬的甲壳。',
+      '"这是...变异首领！我们的战斗力必须达到500以上才有机会！"',
+      '你下令全营进入最高战备状态。'
+    ],
+    rewards: { steel: 30, medkit: 5, gems: 15 },
+    unlocks: { feature: 'boss_battle' },
+    nextQuest: 'quest_010'
+  },
+  {
+    id: 'quest_010', day: 40, title: '病毒起源',
+    triggerType: 'day', triggerValue: 40,
+    narrative: [
+      '侦察队在军事基地废墟中找到了一份绝密档案。',
+      '"项目代号「创世纪」...生化武器实验...意外泄露..."',
+      '原来这场末日灾难是人为造成的。',
+      '"档案里还提到了一种实验性血清，也许能制造解药。"',
+      '你把文件小心收好，这也许是拯救世界的关键。'
+    ],
+    rewards: { gems: 25 },
+    unlocks: { feature: 'virus_clue' },
+    nextQuest: 'quest_011'
+  },
+  {
+    id: 'quest_011', day: 43, title: '最终准备',
+    triggerType: 'day', triggerValue: 43,
+    narrative: [
+      '"距离直升机到达还有2天，我们必须做好最后的准备。"',
+      '你检查了营地的每一处防御工事。',
+      '所有武器都经过了保养和强化。',
+      '"丧尸的数量越来越多，它们好像感知到了什么..."',
+      '你握紧了手中的武器，为最后的战斗做好了准备。'
+    ],
+    rewards: { money: 500, steel: 30, medkit: 10 },
+    unlocks: {},
+    nextQuest: 'quest_012'
+  },
+  {
+    id: 'quest_012', day: 45, title: '终章：最后的防线',
+    triggerType: 'day', triggerValue: 45,
+    narrative: [
+      '天空中传来直升机的轰鸣声。',
+      '"它来了！救援直升机来了！但是——"',
+      '地平线上涌来了前所未有的丧尸大军，铺天盖地。',
+      '"所有人进入战斗位置！我们只需要撑过最后10波攻击！"',
+      '你站在围墙上，看着远方的火光和直升机的探照灯。',
+      '"活下去，我们一定能活下去！"'
+    ],
+    rewards: { gems: 100 },
+    unlocks: { feature: 'final_battle' },
+    nextQuest: null
+  }
+];
+
+};
+
+__modules["js/systems/economy.js"] = function(module, exports, require) {
+var EconomySystem = {
+  addMoney: function (gameState, amount) {
+    gameState.money = (gameState.money || 0) + amount;
+  },
+
+  spendMoney: function (gameState, amount) {
+    if ((gameState.money || 0) < amount) return false;
+    gameState.money -= amount;
+    return true;
+  },
+
+  addGems: function (gameState, amount) {
+    gameState.gems = (gameState.gems || 0) + amount;
+  },
+
+  spendGems: function (gameState, amount) {
+    if ((gameState.gems || 0) < amount) return false;
+    gameState.gems -= amount;
+    return true;
+  },
+
+  addMaterial: function (gameState, material, amount) {
+    if (!gameState.inventory) gameState.inventory = {};
+    gameState.inventory[material] = (gameState.inventory[material] || 0) + amount;
+  },
+
+  spendMaterials: function (gameState, costs) {
+    if (!this.hasMaterials(gameState, costs)) return false;
+    var keys = Object.keys(costs);
+    for (var i = 0; i < keys.length; i++) {
+      gameState.inventory[keys[i]] -= costs[keys[i]];
+    }
+    return true;
+  },
+
+  hasMaterials: function (gameState, costs) {
+    if (!gameState.inventory) return false;
+    var keys = Object.keys(costs);
+    for (var i = 0; i < keys.length; i++) {
+      if ((gameState.inventory[keys[i]] || 0) < costs[keys[i]]) return false;
+    }
+    return true;
+  },
+
+  addItem: function (gameState, item) {
+    if (!gameState.equipmentBag) gameState.equipmentBag = [];
+    gameState.equipmentBag.push(item);
+  },
+
+  removeItem: function (gameState, itemId) {
+    if (!gameState.equipmentBag) return null;
+    for (var i = 0; i < gameState.equipmentBag.length; i++) {
+      if (gameState.equipmentBag[i].id === itemId || gameState.equipmentBag[i].instanceId === itemId) {
+        return gameState.equipmentBag.splice(i, 1)[0];
+      }
+    }
+    return null;
+  },
+
+  getInventorySummary: function (gameState) {
+    var inv = gameState.inventory || {};
+    var bag = gameState.equipmentBag || [];
+    return {
+      money: gameState.money || 0,
+      gems: gameState.gems || 0,
+      materials: {
+        wood: inv.wood || 0,
+        steel: inv.steel || 0,
+        cloth: inv.cloth || 0,
+        food: inv.food || 0,
+        herb: inv.herb || 0,
+        bandage: inv.bandage || 0,
+        herbalMedicine: inv.herbalMedicine || 0,
+        medkit: inv.medkit || 0,
+        electronics: inv.electronics || 0
+      },
+      equipmentCount: bag.length
+    };
+  },
+
+  consumeFood: function (gameState, memberCount) {
+    if (!gameState.inventory) gameState.inventory = {};
+    var diners = Math.max(0, memberCount || 0);
+    if (diners === 0) return { fed: true, shortage: 0, consumed: 0, diners: 0 };
+    var available = gameState.inventory.food || 0;
+    if (available >= 1) {
+      gameState.inventory.food -= 1;
+      return { fed: true, shortage: 0, consumed: 1, diners: diners };
+    }
+    return { fed: false, shortage: 1, consumed: 0, diners: diners };
+  }
+};
+
+module.exports = EconomySystem;
+
+};
+
+__modules["js/systems/story.js"] = function(module, exports, require) {
+var StoryScripts = require('../data/story-scripts');
+var EconomySystem = require('./economy');
+var SURVIVAL_TARGET_DAY = 45;
+
+var StorySystem = {
+  checkTrigger: function (gameState) {
+    var day = gameState.day || 1;
+    var mainQuest = gameState.story && gameState.story.mainQuest;
+    if (!mainQuest) return null;
+
+    for (var i = 0; i < StoryScripts.length; i++) {
+      var quest = StoryScripts[i];
+      if (quest.id === mainQuest && day >= quest.triggerValue) {
+        return quest;
+      }
+    }
+    return null;
+  },
+
+  completeQuest: function (gameState, questId) {
+    var quest = this.getQuestById(questId);
+    if (!quest) return;
+
+    // Apply rewards
+    var rewards = quest.rewards || {};
+    if (rewards.money) EconomySystem.addMoney(gameState, rewards.money);
+    if (rewards.gems) EconomySystem.addGems(gameState, rewards.gems);
+
+    var rewardKeys = Object.keys(rewards);
+    for (var i = 0; i < rewardKeys.length; i++) {
+      var key = rewardKeys[i];
+      if (key !== 'money' && key !== 'gems') {
+        EconomySystem.addMaterial(gameState, key, rewards[key]);
+      }
+    }
+
+    // Process unlocks
+    var unlocks = quest.unlocks || {};
+    if (unlocks.building) {
+      if (!gameState.buildings) gameState.buildings = {};
+      if (!gameState.buildings[unlocks.building]) {
+        gameState.buildings[unlocks.building] = { level: 1 };
+      } else {
+        gameState.buildings[unlocks.building].level = Math.max(1, gameState.buildings[unlocks.building].level);
+      }
+    }
+
+    // Advance main quest
+    if (!gameState.story) gameState.story = {};
+    gameState.story.mainQuest = quest.nextQuest;
+    if (!gameState.story.completedQuests) gameState.story.completedQuests = [];
+    gameState.story.completedQuests.push(questId);
+  },
+
+  getCurrentQuest: function (gameState) {
+    var mainQuest = gameState.story && gameState.story.mainQuest;
+    if (!mainQuest) return null;
+    return this.getQuestById(mainQuest);
+  },
+
+  getSurvivalTargetDay: function () {
+    return SURVIVAL_TARGET_DAY;
+  },
+
+  getSurvivalProgress: function (gameState) {
+    var day = gameState && gameState.day || 1;
+    return {
+      currentDay: Math.min(day, SURVIVAL_TARGET_DAY),
+      targetDay: SURVIVAL_TARGET_DAY,
+      remainingDays: Math.max(0, SURVIVAL_TARGET_DAY - day)
+    };
+  },
+
+  isGameComplete: function (gameState) {
+    if (gameState && gameState.endlessMode) return false;
+    if (gameState && (gameState.day || 1) > SURVIVAL_TARGET_DAY) return true;
+    var completed = gameState.story && gameState.story.completedQuests;
+    if (!completed) return false;
+    var lastQuest = StoryScripts[StoryScripts.length - 1];
+    for (var i = 0; i < completed.length; i++) {
+      if (completed[i] === lastQuest.id) return true;
+    }
+    return false;
+  },
+
+  getQuestById: function (questId) {
+    for (var i = 0; i < StoryScripts.length; i++) {
+      if (StoryScripts[i].id === questId) return StoryScripts[i];
+    }
+    return null;
+  }
+};
+
+module.exports = StorySystem;
+
+};
+
 __modules["js/systems/star.js"] = function(module, exports, require) {
 var MAX_STAR = 5;
 var UPGRADE_COSTS = { 1: 20, 2: 40, 3: 80, 4: 160 };
@@ -2001,7 +2411,11 @@ var MemberSystem = {
 
   getMissionPower: function (member, gameState) {
     var bonus = this.getTraitEffect(member, 'missionPowerPercent') / 100;
-    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus));
+    var staminaRatio = Math.max(0, Math.min(1, (member.stamina || 0) / 100));
+    var moraleRatio = Math.max(0, Math.min(1, (member.morale || 0) / 100));
+    var staminaMultiplier = 0.8 + staminaRatio * 0.2;
+    var moraleMultiplier = 0.9 + moraleRatio * 0.1;
+    return Math.floor(this.getCombatPower(member, gameState) * (1 + bonus) * staminaMultiplier * moraleMultiplier);
   },
 
   getTeamMissionPower: function (members, gameState) {
@@ -2023,255 +2437,6 @@ module.exports = MemberSystem;
 
 };
 
-__modules["js/systems/combat.js"] = function(module, exports, require) {
-var MemberSystem = require('./member');
-
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function pick(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-var CombatSystem = {
-  calculateWinRate: function(teamPower, enemyPower) {
-    if (teamPower + enemyPower <= 0) return 0.5;
-    return teamPower / (teamPower + enemyPower);
-  },
-
-  rollBattle: function(winRate) {
-    var roll = Math.random();
-    if (winRate > 0.7 && roll < winRate) return 'great_victory';
-    if (roll < winRate) return 'narrow_victory';
-    if (winRate > 0.3) return 'narrow_defeat';
-    return 'crushing_defeat';
-  },
-
-  calculateRewards: function(mission, battleResult) {
-    var rewards = {};
-    var multiplier = 1;
-
-    if (battleResult === 'great_victory') multiplier = 1.5;
-    else if (battleResult === 'narrow_victory') multiplier = 1;
-    else if (battleResult === 'narrow_defeat') multiplier = 0.3;
-    else multiplier = 0;
-
-    var rewardDef = mission.rewards;
-    for (var key in rewardDef) {
-      if (!rewardDef.hasOwnProperty(key)) continue;
-      var range = rewardDef[key];
-      var base = randInt(range[0], range[1]);
-      var final = Math.floor(base * multiplier);
-      if (final > 0) rewards[key] = final;
-    }
-
-    return rewards;
-  },
-
-  calculateInjuries: function(members, battleResult) {
-    var injuries = [];
-    if (!members || members.length === 0 || battleResult === 'great_victory') return injuries;
-
-    var pool = members.slice();
-    if (battleResult === 'narrow_victory') {
-      var count = randInt(1, Math.min(2, pool.length));
-      for (var i = 0; i < count; i++) {
-        var idx = Math.floor(Math.random() * pool.length);
-        injuries.push({ memberId: pool[idx].id, type: 'light' });
-        pool.splice(idx, 1);
-        if (pool.length === 0) break;
-      }
-    } else if (battleResult === 'narrow_defeat') {
-      var count = randInt(1, Math.min(2, pool.length));
-      for (var i = 0; i < count; i++) {
-        var idx = Math.floor(Math.random() * pool.length);
-        injuries.push({ memberId: pool[idx].id, type: 'heavy' });
-        pool.splice(idx, 1);
-        if (pool.length === 0) break;
-      }
-    } else if (battleResult === 'crushing_defeat') {
-      for (var i = 0; i < pool.length; i++) {
-        var roll = Math.random();
-        var type;
-        if (roll < 0.15) type = 'infected';
-        else if (roll < 0.5) type = 'heavy';
-        else type = 'light';
-        injuries.push({ memberId: pool[i].id, type: type });
-      }
-    }
-
-    return injuries;
-  },
-
-  getZombieAttackPower: function(day, isHorde) {
-    var base = 50 + day * 5;
-    return isHorde ? base * 3 : base;
-  },
-
-  generateNightDefense: function(gameState, defenseTotal, attackPower) {
-    var log = [];
-    var damages = [];
-    var ratio = defenseTotal / (defenseTotal + attackPower);
-    var roll = Math.random();
-    var survived = roll < ratio + 0.1;
-    var isHorde = gameState.day % 7 === 0;
-
-    if (isHorde) {
-      log.push('【尸潮来袭！】大量丧尸向营地涌来！');
-    } else {
-      log.push('夜幕降临，丧尸开始靠近营地...');
-    }
-
-    log.push('营地防御力: ' + defenseTotal + ' | 丧尸攻击力: ' + attackPower);
-
-    if (survived) {
-      if (ratio > 0.7) {
-        log.push('防御工事坚固，丧尸几乎无法靠近。');
-        log.push('营地安然度过了这一夜。');
-      } else if (ratio > 0.4) {
-        log.push('丧尸冲击了防线，经过激烈战斗成功击退。');
-        var foodLoss = randInt(2, 5);
-        damages.push({ type: 'material', detail: { food: -foodLoss } });
-        log.push('战斗中损失了' + foodLoss + '次进食机会。');
-      } else {
-        log.push('防线差点被突破！勉强守住了营地。');
-        var foodLoss = randInt(5, 10);
-        var woodLoss = randInt(3, 6);
-        damages.push({ type: 'material', detail: { food: -foodLoss, wood: -woodLoss } });
-        log.push('损失了' + foodLoss + '次进食机会和' + woodLoss + '木材。');
-
-        if (gameState.members && gameState.members.length > 0) {
-          var unlucky = pick(gameState.members);
-          damages.push({ type: 'injury', detail: { memberId: unlucky.id, injuryType: 'light' } });
-          log.push(unlucky.name + '在防御战中受了轻伤。');
-        }
-      }
-    } else {
-      log.push('丧尸突破了防线！营地遭到严重破坏！');
-      var foodLoss = randInt(10, 20);
-      var woodLoss = randInt(5, 10);
-      damages.push({ type: 'material', detail: { food: -foodLoss, wood: -woodLoss } });
-      log.push('损失了' + foodLoss + '次进食机会和' + woodLoss + '木材。');
-
-      if (gameState.members) {
-        var injuredCount = Math.min(randInt(1, 3), gameState.members.length);
-        var pool = gameState.members.slice();
-        for (var i = 0; i < injuredCount; i++) {
-          var idx = Math.floor(Math.random() * pool.length);
-          var m = pool[idx];
-          var injType = Math.random() < 0.3 ? 'heavy' : 'light';
-          damages.push({ type: 'injury', detail: { memberId: m.id, injuryType: injType } });
-          log.push(m.name + '受了' + (injType === 'heavy' ? '重伤' : '轻伤') + '！');
-          pool.splice(idx, 1);
-          if (pool.length === 0) break;
-        }
-      }
-    }
-
-    return { survived: survived, log: log, damages: damages };
-  }
-};
-
-module.exports = CombatSystem;
-
-};
-
-__modules["js/systems/economy.js"] = function(module, exports, require) {
-var EconomySystem = {
-  addMoney: function (gameState, amount) {
-    gameState.money = (gameState.money || 0) + amount;
-  },
-
-  spendMoney: function (gameState, amount) {
-    if ((gameState.money || 0) < amount) return false;
-    gameState.money -= amount;
-    return true;
-  },
-
-  addGems: function (gameState, amount) {
-    gameState.gems = (gameState.gems || 0) + amount;
-  },
-
-  spendGems: function (gameState, amount) {
-    if ((gameState.gems || 0) < amount) return false;
-    gameState.gems -= amount;
-    return true;
-  },
-
-  addMaterial: function (gameState, material, amount) {
-    if (!gameState.inventory) gameState.inventory = {};
-    gameState.inventory[material] = (gameState.inventory[material] || 0) + amount;
-  },
-
-  spendMaterials: function (gameState, costs) {
-    if (!this.hasMaterials(gameState, costs)) return false;
-    var keys = Object.keys(costs);
-    for (var i = 0; i < keys.length; i++) {
-      gameState.inventory[keys[i]] -= costs[keys[i]];
-    }
-    return true;
-  },
-
-  hasMaterials: function (gameState, costs) {
-    if (!gameState.inventory) return false;
-    var keys = Object.keys(costs);
-    for (var i = 0; i < keys.length; i++) {
-      if ((gameState.inventory[keys[i]] || 0) < costs[keys[i]]) return false;
-    }
-    return true;
-  },
-
-  addItem: function (gameState, item) {
-    if (!gameState.equipmentBag) gameState.equipmentBag = [];
-    gameState.equipmentBag.push(item);
-  },
-
-  removeItem: function (gameState, itemId) {
-    if (!gameState.equipmentBag) return null;
-    for (var i = 0; i < gameState.equipmentBag.length; i++) {
-      if (gameState.equipmentBag[i].id === itemId || gameState.equipmentBag[i].instanceId === itemId) {
-        return gameState.equipmentBag.splice(i, 1)[0];
-      }
-    }
-    return null;
-  },
-
-  getInventorySummary: function (gameState) {
-    var inv = gameState.inventory || {};
-    var bag = gameState.equipmentBag || [];
-    return {
-      money: gameState.money || 0,
-      gems: gameState.gems || 0,
-      materials: {
-        wood: inv.wood || 0,
-        steel: inv.steel || 0,
-        cloth: inv.cloth || 0,
-        food: inv.food || 0,
-        medkit: inv.medkit || 0,
-        electronics: inv.electronics || 0
-      },
-      equipmentCount: bag.length
-    };
-  },
-
-  consumeFood: function (gameState, memberCount) {
-    if (!gameState.inventory) gameState.inventory = {};
-    var diners = Math.max(0, memberCount || 0);
-    if (diners === 0) return { fed: true, shortage: 0, consumed: 0, diners: 0 };
-    var available = gameState.inventory.food || 0;
-    if (available >= 1) {
-      gameState.inventory.food -= 1;
-      return { fed: true, shortage: 0, consumed: 1, diners: diners };
-    }
-    return { fed: false, shortage: 1, consumed: 0, diners: diners };
-  }
-};
-
-module.exports = EconomySystem;
-
-};
-
 __modules["js/data/buildings.js"] = function(module, exports, require) {
 module.exports = {
   tent: {
@@ -2280,10 +2445,10 @@ module.exports = {
     unlockDay: 0,
     levels: [
       null,
-      { desc: '同时治疗1人，标准治疗速度', treatSlots: 1, healSpeedMod: 1.0, canTreatInfection: false, cost: null },
-      { desc: '同时治疗2人，治疗速度+30%', treatSlots: 2, healSpeedMod: 1.3, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
-      { desc: '同时治疗3人，治疗速度+70%，可治感染', treatSlots: 3, healSpeedMod: 1.7, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
-      { desc: '同时治疗5人，治疗速度+120%', treatSlots: 5, healSpeedMod: 2.2, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
+      { desc: '同时治疗3人，可制作基础药品', treatSlots: 3, healSpeedMod: 1.0, medicineTier: 1, canTreatInfection: false, cost: null },
+      { desc: '同时治疗4人，治疗速度+30%，可制作医疗包', treatSlots: 4, healSpeedMod: 1.3, medicineTier: 2, canTreatInfection: false, cost: { wood: 20, cloth: 10 } },
+      { desc: '同时治疗5人，治疗速度+70%，可治感染', treatSlots: 5, healSpeedMod: 1.7, medicineTier: 3, canTreatInfection: true, cost: { wood: 40, cloth: 20, medkit: 5 } },
+      { desc: '同时治疗7人，治疗速度+120%', treatSlots: 7, healSpeedMod: 2.2, medicineTier: 4, canTreatInfection: true, cost: { steel: 20, medkit: 15 } }
     ]
   },
 
@@ -2378,6 +2543,3104 @@ module.exports = {
     ]
   }
 };
+
+};
+
+__modules["js/systems/building.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+
+var MAX_LEVEL = 4;
+
+var BuildingSystem = {
+  getLevel: function (gameState, key) {
+    var b = gameState.buildings && gameState.buildings[key];
+    if (!b) return 0;
+    return b.level || 0;
+  },
+
+  getData: function (key, level) {
+    var building = BuildingData[key];
+    if (!building || level < 1 || level > MAX_LEVEL) return null;
+    return building.levels[level];
+  },
+
+  isUnlocked: function (gameState, key) {
+    return this.getLevel(gameState, key) > 0;
+  },
+
+  canBuild: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return false;
+    var currentLevel = this.getLevel(gameState, key);
+    if (currentLevel > 0) return false;
+    var data = building.levels[1];
+    if (!data.cost) return true;
+    return this._hasResources(gameState, data.cost);
+  },
+
+  canUpgrade: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return false;
+    var currentLevel = this.getLevel(gameState, key);
+    var nextLevel = currentLevel + 1;
+    if (nextLevel > MAX_LEVEL) return false;
+    var data = building.levels[nextLevel];
+    if (!data || !data.cost) return false;
+    return this._hasResources(gameState, data.cost);
+  },
+
+  getUpgradePreview: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return null;
+    var currentLevel = this.getLevel(gameState, key);
+    var nextLevel = currentLevel + 1;
+    if (currentLevel < 1 || nextLevel > MAX_LEVEL) {
+      return {
+        key: key,
+        currentLevel: currentLevel,
+        nextLevel: null,
+        current: currentLevel > 0 ? building.levels[currentLevel] : null,
+        next: null,
+        cost: null,
+        materials: [],
+        canUpgrade: false,
+        maxLevel: currentLevel >= MAX_LEVEL
+      };
+    }
+    var next = building.levels[nextLevel];
+    var cost = next && next.cost || {};
+    var inventory = gameState.inventory || {};
+    var materials = [];
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      var owned = inventory[keys[i]] || 0;
+      materials.push({
+        material: keys[i],
+        required: cost[keys[i]],
+        owned: owned,
+        missing: Math.max(0, cost[keys[i]] - owned)
+      });
+    }
+    return {
+      key: key,
+      currentLevel: currentLevel,
+      nextLevel: nextLevel,
+      current: building.levels[currentLevel],
+      next: next,
+      cost: cost,
+      materials: materials,
+      canUpgrade: this._hasResources(gameState, cost),
+      maxLevel: false
+    };
+  },
+
+  upgrade: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return false;
+
+    var currentLevel = this.getLevel(gameState, key);
+    var nextLevel = currentLevel + 1;
+    if (nextLevel > MAX_LEVEL) return false;
+
+    var data = building.levels[nextLevel];
+    if (!data) return false;
+
+    if (data.cost) {
+      if (!this._hasResources(gameState, data.cost)) return false;
+      this._deductResources(gameState, data.cost);
+    }
+
+    if (!gameState.buildings) gameState.buildings = {};
+    if (!gameState.buildings[key]) gameState.buildings[key] = {};
+    gameState.buildings[key].level = nextLevel;
+    return true;
+  },
+
+  build: function (gameState, key) {
+    var building = BuildingData[key];
+    if (!building) return false;
+    if (this.getLevel(gameState, key) > 0) return false;
+
+    var data = building.levels[1];
+    if (data.cost) {
+      if (!this._hasResources(gameState, data.cost)) return false;
+      this._deductResources(gameState, data.cost);
+    }
+
+    if (!gameState.buildings) gameState.buildings = {};
+    if (!gameState.buildings[key]) gameState.buildings[key] = {};
+    gameState.buildings[key].level = 1;
+    return true;
+  },
+
+  getDefenseTotal: function (gameState) {
+    var total = 0;
+    var towerLv = this.getLevel(gameState, 'tower');
+    if (towerLv > 0) {
+      total += BuildingData.tower.levels[towerLv].defense;
+    }
+    var wallLv = this.getLevel(gameState, 'wall');
+    if (wallLv > 0) {
+      total += BuildingData.wall.levels[wallLv].defense;
+    }
+    return total;
+  },
+
+  getDormCapacity: function (gameState) {
+    var lv = this.getLevel(gameState, 'dormitory');
+    if (lv === 0) return 0;
+    return BuildingData.dormitory.levels[lv].capacity;
+  },
+
+  getTreatSlots: function (gameState) {
+    var lv = this.getLevel(gameState, 'tent');
+    if (lv === 0) return 0;
+    return BuildingData.tent.levels[lv].treatSlots;
+  },
+
+  getMissionSlots: function (gameState) {
+    var lv = this.getLevel(gameState, 'command');
+    if (lv === 0) return 0;
+    return BuildingData.command.levels[lv].missionSlots;
+  },
+
+  getStaminaRecovery: function (gameState) {
+    var lv = this.getLevel(gameState, 'dormitory');
+    if (lv === 0) return 0;
+    return BuildingData.dormitory.levels[lv].staminaRecovery;
+  },
+
+  getAllStatus: function (gameState) {
+    var result = [];
+    var keys = Object.keys(BuildingData);
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var building = BuildingData[key];
+      var lv = this.getLevel(gameState, key);
+      result.push({
+        key: key,
+        name: building.name,
+        emoji: building.emoji,
+        level: lv,
+        maxLevel: MAX_LEVEL,
+        unlocked: lv > 0,
+        unlockDay: building.unlockDay,
+        canUpgrade: lv > 0 ? this.canUpgrade(gameState, key) : false,
+        canBuild: lv === 0 ? this.canBuild(gameState, key) : false
+      });
+    }
+    return result;
+  },
+
+  _hasResources: function (gameState, cost) {
+    var res = gameState.inventory || {};
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      if ((res[keys[i]] || 0) < cost[keys[i]]) return false;
+    }
+    return true;
+  },
+
+  _deductResources: function (gameState, cost) {
+    if (!gameState.inventory) gameState.inventory = {};
+    var keys = Object.keys(cost);
+    for (var i = 0; i < keys.length; i++) {
+      gameState.inventory[keys[i]] = (gameState.inventory[keys[i]] || 0) - cost[keys[i]];
+    }
+  }
+};
+
+module.exports = BuildingSystem;
+
+};
+
+__modules["js/data/items.js"] = function(module, exports, require) {
+module.exports = {
+  weapons: [
+    // Tier 1 - N
+    { id: 'wpn_001', name: '木棒', tier: 'N', bonus: { atk: 5 }, desc: '聊胜于无' },
+    { id: 'wpn_002', name: '菜刀', tier: 'N', bonus: { atk: 8 }, desc: '厨房里顺来的' },
+    { id: 'wpn_003', name: '简易弓', tier: 'N', bonus: { atk: 7 }, desc: '树枝和绳子做的' },
+    // Tier 2 - R
+    { id: 'wpn_004', name: '铁管', tier: 'R', bonus: { atk: 12 }, desc: '结实耐用的铁管' },
+    { id: 'wpn_005', name: '弩', tier: 'R', bonus: { atk: 15 }, desc: '安静高效的远程武器' },
+    { id: 'wpn_006', name: '匕首', tier: 'R', bonus: { atk: 10, def: 3 }, desc: '近身格斗利器' },
+    // Tier 3 - SR
+    { id: 'wpn_007', name: '武士刀', tier: 'SR', bonus: { atk: 22 }, desc: '锋利无比的冷兵器' },
+    { id: 'wpn_008', name: '改装步枪', tier: 'SR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
+    { id: 'wpn_009', name: '战斧', tier: 'SR', bonus: { atk: 25, hp: 20 }, desc: '劈僵尸如砍瓜切菜' },
+    // Tier 4 - SSR
+    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 40 }, desc: '制式军用武器' },
+    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
+    { id: 'wpn_012', name: '电锯', tier: 'SSR', bonus: { atk: 45, hp: 30 }, desc: '暴力美学的终极体现' }
+  ],
+
+  armors: [
+    // Tier 1 - N
+    { id: 'arm_001', name: '布衣', tier: 'N', bonus: { def: 5 }, desc: '普通衣服' },
+    { id: 'arm_002', name: '皮外套', tier: 'N', bonus: { def: 8 }, desc: '厚实的皮夹克' },
+    // Tier 2 - R
+    { id: 'arm_003', name: '防刺服', tier: 'R', bonus: { def: 12 }, desc: '能挡住僵尸的抓咬' },
+    { id: 'arm_004', name: '头盔', tier: 'R', bonus: { def: 10, hp: 15 }, desc: '保护要害部位' },
+    // Tier 3 - SR
+    { id: 'arm_005', name: '防弹衣', tier: 'SR', bonus: { def: 22, hp: 20 }, desc: '警用防弹背心' },
+    { id: 'arm_006', name: '军用护甲', tier: 'SR', bonus: { def: 25 }, desc: '正规军事装备' },
+    // Tier 4 - SSR
+    { id: 'arm_007', name: '特种作战服', tier: 'SSR', bonus: { def: 38, hp: 40 }, desc: '特种部队专用装备' },
+    { id: 'arm_008', name: '动力装甲', tier: 'SSR', bonus: { def: 45, hp: 50, atk: 10 }, desc: '传说中的动力外骨骼' }
+  ]
+};
+
+};
+
+__modules["js/systems/combat.js"] = function(module, exports, require) {
+var MemberSystem = require('./member');
+var Items = require('../data/items');
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function getCampMembers(gameState) {
+  var members = gameState.members || [];
+  return members.filter(function (member) { return member.status !== 'mission'; });
+}
+
+function getRaidEquipment(day) {
+  var groups = [Items.weapons, Items.armors];
+  var pool = [];
+  for (var g = 0; g < groups.length; g++) {
+    for (var i = 0; i < groups[g].length; i++) {
+      if (groups[g][i].tier === 'N' || (day >= 8 && groups[g][i].tier === 'R')) pool.push(groups[g][i]);
+    }
+  }
+  return pool.length > 0 ? clone(pick(pool)) : null;
+}
+
+function formatRaidLoot(loot) {
+  var names = {
+    steel: '钢铁', cloth: '布料', food: '任务口粮', medkit: '医疗包',
+    lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹'
+  };
+  var parts = [];
+  var keys = Object.keys(loot.materials || {});
+  for (var i = 0; i < keys.length; i++) {
+    if (loot.materials[keys[i]] > 0) parts.push((names[keys[i]] || keys[i]) + '+' + loot.materials[keys[i]]);
+  }
+  if (loot.equipment) parts.push(loot.equipment.name + '×1');
+  return parts.join('、');
+}
+
+function interpolate(value, start, end, min, max) {
+  if (end <= start) return max;
+  return min + (value - start) / (end - start) * (max - min);
+}
+
+function getBreachChance(defenseTotal, attackPower) {
+  if (attackPower <= 0) return 0;
+  if (defenseTotal <= 0) return 0.95;
+
+  var pressure = attackPower / defenseTotal;
+  if (pressure <= 0.45) return 0;
+  if (pressure <= 0.7) return interpolate(pressure, 0.45, 0.7, 0, 0.04);
+  if (pressure <= 1) return interpolate(pressure, 0.7, 1, 0.04, 0.18);
+  if (pressure <= 1.3) return interpolate(pressure, 1, 1.3, 0.18, 0.42);
+  if (pressure <= 1.8) return interpolate(pressure, 1.3, 1.8, 0.42, 0.72);
+  return Math.min(0.92, interpolate(pressure, 1.8, 2.8, 0.72, 0.92));
+}
+
+function getCappedLoss(gameState, material, min, max) {
+  var inventory = gameState.inventory || {};
+  var available = Math.max(0, inventory[material] || 0);
+  if (available === 0 || max <= 0) return 0;
+  min = Math.max(0, Math.min(min, max));
+  return Math.min(available, randInt(min, max));
+}
+
+function addMaterialDamage(damages, foodLoss, woodLoss) {
+  var detail = {};
+  if (foodLoss > 0) detail.food = -foodLoss;
+  if (woodLoss > 0) detail.wood = -woodLoss;
+  if (foodLoss > 0 || woodLoss > 0) {
+    damages.push({ type: 'material', detail: detail });
+  }
+}
+
+function describeLoss(foodLoss, woodLoss) {
+  var parts = [];
+  if (foodLoss > 0) parts.push(foodLoss + '次进食机会');
+  if (woodLoss > 0) parts.push(woodLoss + '木材');
+  if (parts.length === 0) return '物资储备未受进一步损失。';
+  return '损失了' + parts.join('和') + '。';
+}
+
+function getCampaignThreatBase(day) {
+  day = Math.max(1, day || 1);
+  var campaignDay = Math.min(45, day);
+  var elapsed = campaignDay - 1;
+  var base = 38 + elapsed * 2.8 + elapsed * elapsed * 0.035;
+  if (day > 45) base += (day - 45) * 7;
+  return Math.floor(base);
+}
+
+var CombatSystem = {
+  calculateWinRate: function(teamPower, enemyPower) {
+    if (teamPower + enemyPower <= 0) return 0.5;
+    if (enemyPower <= 0) return 0.98;
+    if (teamPower <= 0) return 0.05;
+
+    var ratio = teamPower / enemyPower;
+    if (ratio <= 0.5) return interpolate(ratio, 0, 0.5, 0.05, 0.20);
+    if (ratio <= 0.75) return interpolate(ratio, 0.5, 0.75, 0.20, 0.45);
+    if (ratio <= 1) return interpolate(ratio, 0.75, 1, 0.45, 0.70);
+    if (ratio <= 1.25) return interpolate(ratio, 1, 1.25, 0.70, 0.84);
+    if (ratio <= 1.5) return interpolate(ratio, 1.25, 1.5, 0.84, 0.92);
+    return Math.min(0.97, interpolate(ratio, 1.5, 2, 0.92, 0.97));
+  },
+
+  rollBattle: function(winRate) {
+    var roll = Math.random();
+    if (roll < winRate) {
+      if (winRate >= 0.75 && roll < winRate * 0.65) return 'great_victory';
+      return 'narrow_victory';
+    }
+    if (winRate >= 0.35 || roll < 0.9) return 'narrow_defeat';
+    return 'crushing_defeat';
+  },
+
+  calculateRewards: function(mission, battleResult) {
+    var rewards = {};
+    var multiplier = 1;
+
+    if (battleResult === 'great_victory') multiplier = 1.5;
+    else if (battleResult === 'narrow_victory') multiplier = 1;
+    else if (battleResult === 'narrow_defeat') multiplier = 0.3;
+    else multiplier = 0;
+
+    var rewardDef = mission.rewards;
+    for (var key in rewardDef) {
+      if (!rewardDef.hasOwnProperty(key)) continue;
+      var range = rewardDef[key];
+      var base = randInt(range[0], range[1]);
+      var final = Math.floor(base * multiplier);
+      if (final > 0) rewards[key] = final;
+    }
+
+    return rewards;
+  },
+
+  calculateInjuries: function(members, battleResult) {
+    var injuries = [];
+    if (!members || members.length === 0 || battleResult === 'great_victory') return injuries;
+
+    var pool = members.slice();
+    if (battleResult === 'narrow_victory') {
+      var count = randInt(1, Math.min(2, pool.length));
+      for (var i = 0; i < count; i++) {
+        var idx = Math.floor(Math.random() * pool.length);
+        injuries.push({ memberId: pool[idx].id, type: 'light' });
+        pool.splice(idx, 1);
+        if (pool.length === 0) break;
+      }
+    } else if (battleResult === 'narrow_defeat') {
+      var count = randInt(1, Math.min(2, pool.length));
+      for (var i = 0; i < count; i++) {
+        var idx = Math.floor(Math.random() * pool.length);
+        injuries.push({ memberId: pool[idx].id, type: 'heavy' });
+        pool.splice(idx, 1);
+        if (pool.length === 0) break;
+      }
+    } else if (battleResult === 'crushing_defeat') {
+      for (var i = 0; i < pool.length; i++) {
+        var roll = Math.random();
+        var type;
+        if (roll < 0.15) type = 'infected';
+        else if (roll < 0.5) type = 'heavy';
+        else type = 'light';
+        injuries.push({ memberId: pool[i].id, type: type });
+      }
+    }
+
+    return injuries;
+  },
+
+  getZombieAttackPower: function(day, isHorde) {
+    day = Math.max(1, day || 1);
+    var base = getCampaignThreatBase(day);
+    if (!isHorde) return base;
+
+    var multiplier = 1.45 + Math.min(0.90, (day - 1) * 0.017);
+    return Math.floor(base * multiplier);
+  },
+
+  getNightThreatForecast: function(day) {
+    day = Math.max(1, day || 1);
+    var zombie = this.getZombieAttackPower(day, false);
+    var horde = this.getZombieAttackPower(day, true);
+    var raider = day < 4 ? 0 : this.getRaiderAttackPower(day);
+    return {
+      min: raider > 0 ? Math.min(zombie, raider) : zombie,
+      max: Math.max(zombie, horde, raider),
+      zombie: zombie,
+      horde: horde,
+      raider: raider
+    };
+  },
+
+  getZombieWaveLabel: function(day, isHorde) {
+    if (!isHorde) return '零散尸群';
+    if (day <= 14) return '小型尸潮';
+    if (day <= 35) return '中型尸潮';
+    return '大型尸潮';
+  },
+
+  generateNightDefense: function(gameState, defenseTotal, attackPower, options) {
+    var log = [];
+    var damages = [];
+    var day = Math.max(1, gameState.day || 1);
+    var dayStage = Math.min(5, Math.floor((day - 1) / 10));
+    var pressure = defenseTotal > 0 ? attackPower / defenseTotal : attackPower > 0 ? 99 : 0;
+    var breachChance = getBreachChance(defenseTotal, attackPower);
+    var roll = Math.random();
+    var survived = roll >= breachChance;
+    var isHorde = options && typeof options.isHorde === 'boolean' ? options.isHorde : day % 7 === 0;
+    var outcome = survived ? (pressure <= 0.55 ? 'secure' : pressure <= 0.9 ? 'pressured' : 'strained') : 'breached';
+    var waveLabel = this.getZombieWaveLabel(day, isHorde);
+
+    if (isHorde) {
+      log.push('【' + waveLabel + '来袭！】成群丧尸向营地涌来！');
+    } else {
+      log.push('夜幕降临，' + waveLabel + '开始靠近营地...');
+    }
+
+    log.push('营地防御力: ' + defenseTotal + ' | 丧尸攻击力: ' + attackPower);
+    log.push('防线压力: ' + Math.round(pressure * 100) + '% | 突破风险: ' + Math.round(breachChance * 100) + '%');
+
+    if (survived) {
+      if (outcome === 'secure') {
+        log.push('防御工事坚固，丧尸几乎无法靠近。');
+        log.push('营地安然度过了这一夜。');
+      } else if (outcome === 'pressured') {
+        log.push('丧尸冲击了防线，经过激烈战斗成功击退。');
+        var foodLoss = getCappedLoss(gameState, 'food', 0, 1 + dayStage + (isHorde ? 1 : 0));
+        addMaterialDamage(damages, foodLoss, 0);
+        log.push(describeLoss(foodLoss, 0));
+      } else {
+        log.push('防线差点被突破！勉强守住了营地。');
+        var foodLoss = getCappedLoss(gameState, 'food', 1, 2 + dayStage + (isHorde ? 1 : 0));
+        var woodLoss = getCappedLoss(gameState, 'wood', 0, 1 + dayStage + (isHorde ? 1 : 0));
+        addMaterialDamage(damages, foodLoss, woodLoss);
+        log.push(describeLoss(foodLoss, woodLoss));
+
+        var strainedInjuryChance = Math.min(0.65, 0.15 + dayStage * 0.08 + Math.max(0, pressure - 0.9) * 0.25);
+        var campMembers = getCampMembers(gameState);
+        if (campMembers.length > 0 && Math.random() < strainedInjuryChance) {
+          var unlucky = pick(campMembers);
+          damages.push({ type: 'injury', detail: { memberId: unlucky.id, injuryType: 'light' } });
+          log.push(unlucky.name + '在防御战中受了轻伤。');
+        }
+      }
+    } else {
+      log.push('丧尸突破了防线！守备队正在组织营地撤退与反击！');
+      var foodLoss = getCappedLoss(gameState, 'food', 1 + dayStage, 3 + dayStage * 2 + (isHorde ? 1 : 0));
+      var woodLoss = getCappedLoss(gameState, 'wood', dayStage > 0 ? 1 : 0, 1 + dayStage + (isHorde ? 1 : 0));
+      addMaterialDamage(damages, foodLoss, woodLoss);
+      log.push(describeLoss(foodLoss, woodLoss));
+
+      var injuryChance = Math.min(0.9, 0.4 + dayStage * 0.08 + Math.min(0.25, pressure * 0.1));
+      var campMembers = getCampMembers(gameState);
+      if (campMembers.length > 0 && Math.random() < injuryChance) {
+        var maxInjured = Math.min(campMembers.length, 1 + Math.floor(dayStage / 2));
+        var injuredCount = randInt(1, maxInjured);
+        var pool = campMembers.slice();
+        for (var i = 0; i < injuredCount; i++) {
+          var idx = Math.floor(Math.random() * pool.length);
+          var m = pool[idx];
+          var heavyChance = Math.min(0.45, 0.05 + dayStage * 0.07 + (pressure > 1.3 ? 0.12 : 0));
+          var injType = Math.random() < heavyChance ? 'heavy' : 'light';
+          damages.push({ type: 'injury', detail: { memberId: m.id, injuryType: injType } });
+          log.push(m.name + '受了' + (injType === 'heavy' ? '重伤' : '轻伤') + '！');
+          pool.splice(idx, 1);
+          if (pool.length === 0) break;
+        }
+      }
+    }
+
+    return {
+      survived: survived,
+      outcome: outcome,
+      pressure: pressure,
+      breachChance: breachChance,
+      waveLabel: waveLabel,
+      log: log,
+      damages: damages
+    };
+  },
+
+  getRaiderAttackPower: function(day) {
+    day = Math.max(1, day || 1);
+    var campaignDay = Math.min(45, day);
+    var elapsed = campaignDay - 1;
+    var power = 44 + elapsed * 2.7 + elapsed * elapsed * 0.025;
+    if (day > 45) power += (day - 45) * 6;
+    return Math.floor(power);
+  },
+
+  generateRaiderDefense: function(gameState, defenseTotal, attackPower) {
+    var log = ['【敌对势力入侵】武装掠夺者趁夜逼近营地！'];
+    var damages = [];
+    var day = Math.max(1, gameState.day || 1);
+    var dayStage = Math.min(5, Math.floor((day - 1) / 10));
+    var pressure = defenseTotal > 0 ? attackPower / defenseTotal : attackPower > 0 ? 99 : 0;
+    var breachChance = getBreachChance(defenseTotal, attackPower);
+    var survived = Math.random() >= breachChance;
+    var outcome = survived ? (pressure <= 0.55 ? 'secure' : pressure <= 0.9 ? 'pressured' : 'strained') : 'breached';
+    var loot = { materials: {}, equipment: null };
+
+    log.push('营地防御力: ' + defenseTotal + ' | 敌对势力战力: ' + attackPower);
+    log.push('防线压力: ' + Math.round(pressure * 100) + '% | 失守风险: ' + Math.round(breachChance * 100) + '%');
+
+    if (survived) {
+      log.push(outcome === 'secure'
+        ? '守备队提前发现敌踪，以交叉火力击溃了入侵者。'
+        : '守备队经过交火击退了入侵者，营地防线仍然完整。');
+      loot.materials.steel = randInt(1, 2 + dayStage);
+      loot.materials.cloth = randInt(1, 2 + dayStage);
+      if (Math.random() < 0.65) {
+        var ammoType = day >= 12 && Math.random() < 0.45 ? 'rifleAmmo' : 'lightAmmo';
+        loot.materials[ammoType] = randInt(1, 3 + dayStage);
+      }
+      if (Math.random() < Math.min(0.45, 0.25 + dayStage * 0.04)) {
+        loot.equipment = getRaidEquipment(day);
+      }
+      log.push('清理战场后缴获：' + formatRaidLoot(loot) + '。');
+    } else {
+      log.push('敌对势力突破外围防线，抢走部分储备后撤离！');
+      var foodLoss = getCappedLoss(gameState, 'food', 1, 2 + dayStage);
+      var medkitLoss = getCappedLoss(gameState, 'medkit', 0, 1 + Math.floor(dayStage / 2));
+      var steelLoss = getCappedLoss(gameState, 'steel', 0, 1 + dayStage);
+      var detail = {};
+      if (foodLoss > 0) detail.food = -foodLoss;
+      if (medkitLoss > 0) detail.medkit = -medkitLoss;
+      if (steelLoss > 0) detail.steel = -steelLoss;
+      if (Object.keys(detail).length > 0) damages.push({ type: 'material', detail: detail });
+      var lossParts = [];
+      if (foodLoss > 0) lossParts.push(foodLoss + '份任务口粮');
+      if (medkitLoss > 0) lossParts.push(medkitLoss + '个医疗包');
+      if (steelLoss > 0) lossParts.push(steelLoss + '钢铁');
+      log.push(lossParts.length > 0 ? '物资损失：' + lossParts.join('、') + '。' : '仓库及时封锁，物资没有进一步损失。');
+
+      var defenders = getCampMembers(gameState);
+      if (defenders.length > 0 && Math.random() < Math.min(0.8, 0.35 + pressure * 0.18)) {
+        var injured = pick(defenders);
+        var injuryType = pressure > 1.35 && Math.random() < 0.35 ? 'heavy' : 'light';
+        damages.push({ type: 'injury', detail: { memberId: injured.id, injuryType: injuryType } });
+        log.push(injured.name + '在抵抗入侵时受到' + (injuryType === 'heavy' ? '重伤' : '轻伤') + '。');
+      }
+    }
+
+    return {
+      survived: survived,
+      outcome: outcome,
+      pressure: pressure,
+      breachChance: breachChance,
+      log: log,
+      damages: damages,
+      loot: loot
+    };
+  }
+};
+
+module.exports = CombatSystem;
+
+};
+
+__modules["js/systems/treatment.js"] = function(module, exports, require) {
+var BuildingData = require('../data/buildings');
+var MemberSystem = require('./member');
+var EconomySystem = require('./economy');
+
+var REQUIRED_PROGRESS = { light: 1, heavy: 3, infected: 5 };
+var INJURY_PRIORITY = { light: 1, heavy: 2, infected: 3 };
+var MEDICINE_RECIPES = [
+  {
+    id: 'bandage', name: '简易绷带', level: 1, amount: 2,
+    cost: { cloth: 2 }, desc: '处理轻伤，少量推进重伤治疗'
+  },
+  {
+    id: 'herbalMedicine', name: '药草敷剂', level: 1, amount: 1,
+    cost: { herb: 3, cloth: 1 }, desc: '稳定重伤并恢复较多生命'
+  },
+  {
+    id: 'medkit', name: '医疗包', level: 2, amount: 1,
+    cost: { bandage: 2, herb: 2 }, desc: '显著推进伤病治疗，帐篷Lv.2解锁'
+  }
+];
+var MEDICINE_EFFECTS = {
+  bandage: { name: '简易绷带', progress: 1, healthPercent: 0.12, injuries: ['light', 'heavy'] },
+  herbalMedicine: { name: '药草敷剂', progress: 1.5, healthPercent: 0.22, injuries: ['light', 'heavy'] },
+  medkit: { name: '医疗包', progress: 2.5, healthPercent: 0.35, injuries: ['light', 'heavy', 'infected'] }
+};
+
+function getBuilding(gameState) {
+  if (!gameState.buildings) gameState.buildings = {};
+  if (!gameState.buildings.tent) gameState.buildings.tent = { level: 0, patients: [] };
+  if (!gameState.buildings.tent.patients) gameState.buildings.tent.patients = [];
+  return gameState.buildings.tent;
+}
+
+function getMember(gameState, memberId) {
+  var members = gameState.members || [];
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].id === memberId || members[i].charId === memberId) return members[i];
+  }
+  return null;
+}
+
+function getHealSpeedBonus(gameState) {
+  var members = gameState.members || [];
+  var best = 0;
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].status === 'mission') continue;
+    best = Math.max(best, MemberSystem.getTraitEffect(members[i], 'healSpeedPercent'));
+  }
+  return best;
+}
+
+var TreatmentSystem = {
+  getMedicineRecipes: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    var tier = data ? data.medicineTier || 0 : 0;
+    var inventory = gameState.inventory || {};
+    var result = [];
+    for (var i = 0; i < MEDICINE_RECIPES.length; i++) {
+      var recipe = MEDICINE_RECIPES[i];
+      result.push({
+        recipe: recipe,
+        unlocked: tier >= recipe.level,
+        canCraft: tier >= recipe.level && EconomySystem.hasMaterials(gameState, recipe.cost),
+        stock: inventory[recipe.id] || 0
+      });
+    }
+    return result;
+  },
+
+  craftMedicine: function (gameState, recipeId) {
+    var recipes = this.getMedicineRecipes(gameState);
+    for (var i = 0; i < recipes.length; i++) {
+      var entry = recipes[i];
+      if (entry.recipe.id !== recipeId) continue;
+      if (!entry.unlocked) {
+        return { success: false, reason: '医疗帐篷达到Lv.' + entry.recipe.level + '后解锁' };
+      }
+      if (!entry.canCraft) return { success: false, reason: '制作材料不足' };
+      EconomySystem.spendMaterials(gameState, entry.recipe.cost);
+      EconomySystem.addMaterial(gameState, entry.recipe.id, entry.recipe.amount);
+      return {
+        success: true,
+        recipe: entry.recipe,
+        name: entry.recipe.name,
+        amount: entry.recipe.amount,
+        stock: gameState.inventory[entry.recipe.id]
+      };
+    }
+    return { success: false, reason: '未知药品配方' };
+  },
+
+  getMedicineOptions: function (gameState, memberId) {
+    var member = getMember(gameState, memberId);
+    var inventory = gameState.inventory || {};
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    var result = [];
+    var ids = Object.keys(MEDICINE_EFFECTS);
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var effect = MEDICINE_EFFECTS[id];
+      var stock = inventory[id] || 0;
+      var reason = '';
+      if (!member || !member.injury) reason = '该成员无需治疗';
+      else if (effect.injuries.indexOf(member.injury) === -1) reason = effect.name + '不适用于当前伤势';
+      else if (member.injury === 'infected' && (!data || !data.canTreatInfection)) reason = '帐篷Lv.3后才能治疗感染';
+      else if (stock <= 0) reason = '库存不足，请先制作或收集';
+      result.push({ id: id, effect: effect, stock: stock, usable: !reason, reason: reason });
+    }
+    return result;
+  },
+
+  useMedicine: function (gameState, memberId, medicineId) {
+    var member = getMember(gameState, memberId);
+    var options = this.getMedicineOptions(gameState, memberId);
+    var option = null;
+    for (var i = 0; i < options.length; i++) {
+      if (options[i].id === medicineId) option = options[i];
+    }
+    if (!option) return { success: false, reason: '未知药品' };
+    if (!option.usable) return { success: false, reason: option.reason };
+
+    var injury = member.injury;
+    var required = REQUIRED_PROGRESS[injury] || 1;
+    EconomySystem.spendMaterials(gameState, (function () {
+      var cost = {};
+      cost[medicineId] = 1;
+      return cost;
+    })());
+    member.healProgress = (member.healProgress || 0) + option.effect.progress;
+    var recovered = Math.ceil(MemberSystem.getMaxHealth(member, gameState) * option.effect.healthPercent);
+    var beforeHealth = MemberSystem.getCurrentHealth(member, gameState);
+    MemberSystem.recoverHealth(member, recovered, gameState);
+    var healed = member.healProgress >= required;
+    if (healed) {
+      MemberSystem.healMember(member);
+      member.healProgress = 0;
+      this.discharge(gameState, member.id);
+    } else {
+      member.status = 'injured';
+    }
+    return {
+      success: true,
+      member: member,
+      medicineName: option.effect.name,
+      healed: healed,
+      injury: injury,
+      progress: member.healProgress,
+      required: required,
+      recoveredHealth: MemberSystem.getCurrentHealth(member, gameState) - beforeHealth
+    };
+  },
+
+  getCapacity: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    return data ? data.treatSlots : 0;
+  },
+
+  getPatients: function (gameState) {
+    var building = getBuilding(gameState);
+    var valid = [];
+    for (var i = 0; i < building.patients.length; i++) {
+      var member = getMember(gameState, building.patients[i]);
+      if (member && member.injury) valid.push(member.id);
+    }
+    building.patients = valid;
+    return valid;
+  },
+
+  autoAdmitInjured: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    var patients = this.getPatients(gameState);
+    var members = gameState.members || [];
+    var candidates = [];
+    var capacity = this.getCapacity(gameState);
+
+    for (var i = 0; i < members.length; i++) {
+      var member = members[i];
+      if (!member.injury || member.status === 'mission' || member.status === 'guard') continue;
+      if (patients.indexOf(member.id) !== -1) continue;
+      var treatable = member.injury !== 'infected' || data && data.canTreatInfection;
+      candidates.push({ member: member, order: i, treatable: treatable });
+    }
+
+    candidates.sort(function (a, b) {
+      if (a.treatable !== b.treatable) return a.treatable ? -1 : 1;
+      var severity = (INJURY_PRIORITY[b.member.injury] || 0) - (INJURY_PRIORITY[a.member.injury] || 0);
+      return severity || a.order - b.order;
+    });
+
+    var admitted = [];
+    var waiting = [];
+    for (var j = 0; j < candidates.length; j++) {
+      if (candidates[j].treatable && patients.length < capacity) {
+        var result = this.admit(gameState, candidates[j].member.id);
+        if (result.success) {
+          patients.push(candidates[j].member.id);
+          admitted.push(candidates[j].member);
+          continue;
+        }
+      }
+      waiting.push(candidates[j].member);
+    }
+    return { admitted: admitted, waiting: waiting };
+  },
+
+  admit: function (gameState, memberId) {
+    var member = getMember(gameState, memberId);
+    if (!member || !member.injury) return { success: false, reason: '该成员无需治疗' };
+    if (member.status === 'mission' || member.status === 'guard') {
+      return { success: false, reason: '成员当前无法入院' };
+    }
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    if (member.injury === 'infected' && (!data || !data.canTreatInfection)) {
+      return { success: false, reason: '当前帐篷等级无法治疗感染' };
+    }
+    var patients = this.getPatients(gameState);
+    if (patients.indexOf(member.id) !== -1) return { success: false, reason: '成员已在治疗中' };
+    if (patients.length >= this.getCapacity(gameState)) return { success: false, reason: '治疗床位已满' };
+    building.patients.push(member.id);
+    member.status = 'injured';
+    member.healProgress = member.healProgress || 0;
+    return { success: true };
+  },
+
+  discharge: function (gameState, memberId) {
+    var patients = this.getPatients(gameState);
+    var index = patients.indexOf(memberId);
+    if (index === -1) return false;
+    getBuilding(gameState).patients.splice(index, 1);
+    return true;
+  },
+
+  processNight: function (gameState) {
+    var building = getBuilding(gameState);
+    var data = BuildingData.tent.levels[building.level];
+    if (!data) return [];
+
+    var logs = [];
+    var admission = this.autoAdmitInjured(gameState);
+    if (admission.admitted.length > 0) {
+      logs.push('医疗帐篷自动收治：' + admission.admitted.map(function (member) { return member.name; }).join('、') + '。');
+    }
+    if (admission.waiting.length > 0) {
+      logs.push('治疗床位已满，' + admission.waiting.map(function (member) { return member.name; }).join('、') + '正在等待。');
+    }
+
+    var patientIds = this.getPatients(gameState).slice();
+    var healRate = 1 + getHealSpeedBonus(gameState) / 100;
+    for (var i = 0; i < patientIds.length; i++) {
+      var member = getMember(gameState, patientIds[i]);
+      if (!member || !member.injury) continue;
+      if (member.injury === 'infected' && !data.canTreatInfection) {
+        logs.push(member.name + '的感染需要更高级的帐篷。');
+        continue;
+      }
+
+      member.healProgress = (member.healProgress || 0) + data.healSpeedMod * healRate;
+      var required = REQUIRED_PROGRESS[member.injury] || 1;
+      if (member.healProgress >= required) {
+        MemberSystem.healMember(member);
+        member.healProgress = 0;
+        this.discharge(gameState, member.id);
+        logs.push(member.name + '治疗完成，已经恢复健康。');
+      } else {
+        logs.push(member.name + '治疗进度 ' + Math.floor(member.healProgress * 10) / 10 + '/' + required + '。');
+      }
+    }
+    return logs;
+  }
+};
+
+module.exports = TreatmentSystem;
+
+};
+
+__modules["js/data/mission-interactions.js"] = function(module, exports, require) {
+var data = {
+  travelStories: {
+    collect: [
+      {
+        narrative: '风把旧商场门口的塑料布吹得猎猎作响。{unit}沿墙避开碎玻璃，逐间检查被撬开的店铺，最后在倒塌货架后发现几箱没有受潮的物资；楼上传来的拖步声也越来越近。',
+        dialogue: ['{partner}：“东侧清点完了，没有活人的脚印，但安全门后有动静。”', '{leader}：“只拿确定有用的，给撤离路线留出体力和时间。”']
+      },
+      {
+        narrative: '{unit}跟着褪色路牌进入旧仓储区。装卸平台上散着新鲜罐头包装，说明不久前还有人来过；铁门后的撞击声时断时续，远征人员只能压低脚步，在陌生拾荒者回来前完成搜索。',
+        dialogue: ['{leader}：“先查保质期和封口，别把一背包废品带回营地。”', '{partner}：“西侧通道还能走，我会盯住入口。”']
+      }
+    ],
+    rescue: [
+      {
+        narrative: '求救信号在楼群间忽强忽弱，背景里夹着金属敲击和压抑的哭声。{unit}循着回声进入居民楼，每到一个转角都先标记退路；墙上的血迹已经发黑，楼上却刚刚又传来三下约定好的敲击。',
+        dialogue: ['{partner}：“信号还在移动，他们可能正被逼向楼顶。”', '{leader}：“先回应身份，让受困者安静下来；恐慌会把整栋楼都引醒。”']
+      },
+      {
+        narrative: '天色压低后，远处窗口再次闪过约定好的灯光。{unit}避开停满废车的主路，从相连店铺后门接近目标；沿途留下的粉笔箭头表明受困者仍在尝试自救，也让撤离方向逐渐清晰。',
+        dialogue: ['{leader}：“我们已经接近。先确认人数和伤势，再决定怎么撤。”', '{partner}：“后巷能通向河堤，带上行动不便的人也能走。”']
+      }
+    ],
+    explore: [
+      {
+        narrative: '{unit}越过地图最后一条已知街道，进入被雨雾吞没的工业区。潮湿墙面上有新鲜擦痕，排水沟里还压着没有褪色的烟头；这里显然不只有丧尸活动，而且有人刻意抹去了路标。',
+        dialogue: ['{partner}：“痕迹最多两天，对方熟悉这里，也不想被发现。”', '{leader}：“记录坐标和退路，不追踪；未知区域最忌讳被好奇心牵着走。”']
+      },
+      {
+        narrative: '旧城区主路被连环相撞的车辆彻底截断。{unit}从消防梯登上楼顶，借水塔和远处烟柱重新校准方向，又发现一条穿过学校操场的隐蔽路线；操场铁门上挂着刚换不久的锁。',
+        dialogue: ['{leader}：“以水塔为基准修正地图，把那扇新锁也标成未知威胁。”', '{partner}：“路线记下了，回程能快半小时，但我们不能从原路暴露营地。”']
+      }
+    ],
+    eliminate: [
+      {
+        narrative: '目标区域安静得反常，连通常追着腐肉盘旋的乌鸦都不见踪影。{unit}沿翻倒车辆和水泥墩交替推进，在路口发现尸群留下的拖痕全部朝同一栋地下商场汇聚；空街更像一张张开的口。',
+        dialogue: ['{leader}：“先找出尸群的回流路线，别被眼前这点安静骗进去。”', '{partner}：“武器就位，撤离通道也清出来了，等你的信号。”']
+      },
+      {
+        narrative: '{unit}在外围发现成片拖行痕迹，干涸血迹一直延伸到半塌的公交总站。零散感染者正被里面的声响吸引过去，威胁数量还在增长；好消息是预定撤离路线尚未被堵死。',
+        dialogue: ['{partner}：“现在动手还能分批处理，再晚一点就会聚成尸群。”', '{leader}：“按撤离线推进，不追击落单目标；活着完成任务比多杀几个重要。”']
+      }
+    ]
+  },
+
+  events: [
+    {
+      id: 'hostile_outpost', title: '高架桥下的武装营地',
+      types: ['collect', 'explore', 'eliminate'], weight: 4,
+      narrative: '黄昏前，{unit}在高架桥下发现一圈新焊接的铁皮围墙。瞭望台上两名武装人员轮流巡逻，院内堆着带军用标记的箱子；桥墩后还停着一辆能追上远征队的摩托。对方暂时没有发现队伍，但这里正卡在返程必经路线上。',
+      dialogue: '{leader}：“营地，这里是{mission}小队。趁换岗突袭能消除追踪风险，也可能陷入交火；绕行更稳，但会拖长路程。请决定。”',
+      choices: [
+        {
+          id: 'assault', label: '歼灭武装人员', risk: '高风险 · 可能受伤',
+          desc: '切断瞭望台后主动交战；胜利可缴获弹药、钢材与钻石，失败将影响后续任务。',
+          effect: { handler: 'combat', enemyPower: 78, rewards: { steel: [4, 8], lightAmmo: [3, 7], gems: [2, 4] }, powerBonus: 0.06 }
+        },
+        {
+          id: 'avoid', label: '隐蔽绕行', risk: '低风险 · 优先消耗1份口粮',
+          desc: '借桥墩和排水渠绕开据点；没有口粮时仍可执行，但队员会因饥饿损失状态。',
+          effect: { handler: 'avoid', foodCost: 1, encounterReduction: 0.08 }
+        }
+      ]
+    },
+    {
+      id: 'abandoned_clinic', title: '亮着应急灯的诊所',
+      types: ['collect', 'rescue', 'explore'], weight: 3,
+      narrative: '{unit}经过一间仍亮着应急灯的社区诊所。半开的卷帘门下压着一只旧背包，柜台后的药柜大多完好，里间却不断传来指甲刮过玻璃的声音；地面血迹通向后门，无法判断里面困着感染者还是伤员。',
+      dialogue: '{partner}：“我们还剩{medkit}个医疗包。这里的药品能救人，但狭窄空间会让撤退很困难。营地，请给方案。”',
+      choices: [
+        {
+          id: 'search', label: '进入诊所搜索', risk: '中风险 · 可能受伤',
+          desc: '封住后门后进入诊所，承担近距离受伤风险，尝试带回草药、医疗包和钻石。',
+          effect: { handler: 'search', injuryRisk: 0.24, rewards: { herb: [5, 9], medkit: [1, 2], gems: [1, 3] } }
+        },
+        {
+          id: 'mark', label: '标记位置后离开', risk: '安全 · 获得路线情报',
+          desc: '记录入口、声源与撤离路线，不拿眼前物资，为任务最终阶段保留状态和情报。',
+          effect: { handler: 'prepare', powerBonus: 0.08, encounterReduction: 0.03 }
+        }
+      ]
+    },
+    {
+      id: 'stranded_family', title: '收费站里的求救者',
+      types: ['rescue', 'explore', 'collect'], weight: 3,
+      narrative: '收费站二层传来断续的敲击声。一家三口被困了两天，楼梯间徘徊着几只感染者；孩子已经站不稳，父亲手里却紧攥着一枚保存附近仓库路线的数据晶片。把人带到安全点并不难，难的是他们至少需要一份口粮才能走完后半程。',
+      dialogue: '{leader}：“他们需要1份口粮才能撤离，我们背包里只剩{food}份。晶片可能有价值，但不能拿不存在的补给许诺。营地，请决定。”',
+      choices: [
+        {
+          id: 'help', label: '救出并提供食物', risk: '消耗1份口粮',
+          desc: '清理楼梯并护送一家人，用真实补给换取数据晶片，同时提升队伍士气。',
+          requirements: { food: 1 },
+          effect: { handler: 'support', foodCost: 1, morale: 4, rewards: { gems: [2, 4] } }
+        },
+        {
+          id: 'continue', label: '留下路线继续任务', risk: '无额外消耗',
+          desc: '留下安全路线和营地频率，继续执行原任务；不消耗补给，也不会获得晶片。',
+          effect: { handler: 'avoid', foodCost: 0, encounterReduction: 0.03 }
+        }
+      ]
+    },
+    {
+      id: 'blocked_overpass', title: '堵死的高架入口',
+      types: ['rescue', 'eliminate', 'explore'], weight: 2,
+      narrative: '通往目标区的高架入口被连环相撞的车辆彻底堵死。车缝间散着工程工具箱，油罐车驾驶室里还能看见一串备用钥匙；可一旦移动护栏，金属摩擦声会传遍整片街区。另一条旧隧道更安静，却要多走数小时。',
+      dialogue: '{partner}：“强行通过能抢到工具和时间，也可能把附近的感染者全引来。隧道更稳，但我们只剩{food}份口粮。等待指示。”',
+      choices: [
+        {
+          id: 'clear', label: '清理车辆强行通过', risk: '中风险 · 获取钢铁',
+          desc: '制造声响清出道路，承担近距离受伤风险；成功可回收钢材并提高最终行动战力。',
+          effect: { handler: 'search', injuryRisk: 0.18, rewards: { steel: [5, 10], gems: [1, 2] }, powerBonus: 0.05 }
+        },
+        {
+          id: 'detour', label: '从旧隧道绕行', risk: '优先消耗1份口粮',
+          desc: '避开噪声和尸群；没有口粮时仍可绕行，但额外路程会损失体力与士气。',
+          effect: { handler: 'avoid', foodCost: 1, encounterReduction: 0.06 }
+        }
+      ]
+    }
+  ]
+};
+
+var MISSION_ROOTS = [
+  { missionId: 'search_easy', type: 'collect', title: '街区里的新鲜车辙', locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'], scene: '搜索街区边缘时，队伍在积灰路面上发现两道刚留下的手推车车辙。轨迹绕过便利店，最后消失在一栋封死侧门的五金铺后巷；窗内货架仍有木料和罐头，屋顶却挂着陌生拾荒者用来示警的红布。' },
+  { missionId: 'collect_farm', type: 'collect', title: '农场水塔下的灯光', locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'], scene: '队伍抵达废弃农场时，灌溉渠里还有缓慢流动的水，仓房门口散着新剥的玉米叶。水塔下每隔几十秒就闪过一次手电光，谷仓内也传来压低的交谈声；目标物资近在眼前，但这里显然已有另一批搜寻者。' },
+  { missionId: 'rescue_house', type: 'rescue', title: '居民楼里的三次敲击', locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'], scene: '求救频率把队伍引到一栋倾斜的居民楼。四层窗户按约定闪了三次灯，楼道里却堆满被拖动过的家具；门后有人努力压住哭声，地下车库同时传来撞击卷帘门的闷响，留给救援的时间正在缩短。' },
+  { missionId: 'explore_market', type: 'explore', title: '超市冷库的备用电源', locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'], scene: '废弃超市的自动门早已碎裂，冷库方向却传来低沉的发电机声。货架间有人用荧光粉标出一条路线，终点旁写着“别开二号门”；队伍既需要完成区域勘察，也必须判断这些标记来自善意提醒还是诱饵。' },
+  { missionId: 'rescue_station', type: 'rescue', title: '车站广播里的暗号', locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'], scene: '车站广播每隔五分钟就重复一段残缺报站词，其中夹着求救者约定的暗号。候车大厅被行李和护栏分成数个盲区，站台尽头还停着一列车门敞开的旧列车；幸存者可能藏在控制室，也可能已经被迫转移。' },
+  { missionId: 'eliminate_block', type: 'eliminate', title: '商业街的诱饵铃声', locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'], scene: '商业街深处不断响起商店迎客铃，零散感染者因此向同一个十字路口聚集。队伍在二楼橱窗后发现拉动铃绳的简易机关，附近屋顶还有新鲜脚印；有人正在用尸群封锁街区，清剿行动可能会撞上布置机关的人。' },
+  { missionId: 'explore_lab', type: 'explore', title: '实验室的第二套门禁', locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'], scene: '地下实验室主门已经断电，墙内却传出第二套门禁系统工作的轻响。观察窗后散着防护服和翻倒的样本箱，一条用记号笔写下的撤离编号延伸到通风井；队伍必须判断编号是在引导幸存者，还是记录感染扩散顺序。' },
+  { missionId: 'collect_arsenal', type: 'collect', title: '军械库外的伪装信标', locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'], scene: '军事仓库外围的旧信标仍在发送识别码，但编码属于已经撤销的部队。铁丝网上新剪开的缺口只够一人通过，里面的弹药箱被分批搬向装甲车库；无论信标来自散兵还是武装团伙，目标物资都正在减少。' },
+  { missionId: 'eliminate_horde', type: 'eliminate', title: '尸群背后的移动声源', locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'], scene: '游荡尸群没有像往常一样分散，而是持续追随远处规律移动的金属撞击声。队伍在高坡上看见一辆改装货车正拖着铁链缓慢前行，驾驶者似乎想把尸群引向别处；清剿计划必须先处理这个不断变化的声源。' },
+  { missionId: 'explore_base', type: 'explore', title: '基地塔台的黑匣子信号', locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'], scene: '军事基地塔台每隔一小时会短暂发出黑匣子定位信号，随后所有频段同时沉默。跑道上布满被人为拖动的障碍车，维修库方向还有柴油机排烟；这里可能保存着撤离记录，也可能仍由残存部队控制。' },
+  { missionId: 'rescue_convoy', type: 'rescue', title: '车队断开的尾车', locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'], scene: '幸存者车队通过立交桥后失去了最后一辆车。无线电里只能听见司机断续报告刹车故障，背景还有孩子和伤员的声音；主车队不敢停下，护送队必须决定如何在不暴露整条撤离路线的情况下接回尾车。' },
+  { missionId: 'eliminate_nest', type: 'eliminate', title: '巢穴外围的活体标记', locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'], scene: '感染巢穴外围的墙面上钉着几枚带编号的金属牌，编号旁还有刚采集过的组织切口。远处厂房里传出发电机和拖动物体的声音，说明除了感染者，还有人长期观察这里；摧毁巢穴前必须弄清对方是否会干扰行动。' }
+];
+
+var TYPE_PROFILES = {
+  collect: {
+    direct: ['抢先回收关键物资', '高风险 · 可能遭遇争夺', '趁现场势力尚未完成搬运，直接控制物资点并快速装包。'],
+    careful: ['沿痕迹排查安全路线', '低风险 · 提升后续成功率', '先确认出入口、脚印和声源，再选择不会被包围的回收路线。'],
+    chance: ['与现场人员接触交易', '中风险 · 可能获得额外物资', '利用补给或情报试探对方态度，从谈判和现场机会中扩大收获。'],
+    reward: { food: [2, 4], wood: [3, 6], gems: [1, 2] }
+  },
+  rescue: {
+    direct: ['立即突破救援', '高风险 · 优先救出目标', '在威胁合围前强行打开通道，依靠队伍战力迅速接近受困者。'],
+    careful: ['建立分段撤离通道', '低风险 · 降低后续遭遇', '标记安全房间和退路，逐段清理后再带受困者移动。'],
+    chance: ['先与受困者核对情况', '中风险 · 获得人物情报', '通过无线电确认人数、伤势和目击内容，再利用现场信息调整方案。'],
+    reward: { medkit: [1, 2], cloth: [2, 5], gems: [1, 3] }
+  },
+  explore: {
+    direct: ['深入追踪异常信号', '高风险 · 快速接近核心区域', '放弃外围搜索，沿最强信号和最新痕迹直接进入未知区域。'],
+    careful: ['测绘外围并建立坐标', '低风险 · 提升最终战力', '先记录视野、门禁与撤离点，建立完整路线后再继续深入。'],
+    chance: ['调查现场留下的线索', '中风险 · 可能发现稀有资料', '检查记录、设备和临时营地，从线索中寻找隐藏入口与额外资源。'],
+    reward: { electronics: [1, 3], steel: [2, 4], gems: [1, 3] }
+  },
+  eliminate: {
+    direct: ['主动诱敌集中歼灭', '高风险 · 正面交战', '制造可控声源迫使威胁进入火力区，以正面战斗换取推进速度。'],
+    careful: ['分区封锁逐段清剿', '低风险 · 稳定削弱威胁', '封闭岔路并保留撤离口，将目标分成小股后逐一处理。'],
+    chance: ['利用第三方留下的布置', '中风险 · 可能缴获弹药', '检查诱饵、陷阱和观察点，把可利用的现场条件转化为战术优势。'],
+    reward: { steel: [2, 5], lightAmmo: [2, 5], gems: [1, 3] }
+  }
+};
+
+var STAGE_DEFINITIONS = {
+  collect: [
+    { id: 'pressure_2', stage: 2, title: '物资点的第二批来客', scene: '队伍刚控制第一处物资点，街口便出现另一批脚印和拖车声。对方没有立即靠近，而是在相邻建筑里观察装包进度；先前留下的选择已经暴露了部分路线，下一步必须在争夺、隐蔽和交涉之间做出取舍。' },
+    { id: 'trace_2', stage: 2, title: '仓单上的隐藏储位', scene: '排查过程中，队伍找到一张被撕掉编号的仓单，残留墨迹指向目标区域更深处的隐藏储位。仓单背面还有陌生人的撤离时间和人数记录，说明额外物资与另一支队伍的行动计划被绑在了一起。' },
+    { id: 'threat_3', stage: 3, title: '封锁出口的临时路障', scene: '沿前一阶段路线推进后，队伍发现预定出口多出一道刚搭建的路障，附近散着空弹壳和打翻的物资箱。路障后没有回应，侧巷却不断传来压低的脚步声；早先的决定已经让对方开始针对远征队布置拦截。' },
+    { id: 'opportunity_3', stage: 3, title: '无人认领的备用仓库', scene: '前一阶段取得的情报指向一间未被登记的备用仓库。门锁完整，通风口却有新鲜划痕，里面既可能保存大批物资，也可能藏着等待原主人返回的陷阱；队伍仍可改变策略，决定要收获、侦察还是借此设局。' },
+    { id: 'resolution_4', stage: 4, title: '最后一批物资的归属', scene: '任务即将收束，剩余物资已经集中到装卸区，先前遇到的人也在外围现身。双方都清楚继续僵持会引来感染者，过去几天的强硬或克制决定了谈判筹码；远征队必须为这条线索做出最后选择。' },
+    { id: 'secret_4', stage: 4, title: '物资清单之外的箱子', scene: '撤离前，队伍在清单之外发现一只加锁箱，箱体标记与此前线索完全吻合。开启它可能带来稀有收获，也可能触发原主人留下的警报；忽略箱子能保证任务成果，但会让整条线索留下未解的尾声。' }
+  ],
+  rescue: [
+    { id: 'pressure_2', stage: 2, title: '受困者之间的分歧', scene: '队伍接近受困者后发现，他们对撤离方向意见相反：一部分人坚持等待失散亲属，另一部分人担心威胁随时突破。最初的救援方式让所有人形成了不同期待，若不能尽快统一行动，安全窗口会被争执耗尽。' },
+    { id: 'trace_2', stage: 2, title: '伤员留下的移动路线', scene: '分段排查发现，受困者中有人曾带伤离开，并沿途留下布条和简短箭头。路线避开主要威胁，却通向任务范围之外的建筑；追踪可能找回失散者，也可能让现有救援对象等待更久。' },
+    { id: 'threat_3', stage: 3, title: '撤离通道里的陌生呼叫', scene: '撤离通道即将打通时，另一组陌生人接入无线电，声称掌握安全出口并要求先带走一名伤员。对方能准确说出现场布局，却拒绝说明身份；此前获得的人物情报使这次接触既像援助，也像一次有准备的截人。' },
+    { id: 'opportunity_3', stage: 3, title: '可启动的应急车辆', scene: '队伍在备用通道旁找到一辆仍可启动的应急车辆，油量足以完成一次短途转移。发动机会吸引附近威胁，但能迅速带走伤员和儿童；是否使用车辆，将改变最后撤离时需要面对的敌情与补给压力。' },
+    { id: 'resolution_4', stage: 4, title: '最后一批人员撤离', scene: '大部分受困者已经越过危险区，只剩行动最慢的一组仍在原地等待。过去几天建立的路线、信任和伤员状态都汇聚到这一刻；队伍必须决定以速度、火力还是秩序完成最后一段救援。' },
+    { id: 'secret_4', stage: 4, title: '求救信号背后的名单', scene: '救援目标交出一份藏在收音机电池仓里的名单，记录着附近多个幸存者据点和失联日期。名单可能成为后续招募线索，也可能暴露他人的藏身处；如何处理它，将决定这场救援留下的是信任还是猜疑。' }
+  ],
+  explore: [
+    { id: 'pressure_2', stage: 2, title: '异常信号突然移动', scene: '队伍追踪的异常信号突然从固定位置转为缓慢移动，沿途门禁也被依次打开。它可能来自携带设备的幸存者，也可能是自动巡检装置正在引导入侵者深入；第一天的推进方式已让队伍进入对方可观察的范围。' },
+    { id: 'trace_2', stage: 2, title: '地图上缺失的一层', scene: '测绘结果显示，建筑实际高度比旧图纸多出一层，电缆和排风系统都绕向这片不存在的空间。入口被最近使用过，旁边还留有不同尺寸的脚印；隐藏区域与任务目标高度相关，却显然不是无人区。' },
+    { id: 'threat_3', stage: 3, title: '被远程关闭的安全门', scene: '深入过程中，队伍身后的安全门被远程关闭，前方监控器同时亮起红灯。控制者没有发动攻击，只通过扬声器要求队伍放下部分装备；此前追踪到的信号和门禁记录终于指向一个仍在观察现场的人。' },
+    { id: 'opportunity_3', stage: 3, title: '仍在运行的数据终端', scene: '隐藏空间里有一台仍在运行的数据终端，屏幕显示最近几天有人持续下载地图和人员记录。复制资料需要停留并恢复供电，直接带走存储器则可能损坏部分内容；队伍需要在完整情报和暴露时间之间取舍。' },
+    { id: 'resolution_4', stage: 4, title: '未知区域的完整坐标', scene: '任务最后阶段，队伍终于把零散路线拼成完整坐标，核心区域只剩一道封闭入口。过去几天积累的战术优势、线索与伤势都会影响最终进入方式；完成这一步后，小队即可立即带着记录返营。' },
+    { id: 'secret_4', stage: 4, title: '黑匣子里的第二坐标', scene: '目标资料中还藏着一组未在任务简报出现的坐标，距离营地更近，并标记为“备用避难点”。它可能是重要发现，也可能是故意植入的诱导信息；队伍必须决定是否验证、封存或销毁这条线索。' }
+  ],
+  eliminate: [
+    { id: 'pressure_2', stage: 2, title: '威胁开始改变队形', scene: '第一轮行动后，剩余威胁不再盲目追逐声源，而是沿建筑阴影向队伍侧翼移动。远处观察点还出现了短暂反光，说明尸群变化可能与第三方有关；继续清剿前，必须判断这是偶然聚集还是有人在操控路线。' },
+    { id: 'trace_2', stage: 2, title: '巢群迁移留下的痕迹', scene: '分区清理后，队伍在地面找到大量方向一致的拖痕和被啃碎的标记牌。痕迹通向任务区域深处，并绕开几处天然障碍；掌握迁移路线能减少正面压力，也可能把小队直接带到威胁最密集的核心。' },
+    { id: 'threat_3', stage: 3, title: '火力区里的第二声源', scene: '预定火力区启动后，另一处更强的声源突然响起，把目标从侧面重新拉散。设备藏在一辆加固车辆里，操作者尚未露面；先前的行动显然被人观察，并有人试图让远征队与尸群持续消耗。' },
+    { id: 'opportunity_3', stage: 3, title: '可利用的燃料管线', scene: '队伍发现一段仍有残余燃料的地下管线，出口正好位于威胁迁移路线附近。引燃可以快速削弱目标，却会产生浓烟和无法控制的火势；保留管线则能利用地形进行更稳妥的分段清剿。' },
+    { id: 'resolution_4', stage: 4, title: '核心威胁进入包围圈', scene: '经过连续几天调整，核心威胁终于进入预设包围圈，第三方声源也失去作用。队伍只需选择最后的歼灭方式，就能完成任务并立即返营；此前保留的弹药、路线和队员状态将在这一战中兑现。' },
+    { id: 'secret_4', stage: 4, title: '感染源旁的观察记录', scene: '清剿尾声，队伍在感染源附近找到一套防护严密的观察记录，内容显示有人长期统计尸群反应。带走记录能提供稀有情报，却需要冒险进入污染区；就地销毁更安全，也会切断追查幕后人员的线索。' }
+  ]
+};
+
+function getNextEvents(type, stage, strategy) {
+  if (stage >= 4) return [];
+  if (stage === 1) {
+    if (strategy === 'direct') return [type + '_pressure_2'];
+    if (strategy === 'careful') return [type + '_trace_2'];
+    return [type + '_pressure_2', type + '_trace_2'];
+  }
+  if (stage === 2) {
+    if (strategy === 'direct') return [type + '_threat_3'];
+    if (strategy === 'careful') return [type + '_opportunity_3'];
+    return [type + '_threat_3', type + '_opportunity_3'];
+  }
+  if (strategy === 'direct') return [type + '_resolution_4'];
+  if (strategy === 'careful') return [type + '_secret_4'];
+  return [type + '_resolution_4', type + '_secret_4'];
+}
+
+function createChoices(type, stage) {
+  var profile = TYPE_PROFILES[type];
+  return [
+    {
+      id: 'direct', label: profile.direct[0], risk: profile.direct[1], desc: profile.direct[2],
+      nextEvents: getNextEvents(type, stage, 'direct'),
+      effect: {
+        handler: 'combat', enemyPower: 42 + stage * 22, rewards: profile.reward, powerBonus: 0.04,
+        outcomeTitle: '强行动方案执行完毕',
+        winText: '队伍按照营地指令抢占关键位置，在威胁形成合围前完成行动。现场优势已经转化为后续推进条件。',
+        failText: '正面行动遭到顽强阻击，队伍在受伤风险扩大前撤出接触区。后续路线仍然存在，但状态已经受到影响。'
+      }
+    },
+    {
+      id: 'careful', label: profile.careful[0], risk: profile.careful[1], desc: profile.careful[2],
+      nextEvents: getNextEvents(type, stage, 'careful'),
+      effect: {
+        handler: 'prepare', powerBonus: 0.07, encounterReduction: 0.05,
+        outcomeTitle: '侦察方案取得进展',
+        resultText: '队伍没有贸然扩大接触，而是完成路线、声源和人员活动记录。新的情报降低了后续遭遇风险，也打开了另一条事件分支。'
+      }
+    },
+    {
+      id: 'chance', label: profile.chance[0], risk: profile.chance[1], desc: profile.chance[2],
+      nextEvents: getNextEvents(type, stage, 'chance'),
+      effect: {
+        handler: 'search', injuryRisk: 0.10 + stage * 0.02, rewards: profile.reward, powerBonus: 0.03,
+        outcomeTitle: '现场机会得到利用',
+        resultText: '队伍利用现场人物、设备和残留线索取得额外进展。收获伴随着一定暴露风险，但也让下一阶段拥有不止一个可选方向。'
+      }
+    }
+  ];
+}
+
+function buildRootEvent(definition) {
+  return {
+    id: 'root_' + definition.missionId,
+    chainId: definition.missionId,
+    stage: 1,
+    root: true,
+    parentIds: [],
+    missionIds: [definition.missionId],
+    types: [definition.type],
+    locationTags: definition.locationTags,
+    peopleTags: definition.peopleTags,
+    contentTags: definition.contentTags,
+    weight: 3,
+    title: definition.title,
+    narrative: definition.scene + '这次开场情况已经被完整记录，后续遭遇将沿着本次决定产生的线索继续发展，而不是重新抽取无关事件。',
+    dialogue: '{leader}：“这里是{mission}小队。现场与简报高度吻合，但存在新的人员和环境变量；我们有三种推进方式，请营地决定第一步，之后每天会继续汇报同一条线索。”',
+    choices: createChoices(definition.type, 1)
+  };
+}
+
+function buildStageEvent(type, definition) {
+  var parentIds = [];
+  if (definition.stage === 3) parentIds = [type + '_pressure_2', type + '_trace_2'];
+  if (definition.stage === 4) parentIds = [type + '_threat_3', type + '_opportunity_3'];
+  return {
+    id: type + '_' + definition.id,
+    chainType: type,
+    stage: definition.stage,
+    root: false,
+    parentIds: parentIds,
+    types: [type],
+    weight: 2,
+    title: definition.title,
+    narrative: definition.scene + '这一节点明确承接前一天的决定，队伍只会根据已经获得的线索和当前任务环境继续推进，不会跳转到无关遭遇。',
+    dialogue: '{leader}：“营地，前次决定已经改变现场。我们确认这仍是{mission}行动的同一条线索，现在有三种后续方案；请结合剩余口粮{food}份、医疗包{medkit}个下达指令。”',
+    choices: createChoices(type, definition.stage)
+  };
+}
+
+for (var legacyIndex = 0; legacyIndex < data.events.length; legacyIndex++) {
+  data.events[legacyIndex].legacyOnly = true;
+  data.events[legacyIndex].stage = 1;
+  data.events[legacyIndex].root = false;
+  if (data.events[legacyIndex].choices.length < 3) {
+    data.events[legacyIndex].choices.push({
+      id: 'observe', label: '保持距离持续观察', risk: '低风险 · 保留后续选择',
+      desc: '不立即介入，记录人员、路线和威胁变化，为后续任务阶段保留更多情报。',
+      effect: { handler: 'prepare', powerBonus: 0.05, encounterReduction: 0.04 }
+    });
+  }
+}
+
+for (var rootIndex = 0; rootIndex < MISSION_ROOTS.length; rootIndex++) {
+  data.events.push(buildRootEvent(MISSION_ROOTS[rootIndex]));
+}
+var stageTypes = Object.keys(STAGE_DEFINITIONS);
+for (var typeIndex = 0; typeIndex < stageTypes.length; typeIndex++) {
+  var stageType = stageTypes[typeIndex];
+  for (var stageIndex = 0; stageIndex < STAGE_DEFINITIONS[stageType].length; stageIndex++) {
+    data.events.push(buildStageEvent(stageType, STAGE_DEFINITIONS[stageType][stageIndex]));
+  }
+}
+
+module.exports = data;
+
+};
+
+__modules["js/systems/mission-interaction.js"] = function(module, exports, require) {
+var MemberSystem = require('./member');
+var EconomySystem = require('./economy');
+var CombatSystem = require('./combat');
+var InteractionData = require('../data/mission-interactions');
+
+var MATERIAL_NAMES = {
+  wood: '木材', steel: '钢铁', cloth: '布料', food: '任务口粮', medkit: '医疗包',
+  herb: '草药', electronics: '电子元件', lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹',
+  money: '金币', gems: '钻石'
+};
+var BATTLE_RESULT_NAMES = {
+  great_victory: '大获全胜', narrow_victory: '险胜',
+  narrow_defeat: '惜败', crushing_defeat: '惨败'
+};
+var CONTENT_VERSION = 3;
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function randInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function ensureQueue(gameState) {
+  if (!Array.isArray(gameState.pendingMissionInteractions)) gameState.pendingMissionInteractions = [];
+  return gameState.pendingMissionInteractions;
+}
+
+function getMembers(gameState, activeMission) {
+  var members = gameState.members || [];
+  var ids = activeMission.memberIds || [];
+  var result = [];
+  for (var i = 0; i < ids.length; i++) {
+    for (var j = 0; j < members.length; j++) {
+      if (members[j].id === ids[i] || members[j].charId === ids[i]) {
+        result.push(members[j]);
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+function getContext(activeMission, members) {
+  var mission = activeMission.mission || {};
+  var leaderName = members[0] ? members[0].name : '队长';
+  return {
+    leader: leaderName,
+    partner: members[1] ? members[1].name : leaderName,
+    unit: members.length <= 1 ? leaderName : '小队',
+    food: Math.max(0, activeMission.supplies && activeMission.supplies.food || 0),
+    medkit: Math.max(0, activeMission.supplies && activeMission.supplies.medkit || 0),
+    mission: mission.name || '远征任务'
+  };
+}
+
+function formatText(text, context) {
+  var result = String(text || '');
+  var keys = Object.keys(context || {});
+  for (var i = 0; i < keys.length; i++) {
+    result = result.split('{' + keys[i] + '}').join(context[keys[i]]);
+  }
+  return result;
+}
+
+function formatStoryDialogue(dialogue, context, memberCount) {
+  var source = Array.isArray(dialogue) ? dialogue : [dialogue];
+  var result = [];
+  if (memberCount <= 1) {
+    var selected = '';
+    for (var i = 0; i < source.length; i++) {
+      if (String(source[i] || '').indexOf('{leader}') !== -1) {
+        selected = source[i];
+        break;
+      }
+    }
+    if (!selected && source.length > 0) selected = source[0];
+    if (selected) result.push(formatText(selected, context));
+    return result;
+  }
+  for (var j = 0; j < source.length; j++) result.push(formatText(source[j], context));
+  return result;
+}
+
+function normalizeMemberText(text, memberNames) {
+  var result = String(text || '');
+  if (!memberNames || memberNames.length !== 1) return result;
+  result = result.split('队员：“').join(memberNames[0] + '：“');
+  result = result.split('队长：“').join(memberNames[0] + '：“');
+  return result;
+}
+
+function findActiveMission(gameState, activeMissionId) {
+  var missions = gameState.activeMissions || [];
+  for (var i = 0; i < missions.length; i++) {
+    var id = missions[i].offerId || missions[i].missionId;
+    if (id === activeMissionId) return missions[i];
+  }
+  return null;
+}
+
+function findEventTemplate(templateId) {
+  for (var i = 0; i < InteractionData.events.length; i++) {
+    if (InteractionData.events[i].id === templateId) return InteractionData.events[i];
+  }
+  return null;
+}
+
+function countTagMatches(first, second) {
+  var matches = 0;
+  first = first || [];
+  second = second || [];
+  for (var i = 0; i < first.length; i++) {
+    if (second.indexOf(first[i]) !== -1) matches++;
+  }
+  return matches;
+}
+
+function getEventMatchScore(event, mission) {
+  if (!event || !mission) return -1;
+  if (event.types && event.types.indexOf(mission.type) === -1) return -1;
+  var score = event.weight || 1;
+  if (event.missionIds && event.missionIds.length > 0) {
+    if (event.missionIds.indexOf(mission.id) === -1) return -1;
+    score += 100;
+  }
+  score += countTagMatches(event.locationTags, mission.locationTags) * 14;
+  score += countTagMatches(event.peopleTags, mission.peopleTags) * 9;
+  score += countTagMatches(event.contentTags, mission.contentTags) * 7;
+  return score;
+}
+
+function selectBestEvent(events, mission) {
+  if (events.length === 0) return null;
+  var scores = [];
+  var best = -1;
+  for (var i = 0; i < events.length; i++) {
+    var score = getEventMatchScore(events[i], mission);
+    scores.push(score);
+    if (score > best) best = score;
+  }
+  var candidates = [];
+  for (var j = 0; j < events.length; j++) {
+    if (scores[j] < 0 || scores[j] < best - 10) continue;
+    var copies = Math.max(1, scores[j] - best + 11);
+    for (var w = 0; w < copies; w++) candidates.push(events[j]);
+  }
+  return candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+}
+
+function upgradeInteractionContent(gameState, interaction) {
+  if (!interaction || (interaction.contentVersion || 0) >= CONTENT_VERSION) return interaction;
+  var template = findEventTemplate(interaction.templateId);
+  var activeMission = findActiveMission(gameState, interaction.activeMissionId);
+  if (!template || !activeMission) return interaction;
+  var members = getMembers(gameState, activeMission);
+  var context = getContext(activeMission, members);
+  var previousLogLines = interaction.logLines || [];
+  interaction.title = template.title;
+  interaction.narrative = formatText(template.narrative, context);
+  interaction.dialogue = formatText(template.dialogue, context);
+  interaction.memberNames = members.map(function (member) { return member.name; });
+  interaction.choices = clone(template.choices);
+  interaction.logLines = [
+    '远程联络：' + interaction.narrative,
+    interaction.dialogue,
+    '队伍正在等待营地决定。'
+  ];
+  var eventLog = activeMission.eventLog || [];
+  for (var i = 0; i < previousLogLines.length && i < interaction.logLines.length; i++) {
+    var logIndex = eventLog.indexOf(previousLogLines[i]);
+    if (logIndex !== -1) eventLog[logIndex] = interaction.logLines[i];
+  }
+  interaction.contentVersion = CONTENT_VERSION;
+  return interaction;
+}
+
+function getChoiceRequirements(choice) {
+  var requirements = clone(choice && choice.requirements || {});
+  var effect = choice && choice.effect || {};
+  if (effect.handler === 'support' && effect.foodCost > 0 && !requirements.food) {
+    requirements.food = effect.foodCost;
+  }
+  return requirements;
+}
+
+function getChoiceAvailability(activeMission, choice) {
+  if (!activeMission) return { available: false, reason: '远征队已经返营' };
+  var requirements = getChoiceRequirements(choice);
+  var supplies = activeMission.supplies || {};
+  var keys = Object.keys(requirements);
+  var missing = [];
+  for (var i = 0; i < keys.length; i++) {
+    var required = Math.max(0, requirements[keys[i]] || 0);
+    var available = Math.max(0, supplies[keys[i]] || 0);
+    if (available < required) {
+      missing.push((MATERIAL_NAMES[keys[i]] || keys[i]) + ' ' + available + '/' + required);
+    }
+  }
+  return {
+    available: missing.length === 0,
+    reason: missing.length > 0 ? '补给不足：' + missing.join('、') : '',
+    requirements: requirements
+  };
+}
+
+function getSupplyText(activeMission) {
+  var supplies = activeMission && activeMission.supplies || {};
+  return '剩余口粮 ' + Math.max(0, supplies.food || 0) + ' · 医疗包 ' + Math.max(0, supplies.medkit || 0);
+}
+
+function appendEventLog(activeMission, lines) {
+  if (!activeMission.eventLog) activeMission.eventLog = [];
+  for (var i = 0; i < lines.length; i++) activeMission.eventLog.push(lines[i]);
+}
+
+function addRewards(gameState, activeMission, rewardDefinition) {
+  var rewards = {};
+  var keys = Object.keys(rewardDefinition || {});
+  if (!activeMission.interactionRewards) activeMission.interactionRewards = {};
+  for (var i = 0; i < keys.length; i++) {
+    var range = rewardDefinition[keys[i]];
+    var amount = Array.isArray(range) ? randInt(range[0], range[1]) : Math.max(0, range || 0);
+    if (amount <= 0) continue;
+    rewards[keys[i]] = amount;
+    activeMission.interactionRewards[keys[i]] = (activeMission.interactionRewards[keys[i]] || 0) + amount;
+    if (keys[i] === 'money') EconomySystem.addMoney(gameState, amount);
+    else if (keys[i] === 'gems') EconomySystem.addGems(gameState, amount);
+    else EconomySystem.addMaterial(gameState, keys[i], amount);
+  }
+  return rewards;
+}
+
+function formatRewards(rewards) {
+  var keys = Object.keys(rewards || {});
+  var parts = [];
+  for (var i = 0; i < keys.length; i++) {
+    if (rewards[keys[i]] > 0) parts.push((MATERIAL_NAMES[keys[i]] || keys[i]) + '+' + rewards[keys[i]]);
+  }
+  return parts.join('、');
+}
+
+function useExpeditionFood(activeMission, amount) {
+  if (!activeMission.supplies) activeMission.supplies = {};
+  var available = activeMission.supplies.food || 0;
+  var used = Math.min(available, amount || 0);
+  activeMission.supplies.food = available - used;
+  return used;
+}
+
+function applyLightInjury(gameState, members) {
+  if (members.length === 0) return null;
+  var member = members[Math.floor(Math.random() * members.length)];
+  MemberSystem.applyInjury(member, 'light', true);
+  return member;
+}
+
+function applyAvoid(gameState, activeMission, members, effect) {
+  var foodCost = Math.max(0, effect.foodCost || 0);
+  var used = useExpeditionFood(activeMission, foodCost);
+  var conditions = activeMission.conditions || {};
+  activeMission.conditions = conditions;
+  conditions.encounterModifier = (conditions.encounterModifier || 0) - (effect.encounterReduction || 0);
+  if (used < foodCost) {
+    for (var i = 0; i < members.length; i++) {
+      MemberSystem.consumeStamina(members[i], 6);
+      MemberSystem.updateMorale(members[i], -2);
+    }
+    return {
+      title: '饥饿中的绕行',
+      text: '口粮不足以支撑计划中的绕行。队员只能放弃休息，借废车和建筑阴影避开危险区域。路线虽然保住了，但持续空腹让体力与士气进一步下降。',
+      rewards: {}
+    };
+  }
+  return {
+    title: effect.outcomeTitle || '队伍安全绕行',
+    text: effect.resultText || (foodCost > 0
+      ? '接到营地指令后，小队拆分' + foodCost + '份任务口粮补充体力，沿视野盲区绕开危险地带。虽然放弃了眼前的物资，但后续路线的遭遇风险已经降低。'
+      : '接到营地指令后，小队关闭照明并保持无线电静默，从威胁侧翼悄然撤离。没有额外消耗，也没有把未知敌人引向任务路线。'),
+    rewards: {}
+  };
+}
+
+function applyPrepare(gameState, activeMission, members, effect) {
+  var conditions = activeMission.conditions || {};
+  activeMission.conditions = conditions;
+  conditions.choicePowerBonus = (conditions.choicePowerBonus || 0) + (effect.powerBonus || 0);
+  conditions.encounterModifier = (conditions.encounterModifier || 0) - (effect.encounterReduction || 0);
+  return {
+    title: effect.outcomeTitle || '危险坐标已经标记',
+    text: effect.resultText || '小队没有贸然深入，而是记录出入口、声源和可疑活动痕迹，再把完整坐标传回营地。队员保留了体力，也为任务最后阶段争取到更可靠的路线与战术优势。',
+    rewards: {}
+  };
+}
+
+function applySupport(gameState, activeMission, members, effect) {
+  var used = useExpeditionFood(activeMission, effect.foodCost || 0);
+  for (var i = 0; i < members.length; i++) MemberSystem.updateMorale(members[i], effect.morale || 0);
+  var rewards = addRewards(gameState, activeMission, effect.rewards);
+  return {
+    title: effect.outcomeTitle || '求救者已经脱险',
+    text: effect.resultText || ('小队清理掉收费站楼梯口的游荡者，把受困者带到封闭值班室，并分出' + used + '份任务口粮。恢复体力后，一家人交出保存完好的数据晶片和附近小路情报。这个决定消耗了补给，却让队员重新相信营地仍值得守护。'),
+    rewards: rewards
+  };
+}
+
+function applySearch(gameState, activeMission, members, effect) {
+  var injured = Math.random() < (effect.injuryRisk || 0) ? applyLightInjury(gameState, members) : null;
+  var rewards = addRewards(gameState, activeMission, effect.rewards);
+  var conditions = activeMission.conditions || {};
+  activeMission.conditions = conditions;
+  conditions.choicePowerBonus = (conditions.choicePowerBonus || 0) + (effect.powerBonus || 0);
+  var text = effect.resultText || '队员按营地方案封住退路，逐个清理现场威胁，再把能用的物资集中装包。';
+  if (injured) text += '撤离时，' + injured.name + '被暗处扑出的感染者擦伤，但仍随队带着物资脱离。';
+  else text += members.length === 1 ? members[0].name + '确认现场没有追兵后安全撤出。' : '所有人相互掩护，在更多威胁靠近前安全撤出。';
+  return { title: effect.outcomeTitle || '搜索行动完成', text: text, rewards: rewards };
+}
+
+function applyCombat(gameState, activeMission, members, effect) {
+  var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
+  var enemyPower = Math.floor((effect.enemyPower || 60) * (1 + Math.max(0, (gameState.day || 1) - 1) * 0.025));
+  var winRate = CombatSystem.calculateWinRate(teamPower, enemyPower);
+  var battleResult = CombatSystem.rollBattle(winRate);
+  var won = battleResult === 'great_victory' || battleResult === 'narrow_victory';
+  var conditions = activeMission.conditions || {};
+  activeMission.conditions = conditions;
+  if (won) {
+    conditions.choicePowerBonus = (conditions.choicePowerBonus || 0) + (effect.powerBonus || 0);
+    var rewards = addRewards(gameState, activeMission, effect.rewards);
+    return {
+      title: effect.outcomeTitle || '武装据点已被清除',
+      text: (effect.winText || '队伍利用换岗空隙切断瞭望台视野，成功完成正面行动。') + '战力' + teamPower + '对抗敌方' + enemyPower + '，结果为' + BATTLE_RESULT_NAMES[battleResult] + '。',
+      rewards: rewards,
+      battleResult: battleResult
+    };
+  }
+  conditions.hungerPenalty = Math.min(0.55, (conditions.hungerPenalty || 0) + 0.08);
+  var injured = applyLightInjury(gameState, members);
+  return {
+    title: effect.outcomeTitle || '突袭未能取得优势',
+    text: (effect.failText || '敌方比观察时更警觉，队伍未能取得预期优势。') + '队伍以战力' + teamPower + '对抗敌方' + enemyPower + '，交火结果为' + BATTLE_RESULT_NAMES[battleResult] + '。' +
+      (injured ? injured.name + '在掩护撤退时受了轻伤，' : '') + '小队只能放弃缴获，借桥墩脱离火力范围；这次失利会拖累后续任务状态。',
+    rewards: {},
+    battleResult: battleResult
+  };
+}
+
+var EFFECT_HANDLERS = {
+  avoid: applyAvoid,
+  prepare: applyPrepare,
+  support: applySupport,
+  search: applySearch,
+  combat: applyCombat
+};
+
+var MissionInteractionSystem = {
+  buildDailyStory: function (gameState, activeMission) {
+    var mission = activeMission.mission || {};
+    var stories = InteractionData.travelStories[mission.type] || InteractionData.travelStories.explore;
+    var elapsed = Math.max(1, activeMission.daysElapsed || 1);
+    var story = stories[(elapsed - 1) % stories.length];
+    var members = getMembers(gameState, activeMission);
+    var context = getContext(activeMission, members);
+    var lines = ['途中纪事：' + formatText(story.narrative, context)];
+    var dialogue = formatStoryDialogue(story.dialogue, context, members.length);
+    for (var i = 0; i < dialogue.length; i++) lines.push(dialogue[i]);
+    return lines;
+  },
+
+  queueInteraction: function (gameState, activeMission, requestedId) {
+    var queue = ensureQueue(gameState);
+    if (activeMission.awaitingInteractionId) return null;
+    if (!activeMission.interactionsUsed) activeMission.interactionsUsed = [];
+    var mission = activeMission.mission || {};
+    var elapsedDay = Math.max(1, activeMission.daysElapsed || 1);
+    if (!requestedId && activeMission.lastInteractionElapsedDay === elapsedDay) return null;
+
+    var eligible = [];
+    var chain = activeMission.eventChain || null;
+    var nextEventIds = chain && chain.nextEventIds || [];
+    for (var i = 0; i < InteractionData.events.length; i++) {
+      var event = InteractionData.events[i];
+      if (requestedId && event.id !== requestedId) continue;
+      if (event.types.indexOf(mission.type) === -1) continue;
+      if (activeMission.interactionsUsed.indexOf(event.id) !== -1) continue;
+      if (!requestedId) {
+        if (nextEventIds.length > 0 && nextEventIds.indexOf(event.id) === -1) continue;
+        if (nextEventIds.length === 0 && (!event.root || event.legacyOnly)) continue;
+      }
+      eligible.push(event);
+    }
+    if (eligible.length === 0) return null;
+    var selected = requestedId ? eligible[0] : selectBestEvent(eligible, mission);
+    if (!selected) return null;
+    var members = getMembers(gameState, activeMission);
+    var context = getContext(activeMission, members);
+    var activeMissionId = activeMission.offerId || activeMission.missionId;
+    var interaction = {
+      id: activeMissionId + '_' + selected.id + '_' + (gameState.day || 1),
+      templateId: selected.id,
+      activeMissionId: activeMissionId,
+      missionName: mission.name || '远征任务',
+      missionType: mission.type || 'explore',
+      chainId: chain && chain.chainId || selected.chainId || selected.id,
+      stage: selected.stage || elapsedDay,
+      parentEventId: chain && chain.currentEventId || null,
+      contactDay: gameState.day || 1,
+      contentVersion: CONTENT_VERSION,
+      title: selected.title,
+      narrative: formatText(selected.narrative, context),
+      dialogue: formatText(selected.dialogue, context),
+      memberNames: members.map(function (member) { return member.name; }),
+      choices: clone(selected.choices)
+    };
+    queue.push(interaction);
+    activeMission.awaitingInteractionId = interaction.id;
+    activeMission.interactionsUsed.push(selected.id);
+    activeMission.lastInteractionElapsedDay = elapsedDay;
+    if (!activeMission.eventChain) {
+      activeMission.eventChain = {
+        chainId: interaction.chainId,
+        currentEventId: selected.id,
+        nextEventIds: [],
+        history: []
+      };
+    } else {
+      activeMission.eventChain.currentEventId = selected.id;
+    }
+    var logLines = [
+      '远程联络：' + interaction.narrative,
+      interaction.dialogue,
+      '队伍正在等待营地决定。'
+    ];
+    interaction.logLines = logLines;
+    appendEventLog(activeMission, logLines);
+    return interaction;
+  },
+
+  getPending: function (gameState) {
+    var queue = ensureQueue(gameState);
+    for (var i = 0; i < queue.length; i++) upgradeInteractionContent(gameState, queue[i]);
+    return queue;
+  },
+
+  findActiveMission: function (gameState, activeMissionId) {
+    return findActiveMission(gameState, activeMissionId);
+  },
+
+  normalizeMemberText: function (text, memberNames) {
+    return normalizeMemberText(text, memberNames);
+  },
+
+  getChoiceAvailability: function (gameState, interaction, choice) {
+    var activeMission = interaction && findActiveMission(gameState, interaction.activeMissionId);
+    return getChoiceAvailability(activeMission, choice);
+  },
+
+  getSupplyText: function (gameState, interaction) {
+    var activeMission = interaction && findActiveMission(gameState, interaction.activeMissionId);
+    return getSupplyText(activeMission);
+  },
+
+  resolveChoice: function (gameState, interactionId, choiceId) {
+    var queue = ensureQueue(gameState);
+    var index = -1;
+    var interaction = null;
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i].id === interactionId) {
+        index = i;
+        interaction = queue[i];
+        break;
+      }
+    }
+    if (!interaction) return { success: false, reason: '远征联络已经失效' };
+    var choice = null;
+    for (var c = 0; c < interaction.choices.length; c++) {
+      if (interaction.choices[c].id === choiceId) choice = interaction.choices[c];
+    }
+    if (!choice) return { success: false, reason: '请选择有效方案' };
+    var activeMission = findActiveMission(gameState, interaction.activeMissionId);
+    if (!activeMission) {
+      queue.splice(index, 1);
+      return { success: false, reason: '远征小队已经返营' };
+    }
+    var availability = getChoiceAvailability(activeMission, choice);
+    if (!availability.available) return { success: false, blocked: true, reason: availability.reason };
+    var members = getMembers(gameState, activeMission);
+    var handler = EFFECT_HANDLERS[choice.effect && choice.effect.handler];
+    if (!handler) return { success: false, reason: '该互动效果尚未接入' };
+    var outcome = handler(gameState, activeMission, members, choice.effect || {});
+    var nextEvents = clone(choice.nextEvents || []);
+    if (!activeMission.eventChain) {
+      activeMission.eventChain = { chainId: interaction.chainId || interaction.templateId, history: [] };
+    }
+    if (!activeMission.eventChain.history) activeMission.eventChain.history = [];
+    activeMission.eventChain.history.push({
+      eventId: interaction.templateId,
+      choiceId: choice.id,
+      resultTitle: outcome.title
+    });
+    activeMission.eventChain.currentEventId = interaction.templateId;
+    activeMission.eventChain.nextEventIds = nextEvents;
+    activeMission.awaitingInteractionId = null;
+    queue.splice(index, 1);
+    var decisionLines = [
+      '营地抉择：' + choice.label + '。',
+      outcome.text,
+      nextEvents.length > 0 ? '事件线索继续：下一次联络将承接本次决定。' : '事件线索收束：该分支已经完成。'
+    ];
+    if (Object.keys(outcome.rewards || {}).length > 0) decisionLines.push('途中收获：' + formatRewards(outcome.rewards) + '。');
+    appendEventLog(activeMission, decisionLines);
+    return {
+      success: true,
+      interaction: interaction,
+      choice: choice,
+      title: outcome.title,
+      text: outcome.text,
+      rewards: outcome.rewards || {},
+      rewardText: formatRewards(outcome.rewards),
+      battleResult: outcome.battleResult || null,
+      activeMission: activeMission,
+      shouldComplete: (activeMission.remainingDays || 0) <= 0
+    };
+  }
+};
+
+module.exports = MissionInteractionSystem;
+
+};
+
+__modules["js/data/missions.js"] = function(module, exports, require) {
+module.exports = [
+  {
+    id: 'search_easy', type: 'collect', name: '搜索附近街区', difficulty: 'easy', durationDays: 1,
+    locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'],
+    requiredPower: 45, staminaCost: 20, rewards: { wood: [14, 22], food: [8, 12], gems: [1, 2], money: [30, 50] },
+    encounterRate: 0.25, enemyPower: 35, desc: '收集木材与食物'
+  },
+  {
+    id: 'collect_farm', type: 'collect', name: '清理废弃农场', difficulty: 'easy', durationDays: 1,
+    locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'],
+    requiredPower: 55, staminaCost: 22, rewards: { food: [14, 22], cloth: [6, 10], gems: [1, 2], money: [25, 45] },
+    encounterRate: 0.28, enemyPower: 42, desc: '收集食物和布料'
+  },
+  {
+    id: 'rescue_house', type: 'rescue', name: '营救受困住户', difficulty: 'easy', durationDays: 1,
+    locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'],
+    requiredPower: 60, staminaCost: 25, rewards: { medkit: [2, 3], cloth: [4, 8], gems: [2, 3], money: [35, 60] },
+    encounterRate: 0.32, enemyPower: 48, specialReward: 'free_recruit', desc: '救出被困的幸存者'
+  },
+  {
+    id: 'explore_market', type: 'explore', name: '探索废弃超市', difficulty: 'normal', durationDays: 2,
+    locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'],
+    requiredPower: 95, staminaCost: 35, rewards: { food: [22, 34], steel: [8, 14], gems: [2, 4], money: [65, 110] },
+    encounterRate: 0.45, enemyPower: 80, desc: '深入超市搜索稀缺资源'
+  },
+  {
+    id: 'rescue_station', type: 'rescue', name: '车站救援行动', difficulty: 'normal', durationDays: 2,
+    locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'],
+    requiredPower: 110, staminaCost: 38, rewards: { cloth: [12, 20], medkit: [2, 4], gems: [3, 5], money: [70, 120] },
+    encounterRate: 0.50, enemyPower: 92, specialReward: 'free_recruit', desc: '响应车站的求救信号'
+  },
+  {
+    id: 'eliminate_block', type: 'eliminate', name: '肃清商业街', difficulty: 'normal', durationDays: 2,
+    locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'],
+    requiredPower: 120, staminaCost: 40, rewards: { steel: [12, 20], lightAmmo: [5, 10], gems: [3, 6], money: [85, 145] },
+    encounterRate: 0.70, enemyPower: 105, desc: '歼灭盘踞商业街的尸群'
+  },
+  {
+    id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
+    locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'],
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [7, 12], medkit: [4, 7], gems: [5, 9], money: [150, 240] },
+    encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
+  },
+  {
+    id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
+    locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'],
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [24, 38], rifleAmmo: [12, 24], gems: [5, 10], money: [140, 230] },
+    encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
+  },
+  {
+    id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
+    locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'],
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [20, 32], electronics: [6, 10], gems: [6, 12], money: [180, 280] },
+    encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
+  },
+  {
+    id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
+    locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'],
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [40, 62], electronics: [14, 24], gems: [10, 18], money: [280, 450] },
+    encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
+  },
+  {
+    id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
+    locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'],
+    requiredPower: 350, staminaCost: 65, rewards: { food: [42, 65], medkit: [8, 14], gems: [10, 18], money: [300, 480] },
+    encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
+  },
+  {
+    id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
+    locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'],
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [38, 58], electronics: [18, 28], gems: [14, 24], money: [360, 560] },
+    encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
+  }
+];
+
+};
+
+__modules["js/systems/mission.js"] = function(module, exports, require) {
+var MemberSystem = require('./member');
+var EconomySystem = require('./economy');
+var BuildingSystem = require('./building');
+var CombatSystem = require('./combat');
+var TreatmentSystem = require('./treatment');
+var MissionInteractionSystem = require('./mission-interaction');
+var missionData = require('../data/missions');
+
+var LEGACY_SUPPLY_PLANS = {
+  light: { id: 'light', name: '轻装', costs: { food: 1 }, powerBonus: 0, encounterReduction: 0 },
+  standard: { id: 'standard', name: '标准', costs: { food: 2, medkit: 1 }, powerBonus: 0.10, encounterReduction: 0.08 },
+  full: { id: 'full', name: '充足', costs: { food: 4, medkit: 2 }, powerBonus: 0.20, encounterReduction: 0.16 }
+};
+
+var SUPPLY_KEYS = ['food', 'medkit'];
+
+var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
+var DIFFICULTY_STARS = { easy: 1, normal: 2, hard: 3, extreme: 4 };
+var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
+var BATTLE_RESULT_LABELS = {
+  great_victory: '大获全胜',
+  narrow_victory: '险胜',
+  narrow_defeat: '惜败',
+  crushing_defeat: '惨败'
+};
+var AMMO_LABELS = { lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹' };
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function getMissionById(id) {
+  for (var i = 0; i < missionData.length; i++) {
+    if (missionData[i].id === id) return missionData[i];
+  }
+  return null;
+}
+
+function getMemberMap(members) {
+  var result = {};
+  for (var i = 0; i < members.length; i++) result['$' + members[i].id] = members[i];
+  return result;
+}
+
+function getAssignedMemberIds(activeMissions) {
+  var result = {};
+  for (var i = 0; i < activeMissions.length; i++) {
+    var ids = activeMissions[i].memberIds || [];
+    for (var j = 0; j < ids.length; j++) result['$' + ids[j]] = true;
+  }
+  return result;
+}
+
+function removeActiveMission(gameState, activeMission) {
+  var active = gameState.activeMissions || [];
+  var index = active.indexOf(activeMission);
+  if (index !== -1) active.splice(index, 1);
+}
+
+function pickMission(difficulty, usedTypes) {
+  var pool = [];
+  for (var i = 0; i < missionData.length; i++) {
+    if (missionData[i].difficulty === difficulty) pool.push(missionData[i]);
+  }
+  var preferred = [];
+  for (var j = 0; j < pool.length; j++) {
+    if (!usedTypes[pool[j].type]) preferred.push(pool[j]);
+  }
+  var source = preferred.length > 0 ? preferred : pool;
+  return source[Math.floor(Math.random() * source.length)];
+}
+
+function multiplyRewards(rewards, multiplier) {
+  var result = {};
+  var keys = Object.keys(rewards || {});
+  for (var i = 0; i < keys.length; i++) {
+    result[keys[i]] = [
+      Math.floor(rewards[keys[i]][0] * multiplier),
+      Math.floor(rewards[keys[i]][1] * multiplier)
+    ];
+  }
+  return result;
+}
+
+function syncDailyMissionRewards(missions) {
+  for (var i = 0; i < missions.length; i++) {
+    var mission = missions[i];
+    var template = getMissionById(mission.id);
+    if (!template || !template.rewards) continue;
+    if (!mission.rewards) mission.rewards = {};
+    var templateKeys = Object.keys(template.rewards);
+    for (var j = 0; j < templateKeys.length; j++) {
+      var key = templateKeys[j];
+      var multiplier = mission.highReward ? 1.5 : 1;
+      mission.rewards[key] = [
+        Math.floor(template.rewards[key][0] * multiplier),
+        Math.floor(template.rewards[key][1] * multiplier)
+      ];
+    }
+  }
+  return missions;
+}
+
+function hasSpecialty(members, specialty) {
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].specialty === specialty) return true;
+  }
+  return false;
+}
+
+function getBestTraitEffect(members, key) {
+  var best = 0;
+  for (var i = 0; i < members.length; i++) {
+    best = Math.max(best, MemberSystem.getTraitEffect(members[i], key));
+  }
+  return best;
+}
+
+function consumeFirearmAmmo(gameState, members) {
+  var consumed = {};
+  for (var i = 0; i < members.length; i++) {
+    var weapon = members[i].equipment && members[i].equipment.weapon;
+    if (!weapon || !weapon.firearm || !weapon.ammoType) continue;
+    var available = gameState.inventory && gameState.inventory[weapon.ammoType] || 0;
+    if (available <= 0) continue;
+    gameState.inventory[weapon.ammoType]--;
+    consumed[weapon.ammoType] = (consumed[weapon.ammoType] || 0) + 1;
+  }
+  return consumed;
+}
+
+function normalizeSupplies(selection) {
+  var source = selection;
+  if (typeof selection === 'string') {
+    source = LEGACY_SUPPLY_PLANS[selection] && LEGACY_SUPPLY_PLANS[selection].costs || {};
+  } else if (selection && selection.costs) {
+    source = selection.costs;
+  }
+  source = source || {};
+  var result = {};
+  for (var i = 0; i < SUPPLY_KEYS.length; i++) {
+    var value = Math.floor(Number(source[SUPPLY_KEYS[i]]) || 0);
+    result[SUPPLY_KEYS[i]] = Math.max(0, value);
+  }
+  return result;
+}
+
+function getMissionMembers(gameState, activeMission) {
+  var memberMap = getMemberMap(gameState.members || []);
+  var ids = activeMission.memberIds || [];
+  var members = [];
+  for (var i = 0; i < ids.length; i++) {
+    if (memberMap['$' + ids[i]]) members.push(memberMap['$' + ids[i]]);
+  }
+  return members;
+}
+
+function useSupply(activeMission, key, amount) {
+  if (!activeMission.supplies) activeMission.supplies = {};
+  var available = activeMission.supplies[key] || 0;
+  var used = Math.min(available, amount || 1);
+  activeMission.supplies[key] = available - used;
+  return used;
+}
+
+function applyHunger(members, conditions, severe) {
+  conditions.hungerDays = (conditions.hungerDays || 0) + 1;
+  conditions.hungerPenalty = Math.min(0.55, (conditions.hungerPenalty || 0) + (severe ? 0.18 : 0.12));
+  for (var i = 0; i < members.length; i++) {
+    MemberSystem.consumeStamina(members[i], severe ? 14 : 8);
+    MemberSystem.updateMorale(members[i], severe ? -8 : -4);
+  }
+}
+
+function injuryLabel(type) {
+  return type === 'infected' ? '感染' : (type === 'heavy' ? '重伤' : '轻伤');
+}
+
+function getMissionActionLabel(type) {
+  if (type === 'rescue') return '救援行动';
+  if (type === 'collect') return '收集行动';
+  if (type === 'explore') return '探索行动';
+  if (type === 'eliminate') return '歼灭行动';
+  return '任务行动';
+}
+
+function getMissionEncounterRate(members, mission) {
+  var encounterRate = mission.encounterRate || 0;
+  if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
+  encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
+  return Math.max(0.05, Math.min(0.95, encounterRate));
+}
+
+function getMissionBasePower(gameState, members) {
+  var total = 0;
+  var ammoRemaining = clone(gameState.inventory || {});
+  for (var i = 0; i < members.length; i++) {
+    var weapon = members[i].equipment && members[i].equipment.weapon;
+    var powerState = gameState;
+    if (weapon && weapon.firearm && weapon.ammoType) {
+      var hasAmmo = (ammoRemaining[weapon.ammoType] || 0) > 0;
+      if (hasAmmo) ammoRemaining[weapon.ammoType]--;
+      powerState = { inventory: {} };
+      powerState.inventory[weapon.ammoType] = hasAmmo ? 1 : 0;
+    }
+    total += MemberSystem.getMissionPower(members[i], powerState);
+  }
+  return total;
+}
+
+function getMissionReadiness(gameState, mission, members, supplies, conditions) {
+  members = members || [];
+  var normalizedSupplies = normalizeSupplies(supplies);
+  var recommendation = MissionSystem.getSupplyRecommendation(mission, members.length);
+  var basePower = getMissionBasePower(gameState, members);
+  var memberCountBonus = Math.min(0.18, Math.max(0, members.length - 1) * 0.06);
+  var foodCoverage = recommendation.food > 0
+    ? Math.min(1, normalizedSupplies.food / recommendation.food) : 1;
+  var medkitCoverage = recommendation.medkit > 0
+    ? Math.min(1, normalizedSupplies.medkit / recommendation.medkit) : 1;
+  var supplyBonus = foodCoverage * 0.08 + medkitCoverage * 0.04;
+  var hungerPenalty = Math.min(0.55, conditions && conditions.hungerPenalty || 0);
+  var choicePowerBonus = Math.max(0, conditions && conditions.choicePowerBonus || 0);
+  var effectivePower = Math.max(0, Math.floor(basePower * (1 + memberCountBonus + supplyBonus + choicePowerBonus) * (1 - hungerPenalty)));
+  var enemyPower = Math.max(0, Math.floor((mission.enemyPower || mission.requiredPower || 0) *
+    (1 + (gameState.day || 1) * 0.02)));
+  var encounterRate = getMissionEncounterRate(members, mission);
+  encounterRate = Math.max(0.05, Math.min(0.95, encounterRate + (conditions && conditions.encounterModifier || 0)));
+  var battleWinRate = CombatSystem.calculateWinRate(effectivePower, enemyPower);
+  var overallSuccessRate = 1 - encounterRate * (1 - battleWinRate);
+
+  return {
+    basePower: basePower,
+    effectivePower: effectivePower,
+    enemyPower: enemyPower,
+    memberCountBonus: memberCountBonus,
+    supplyBonus: supplyBonus,
+    choicePowerBonus: choicePowerBonus,
+    foodCoverage: foodCoverage,
+    medkitCoverage: medkitCoverage,
+    hungerPenalty: hungerPenalty,
+    encounterRate: encounterRate,
+    battleWinRate: battleWinRate,
+    overallSuccessRate: Math.max(0.05, Math.min(0.99, overallSuccessRate))
+  };
+}
+
+function getMissionOutcome(mission, result) {
+  if (!result.success) {
+    if (result.battleResult) {
+      var assessmentText = result.assessment
+        ? '综合战力' + result.assessment.effectivePower + '对敌方' + result.assessment.enemyPower +
+          '（胜算' + Math.round(result.assessment.battleWinRate * 100) + '%），'
+        : '';
+      return '遭遇敌情，' + assessmentText + '队伍战斗' +
+        (BATTLE_RESULT_LABELS[result.battleResult] || result.battleResult) +
+        '，无法继续执行' + getMissionActionLabel(mission.type) + '，已撤回营地';
+    }
+    return '行动未能达成目标，小队已撤回营地';
+  }
+  if (mission.type === 'rescue') return '救援目标已安全撤离，幸存者得到妥善安置';
+  if (mission.type === 'collect') return '目标区域搜集完成，可用物资已运回营地';
+  if (mission.type === 'explore') return '目标区域勘察完成，关键路线已经记录';
+  if (mission.type === 'eliminate') return '任务区域威胁已清除，周边暂时恢复安全';
+  return '任务目标已经完成，小队安全返营';
+}
+
+function localizeLogText(text, memberNames) {
+  var result = MissionInteractionSystem.normalizeMemberText(text, memberNames);
+  var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
+  for (var i = 0; i < battleKeys.length; i++) {
+    result = result.split(battleKeys[i]).join(BATTLE_RESULT_LABELS[battleKeys[i]]);
+  }
+  var ammoKeys = Object.keys(AMMO_LABELS);
+  for (var j = 0; j < ammoKeys.length; j++) {
+    result = result.split(ammoKeys[j]).join(AMMO_LABELS[ammoKeys[j]]);
+  }
+  return result;
+}
+
+function findBattleResult(events) {
+  var lines = events || [];
+  var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
+  for (var i = 0; i < lines.length; i++) {
+    var line = String(lines[i] || '');
+    for (var j = 0; j < battleKeys.length; j++) {
+      if (line.indexOf(battleKeys[j]) !== -1 || line.indexOf(BATTLE_RESULT_LABELS[battleKeys[j]]) !== -1) {
+        return battleKeys[j];
+      }
+    }
+  }
+  return null;
+}
+
+function getReportOutcome(report) {
+  if (report.success) return report.outcome || '任务目标已经完成，小队安全返营';
+  var battleResult = report.battleResult || findBattleResult(report.events);
+  if (!battleResult) return report.outcome || '行动未能达成目标，小队已撤回营地';
+  return getMissionOutcome({ type: report.type }, {
+    success: false,
+    battleResult: battleResult,
+    assessment: report.assessment || null
+  });
+}
+
+function settleMissionSupplies(gameState, activeMission, ammoUsed) {
+  var initial = normalizeSupplies(activeMission.initialSupplies || activeMission.supplies);
+  var remaining = normalizeSupplies(activeMission.supplies);
+  var consumed = {};
+  var returned = {};
+
+  for (var i = 0; i < SUPPLY_KEYS.length; i++) {
+    var key = SUPPLY_KEYS[i];
+    var used = Math.max(0, (initial[key] || 0) - (remaining[key] || 0));
+    if (used > 0) consumed[key] = used;
+    if (remaining[key] > 0) {
+      returned[key] = remaining[key];
+      EconomySystem.addMaterial(gameState, key, remaining[key]);
+    }
+  }
+
+  var ammoKeys = Object.keys(ammoUsed || {});
+  for (var j = 0; j < ammoKeys.length; j++) {
+    if (ammoUsed[ammoKeys[j]] > 0) consumed[ammoKeys[j]] = ammoUsed[ammoKeys[j]];
+  }
+  return { consumed: consumed, returned: returned };
+}
+
+function queueMissionReport(gameState, activeMission, mission, members, result, supplySettlement) {
+  if (!gameState.pendingMissionReports) gameState.pendingMissionReports = [];
+  var patientIds = TreatmentSystem.getPatients(gameState);
+  var conditions = [];
+  var memberNames = [];
+
+  for (var i = 0; i < members.length; i++) {
+    var member = members[i];
+    memberNames.push(member.name);
+    conditions.push({
+      memberId: member.id,
+      name: member.name,
+      injury: member.injury || null,
+      injuryLabel: member.injury ? injuryLabel(member.injury) : '无伤',
+      currentHp: MemberSystem.getCurrentHealth(member, gameState),
+      maxHp: MemberSystem.getMaxHealth(member, gameState),
+      treatment: member.injury
+        ? (patientIds.indexOf(member.id) !== -1 ? '已进入医疗帐篷' : '等待治疗床位')
+        : '无需治疗'
+    });
+  }
+
+  var reportEvents = (activeMission.eventLog || []).concat(result.log || []);
+  for (var e = 0; e < reportEvents.length; e++) reportEvents[e] = localizeLogText(reportEvents[e], memberNames);
+
+  var reportedRewards = clone(result.rewards || {});
+  var interactionRewards = activeMission.interactionRewards || {};
+  var interactionRewardKeys = Object.keys(interactionRewards);
+  for (var ir = 0; ir < interactionRewardKeys.length; ir++) {
+    var rewardKey = interactionRewardKeys[ir];
+    reportedRewards[rewardKey] = (reportedRewards[rewardKey] || 0) + interactionRewards[rewardKey];
+  }
+
+  gameState.pendingMissionReports.push({
+    id: (activeMission.offerId || mission.id) + '_return_' + (gameState.day || 1),
+    missionId: mission.id,
+    name: mission.name,
+    type: mission.type,
+    difficulty: mission.difficulty,
+    success: result.success,
+    battleResult: result.battleResult,
+    returnDay: gameState.day || 1,
+    memberNames: memberNames,
+    outcome: getMissionOutcome(mission, result),
+    rewards: reportedRewards,
+    interactionRewards: clone(interactionRewards),
+    suppliesConsumed: clone(supplySettlement.consumed),
+    suppliesReturned: clone(supplySettlement.returned),
+    assessment: result.assessment ? clone(result.assessment) : null,
+    events: clone(reportEvents),
+    memberConditions: conditions
+  });
+}
+
+var MissionSystem = {
+  refreshDailyMissions: function (gameState) {
+    var day = gameState.day || 1;
+    if (gameState.missionRefreshDay === day && gameState.dailyMissions && gameState.dailyMissions.length === 3) {
+      return syncDailyMissionRewards(gameState.dailyMissions);
+    }
+
+    var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 1;
+    var commandData = BuildingSystem.getData('command', commandLevel);
+    var difficulties = ['easy', 'normal', 'hard'];
+    if (commandLevel >= 3 && Math.random() < commandData.highRewardChance) difficulties[2] = 'extreme';
+
+    var usedTypes = {};
+    var missions = [];
+    for (var i = 0; i < difficulties.length; i++) {
+      var template = pickMission(difficulties[i], usedTypes);
+      var mission = clone(template);
+      mission.offerId = mission.id + '_day_' + day;
+      mission.accepted = false;
+      if (Math.random() < commandData.highRewardChance) {
+        mission.highReward = true;
+        mission.name = '高收益·' + mission.name;
+        mission.rewards = multiplyRewards(mission.rewards, 1.5);
+      }
+      usedTypes[mission.type] = true;
+      missions.push(mission);
+    }
+    gameState.dailyMissions = missions;
+    gameState.missionRefreshDay = day;
+    return missions;
+  },
+
+  getAvailableMissions: function (gameState) {
+    var missions = this.refreshDailyMissions(gameState);
+    var available = [];
+    for (var i = 0; i < missions.length; i++) {
+      if (!missions[i].accepted) available.push(missions[i]);
+    }
+    return available;
+  },
+
+  getMissionById: getMissionById,
+
+  getSupplyPlans: function () {
+    return [LEGACY_SUPPLY_PLANS.light, LEGACY_SUPPLY_PLANS.standard, LEGACY_SUPPLY_PLANS.full];
+  },
+
+  getSupplyRecommendation: function (mission, memberCount) {
+    var duration = Math.max(1, mission.durationDays || 1);
+    var dangerExtra = mission.difficulty === 'extreme' ? 2 : (mission.difficulty === 'hard' ? 1 : 0);
+    return {
+      food: duration + dangerExtra,
+      medkit: Math.min(Math.max(1, memberCount || 1), Math.max(1, Math.ceil((mission.encounterRate || 0.25) * duration)))
+    };
+  },
+
+  getSupplyRisk: function (gameState, mission, memberIds, selection) {
+    var supplies = normalizeSupplies(selection);
+    var recommendation = this.getSupplyRecommendation(mission, memberIds.length);
+    var memberMap = getMemberMap(gameState.members || []);
+    var members = [];
+    for (var i = 0; i < memberIds.length; i++) {
+      if (memberMap['$' + memberIds[i]]) members.push(memberMap['$' + memberIds[i]]);
+    }
+    var projectedMembers = clone(members);
+    for (var p = 0; p < projectedMembers.length; p++) {
+      MemberSystem.consumeStamina(projectedMembers[p], mission.staminaCost || 0);
+    }
+    var foodGap = Math.max(0, recommendation.food - supplies.food);
+    var medGap = Math.max(0, recommendation.medkit - supplies.medkit);
+    var projectedConditions = { hungerPenalty: Math.min(0.55, foodGap * 0.18) };
+    var readiness = getMissionReadiness(gameState, mission, projectedMembers, supplies, projectedConditions);
+    var successPercent = Math.round(readiness.overallSuccessRate * 100);
+    var score = successPercent >= 90 ? 0 : (successPercent >= 75 ? 1 : (successPercent >= 60 ? 3 : 5));
+    var level = score >= 5 ? '极高' : (score >= 3 ? '高' : (score > 0 ? '中等' : '较低'));
+    return {
+      level: level,
+      score: score,
+      teamPower: readiness.effectivePower,
+      successRate: readiness.overallSuccessRate,
+      battleWinRate: readiness.battleWinRate,
+      encounterRate: readiness.encounterRate,
+      recommendation: recommendation,
+      foodGap: foodGap,
+      medGap: medGap,
+      lines: [
+        '综合战力 ' + readiness.effectivePower + ' / 敌方战力 ' + readiness.enemyPower +
+          ' · 预计成功率 ' + successPercent + '%',
+        '遭遇概率 ' + Math.round(readiness.encounterRate * 100) + '% · 遭遇战胜算 ' +
+          Math.round(readiness.battleWinRate * 100) + '%',
+        members.length > 1
+          ? '队伍协作 +' + Math.round(readiness.memberCountBonus * 100) + '% · 补给准备 +' +
+            Math.round(readiness.supplyBonus * 100) + '%'
+          : '单人行动 · 补给准备 +' + Math.round(readiness.supplyBonus * 100) + '%',
+        foodGap > 0 ? '口粮不足：预计缺少' + foodGap + '次进食，饥饿会降低战力' : '口粮可覆盖预计任务时长',
+        medGap > 0 ? '医疗不足：伤势可能恶化并转为感染' : '医疗储备可处理常规意外'
+      ]
+    };
+  },
+
+  canDispatch: function (gameState, missionId, memberIds, supplySelection) {
+    var daily = this.refreshDailyMissions(gameState);
+    var mission = null;
+    for (var i = 0; i < daily.length; i++) {
+      if ((daily[i].offerId === missionId || daily[i].id === missionId) && !daily[i].accepted) mission = daily[i];
+    }
+    if (!mission) return { ok: false, reason: '任务不存在或已被领取' };
+
+    var active = gameState.activeMissions || [];
+    if (active.length >= BuildingSystem.getMissionSlots(gameState)) return { ok: false, reason: '任务槽已满' };
+    if (!memberIds || memberIds.length === 0) return { ok: false, reason: '至少需要1名成员' };
+    if (memberIds.length > 4) return { ok: false, reason: '最多派遣4名成员' };
+
+    var supplies = normalizeSupplies(supplySelection);
+    if (!EconomySystem.hasMaterials(gameState, supplies)) return { ok: false, reason: '携带物资超过当前库存' };
+
+    var memberMap = getMemberMap(gameState.members || []);
+    var assigned = getAssignedMemberIds(active);
+    var selected = {};
+    var members = [];
+    for (var j = 0; j < memberIds.length; j++) {
+      var key = '$' + memberIds[j];
+      if (selected[key]) return { ok: false, reason: '不能重复派遣同一名成员' };
+      selected[key] = true;
+      var member = memberMap[key];
+      if (!member) return { ok: false, reason: '成员不存在: ' + memberIds[j] };
+      if (!MemberSystem.isAvailable(member) || assigned[key]) return { ok: false, reason: member.name + '当前无法出战' };
+      members.push(member);
+    }
+    var power = MemberSystem.getTeamMissionPower(members, gameState);
+    if (power < mission.requiredPower * 0.5) return { ok: false, reason: '队伍战力过低，太危险了' };
+    return { ok: true, mission: mission, members: members, supplies: supplies };
+  },
+
+  dispatch: function (gameState, missionId, memberIds, supplySelection) {
+    var check = this.canDispatch(gameState, missionId, memberIds, supplySelection);
+    if (!check.ok) return { success: false, reason: check.reason };
+    if (!EconomySystem.spendMaterials(gameState, check.supplies)) return { success: false, reason: '物资扣除失败' };
+
+    for (var i = 0; i < check.members.length; i++) {
+      MemberSystem.consumeStamina(check.members[i], check.mission.staminaCost);
+      check.members[i].status = 'mission';
+    }
+    check.mission.accepted = true;
+    if (!gameState.activeMissions) gameState.activeMissions = [];
+    gameState.activeMissions.push({
+      missionId: check.mission.id,
+      offerId: check.mission.offerId,
+      mission: clone(check.mission),
+      memberIds: memberIds.slice(),
+      supplies: clone(check.supplies),
+      initialSupplies: clone(check.supplies),
+      conditions: { hungerDays: 0, hungerPenalty: 0 },
+      eventLog: [],
+      interactionRewards: {},
+      interactionsUsed: [],
+      eventChain: null,
+      lastInteractionElapsedDay: 0,
+      awaitingInteractionId: null,
+      daysElapsed: 0,
+      startDay: gameState.day || 1,
+      remainingDays: check.mission.durationDays
+    });
+    return { success: true, mission: check.mission, supplies: check.supplies };
+  },
+
+  getActiveMissions: function (gameState) {
+    return gameState.activeMissions || [];
+  },
+
+  advanceMissionDay: function (gameState, activeMission) {
+    activeMission.daysElapsed = (activeMission.daysElapsed || 0) + 1;
+    var dailyLog = this.processMissionDay(gameState, activeMission);
+    activeMission.remainingDays = Math.max(0, (activeMission.remainingDays || 1) - 1);
+    var interaction = MissionInteractionSystem.queueInteraction(gameState, activeMission);
+    if (interaction) {
+      for (var i = 0; i < interaction.logLines.length; i++) dailyLog.push(interaction.logLines[i]);
+      return {
+        completed: false,
+        awaitingDecision: true,
+        remainingDays: activeMission.remainingDays,
+        mission: activeMission.mission,
+        dailyLog: dailyLog,
+        interaction: interaction
+      };
+    }
+    if (activeMission.remainingDays > 0) {
+      return { completed: false, remainingDays: activeMission.remainingDays, mission: activeMission.mission, dailyLog: dailyLog };
+    }
+    return { completed: true, result: this.resolveMission(gameState, activeMission), dailyLog: dailyLog };
+  },
+
+  processMissionDay: function (gameState, activeMission) {
+    var mission = activeMission.mission || getMissionById(activeMission.missionId) || {};
+    var members = getMissionMembers(gameState, activeMission);
+    var conditions = activeMission.conditions || { hungerDays: 0, hungerPenalty: 0 };
+    activeMission.conditions = conditions;
+    activeMission.supplies = normalizeSupplies(activeMission.supplies);
+    var log = MissionInteractionSystem.buildDailyStory(gameState, activeMission);
+
+    if (useSupply(activeMission, 'food', 1)) {
+      log.push('队伍消耗1份任务口粮，剩余' + activeMission.supplies.food + '份。');
+    } else {
+      applyHunger(members, conditions, true);
+      log.push('口粮耗尽，队伍忍饥前进：体力与士气下降，任务战力-' + Math.round(conditions.hungerPenalty * 100) + '%。');
+    }
+
+    for (var i = 0; i < members.length; i++) {
+      var member = members[i];
+      if (!member.injury) continue;
+      if (useSupply(activeMission, 'medkit', 1)) {
+        var previousInjury = member.injury;
+        MemberSystem.treatFieldInjury(member, gameState);
+        log.push('消耗1个医疗包处理' + member.name + '的' + injuryLabel(previousInjury) + '，剩余' + activeMission.supplies.medkit + '个。');
+      } else {
+        var damage = member.injury === 'infected' ? 18 : (member.injury === 'heavy' ? 12 : 6);
+        MemberSystem.damageHealth(member, damage, gameState);
+        log.push(member.name + '的' + injuryLabel(member.injury) + '未得到治疗，生命-' + damage + '（剩余' + MemberSystem.getCurrentHealth(member, gameState) + '）。');
+        var infectionChance = member.injury === 'heavy' ? 0.28 : 0.10;
+        if (member.injury !== 'infected' && Math.random() < infectionChance) {
+          MemberSystem.applyInjury(member, 'infected', true);
+          log.push(member.name + '的伤口发生感染，之后每天将持续损失生命。');
+        }
+      }
+    }
+
+    log.push('今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。');
+
+    if (!activeMission.eventLog) activeMission.eventLog = [];
+    for (var l = 0; l < log.length; l++) activeMission.eventLog.push(log[l]);
+    return log;
+  },
+
+  resolveMission: function (gameState, activeMission) {
+    var mission = activeMission.mission || getMissionById(activeMission.missionId);
+    if (!mission) {
+      removeActiveMission(gameState, activeMission);
+      return { success: false, log: ['任务数据缺失，任务已终止。'], rewards: {}, injuries: [] };
+    }
+
+    var memberMap = getMemberMap(gameState.members || []);
+    var members = [];
+    var ids = activeMission.memberIds || [];
+    for (var i = 0; i < ids.length; i++) {
+      if (memberMap['$' + ids[i]]) members.push(memberMap['$' + ids[i]]);
+    }
+    if (members.length === 0) {
+      removeActiveMission(gameState, activeMission);
+      return { success: false, log: ['任务队伍已不存在，任务自动终止。'], rewards: {}, injuries: [] };
+    }
+
+    var conditions = activeMission.conditions || {};
+    var readiness = getMissionReadiness(gameState, mission, members,
+      activeMission.initialSupplies || activeMission.supplies, conditions);
+    var encountered = Math.random() < readiness.encounterRate;
+    var battleResult = 'great_victory';
+    var result = {
+      success: true,
+      log: [],
+      rewards: {},
+      injuries: [],
+      battleResult: null,
+      assessment: readiness
+    };
+    var ammoUsed = {};
+
+    if (readiness.hungerPenalty > 0) {
+      result.log.push('队伍因持续饥饿，最终战力降低' + Math.round(readiness.hungerPenalty * 100) + '%。');
+    }
+
+    if (encountered) {
+      ammoUsed = consumeFirearmAmmo(gameState, members);
+      battleResult = CombatSystem.rollBattle(readiness.battleWinRate);
+      result.battleResult = battleResult;
+      result.success = battleResult === 'great_victory' || battleResult === 'narrow_victory';
+      result.log.push('战力评估：队伍' + readiness.effectivePower + ' / 敌方' + readiness.enemyPower +
+        '，遭遇战胜算' + Math.round(readiness.battleWinRate * 100) + '%。');
+      result.log.push('队伍在' + mission.name + '中遭遇敌情，战斗结果：' + BATTLE_RESULT_LABELS[battleResult] + '。');
+      var ammoTypes = Object.keys(ammoUsed);
+      for (var au = 0; au < ammoTypes.length; au++) {
+        result.log.push('战斗消耗' + ammoUsed[ammoTypes[au]] + '发' + (AMMO_LABELS[ammoTypes[au]] || ammoTypes[au]) + '。');
+      }
+      result.injuries = CombatSystem.calculateInjuries(members, battleResult);
+    } else {
+      result.log.push('队伍顺利完成了' + mission.name + '，没有遭遇危险。');
+    }
+
+    result.rewards = CombatSystem.calculateRewards(mission, battleResult);
+    if (hasSpecialty(members, 'lucky')) {
+      var rewardKeys = Object.keys(result.rewards);
+      for (var r = 0; r < rewardKeys.length; r++) {
+        result.rewards[rewardKeys[r]] = Math.floor(result.rewards[rewardKeys[r]] * 1.25);
+      }
+    }
+    var traitRewardBonus = getBestTraitEffect(members, 'missionRewardPercent') / 100;
+    if (traitRewardBonus > 0) {
+      var traitRewardKeys = Object.keys(result.rewards);
+      for (var tr = 0; tr < traitRewardKeys.length; tr++) {
+        result.rewards[traitRewardKeys[tr]] = Math.floor(result.rewards[traitRewardKeys[tr]] * (1 + traitRewardBonus));
+      }
+    }
+    var keys = Object.keys(result.rewards);
+    for (var k = 0; k < keys.length; k++) {
+      if (keys[k] === 'money') EconomySystem.addMoney(gameState, result.rewards[keys[k]]);
+      else if (keys[k] === 'gems') EconomySystem.addGems(gameState, result.rewards[keys[k]]);
+      else EconomySystem.addMaterial(gameState, keys[k], result.rewards[keys[k]]);
+    }
+    for (var n = 0; n < result.injuries.length; n++) {
+      var injured = memberMap['$' + result.injuries[n].memberId];
+      if (injured) MemberSystem.applyInjury(injured, result.injuries[n].type, true);
+    }
+    for (var m = 0; m < members.length; m++) {
+      if (members[m].status === 'mission') members[m].status = members[m].injury ? 'injured' : 'idle';
+    }
+    if (mission.specialReward === 'free_recruit' && result.success) {
+      gameState.freeRecruit = true;
+      result.log.push('救援行动带回一名幸存者，获得一次免费招募。');
+    }
+    var supplySettlement = settleMissionSupplies(gameState, activeMission, ammoUsed);
+    result.suppliesConsumed = supplySettlement.consumed;
+    result.suppliesReturned = supplySettlement.returned;
+    var admission = TreatmentSystem.autoAdmitInjured(gameState);
+    if (admission.admitted.length > 0) {
+      result.log.push('返营伤员已自动进入医疗帐篷：' + admission.admitted.map(function (member) { return member.name; }).join('、') + '。');
+    }
+    if (admission.waiting.length > 0) {
+      result.log.push('医疗床位已满，等待治疗：' + admission.waiting.map(function (member) { return member.name; }).join('、') + '。');
+    }
+    queueMissionReport(gameState, activeMission, mission, members, result, supplySettlement);
+    removeActiveMission(gameState, activeMission);
+    return result;
+  },
+
+  resumeAfterInteraction: function (gameState, activeMissionId) {
+    var activeMission = MissionInteractionSystem.findActiveMission(gameState, activeMissionId);
+    if (!activeMission) return { completed: false, reason: '远征任务已不存在' };
+    if (activeMission.awaitingInteractionId) return { completed: false, reason: '仍有远征抉择等待处理' };
+    if ((activeMission.remainingDays || 0) > 0) {
+      return { completed: false, remainingDays: activeMission.remainingDays };
+    }
+    return { completed: true, result: this.resolveMission(gameState, activeMission) };
+  },
+
+  getDifficultyLabel: function (difficulty) {
+    return DIFFICULTY_LABELS[difficulty] || difficulty;
+  },
+
+  getDifficultyStars: function (difficulty) {
+    var stars = DIFFICULTY_STARS[difficulty] || 1;
+    return new Array(stars + 1).join('★') + new Array(5 - stars).join('☆');
+  },
+
+  getTypeLabel: function (type) {
+    return TYPE_LABELS[type] || type;
+  },
+
+  getBattleResultLabel: function (battleResult) {
+    return BATTLE_RESULT_LABELS[battleResult] || battleResult;
+  },
+
+  localizeLogText: function (text, memberNames) {
+    return localizeLogText(text, memberNames);
+  },
+
+  getReportOutcome: function (report) {
+    return getReportOutcome(report);
+  },
+
+  getMissionReadiness: function (gameState, mission, members, supplies, conditions) {
+    return getMissionReadiness(gameState, mission, members, supplies, conditions);
+  }
+};
+
+module.exports = MissionSystem;
+
+};
+
+__modules["js/scenes/mission-interaction-scene.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+var GameLoop = require('../core/game-loop');
+var Storage = require('../core/storage');
+var MissionSystem = require('../systems/mission');
+var MissionInteractionSystem = require('../systems/mission-interaction');
+
+var COLORS = Renderer.COLORS;
+var DW = Renderer.designWidth;
+var DH = Renderer.designHeight;
+var CHOICE_X = 24;
+var CHOICE_W = DW - 48;
+var CHOICE_H = 152;
+var CHOICE_Y = 630;
+var CHOICE_GAP = 14;
+
+function wrapText(text, maxWidth, fontSize, bold) {
+  return Renderer.wrapText(text, maxWidth, { fontSize: fontSize, bold: !!bold });
+}
+
+function create(gameState) {
+  var state = gameState;
+  var interaction = MissionInteractionSystem.getPending(state)[0];
+  var selectedChoiceId = null;
+  var resolved = null;
+  var notice = '';
+
+  function getChoiceRect(index) {
+    return { x: CHOICE_X, y: CHOICE_Y + index * (CHOICE_H + CHOICE_GAP), w: CHOICE_W, h: CHOICE_H };
+  }
+
+  function continueFlow() {
+    var DayStart = require('./day-start');
+    GameLoop.replaceScene(DayStart.create(state));
+  }
+
+  function confirmChoice() {
+    if (!selectedChoiceId || !interaction) return;
+    var result = MissionInteractionSystem.resolveChoice(state, interaction.id, selectedChoiceId);
+    if (!result.success && result.blocked) {
+      notice = result.reason;
+      selectedChoiceId = null;
+      registerRegions();
+      return;
+    }
+    resolved = result;
+    if (resolved.success && resolved.shouldComplete) {
+      MissionSystem.resumeAfterInteraction(state, interaction.activeMissionId);
+    }
+    Storage.save(state);
+    registerRegions();
+  }
+
+  function registerRegions() {
+    Input.clearAllRegions();
+    if (resolved) {
+      Input.addTouchRegion('interaction_continue', 24, DH - 126, DW - 48, 78, continueFlow);
+      return;
+    }
+    if (!interaction) {
+      Input.addTouchRegion('interaction_empty_continue', 24, DH - 126, DW - 48, 78, continueFlow);
+      return;
+    }
+    for (var i = 0; i < interaction.choices.length; i++) {
+      (function (choice, index) {
+        var rect = getChoiceRect(index);
+        var availability = MissionInteractionSystem.getChoiceAvailability(state, interaction, choice);
+        if (!availability.available) return;
+        Input.addTouchRegion('interaction_choice_' + choice.id, rect.x, rect.y, rect.w, rect.h, function () {
+          selectedChoiceId = choice.id;
+          notice = '';
+        });
+      })(interaction.choices[i], i);
+    }
+    Input.addTouchRegion('interaction_confirm', 24, DH - 126, DW - 48, 78, confirmChoice);
+  }
+
+  function init() {}
+
+  function onEnter() {
+    registerRegions();
+  }
+
+  function onExit() {
+    Input.clearAllRegions();
+  }
+
+  function update() {}
+
+  function drawBackground() {
+    Renderer.fillGradientRect(0, 0, DW, DH, '#17201f', '#070a09');
+    Renderer.fillRect(0, 0, 8, DH, '#6f9191');
+    for (var i = 0; i < 7; i++) {
+      var radius = 42 + i * 34;
+      Renderer.drawCircle(DW - 72, 92, radius, null, 'rgba(111,145,145,' + (0.17 - i * 0.018) + ')', 2);
+    }
+  }
+
+  function drawHeader() {
+    Renderer.drawText('EXPEDITION / LIVE CONTACT', 24, 34, {
+      fontSize: 17, color: '#8fb4b2', bold: true
+    });
+    Renderer.drawText('远征队远程联络', 24, 76, {
+      fontSize: 42, color: COLORS.white, bold: true
+    });
+    var pendingCount = MissionInteractionSystem.getPending(state).length;
+    Renderer.drawText('第' + state.day + '天开始前 · 待处理 ' + pendingCount + ' 条', 24, 139, {
+      fontSize: 20, color: COLORS.grayLight
+    });
+    Renderer.drawRoundRect(24, 182, DW - 48, 74, 5, 'rgba(34,48,46,0.96)', 'rgba(111,145,145,0.55)');
+    Renderer.drawCircle(61, 219, 15, '#6f9191');
+    Renderer.drawCircle(61, 219, 5, COLORS.white);
+    Renderer.drawText(interaction ? interaction.missionName : '远征通讯结束', 92, 200, {
+      fontSize: 23, color: COLORS.white, bold: true, maxWidth: 470
+    });
+    var teamText = interaction
+      ? (interaction.memberNames || []).join('、') + ' · ' + MissionInteractionSystem.getSupplyText(state, interaction)
+      : '没有等待处理的联络';
+    Renderer.drawText(teamText, 92, 231, {
+      fontSize: 17, color: COLORS.grayMid, maxWidth: 570
+    });
+  }
+
+  function drawStory() {
+    if (!interaction) return;
+    var memberNames = interaction.memberNames || [];
+    Renderer.drawText(interaction.title, 24, 292, {
+      fontSize: 31, color: COLORS.amber, bold: true, maxWidth: DW - 48
+    });
+    Renderer.drawRoundRect(24, 344, DW - 48, 266, 5, 'rgba(27,34,31,0.97)', COLORS.panelBorder);
+    Renderer.fillRect(24, 344, 6, 266, COLORS.amber);
+    var narrativeText = MissionInteractionSystem.normalizeMemberText(interaction.narrative, memberNames);
+    var dialogueText = MissionInteractionSystem.normalizeMemberText(interaction.dialogue, memberNames);
+    var narrative = wrapText(narrativeText, DW - 100, 20, false);
+    var dialogue = wrapText(dialogueText, DW - 100, 20, true);
+    var compact = narrative.length + dialogue.length > 6;
+    var storyFontSize = compact ? 18 : 20;
+    var storyLineHeight = compact ? 29 : 34;
+    if (compact) {
+      narrative = wrapText(narrativeText, DW - 100, storyFontSize, false);
+      dialogue = wrapText(dialogueText, DW - 100, storyFontSize, true);
+    }
+    var y = 374;
+    for (var i = 0; i < narrative.length; i++) {
+      Renderer.drawText(narrative[i], 50, y, { fontSize: storyFontSize, color: COLORS.grayLight });
+      y += storyLineHeight;
+    }
+    y += compact ? 6 : 12;
+    for (var j = 0; j < dialogue.length; j++) {
+      Renderer.drawText(dialogue[j], 50, y, { fontSize: storyFontSize, color: '#a9c7c5', bold: true });
+      y += storyLineHeight;
+    }
+  }
+
+  function drawChoices() {
+    if (!interaction) return;
+    for (var i = 0; i < interaction.choices.length; i++) {
+      var choice = interaction.choices[i];
+      var rect = getChoiceRect(i);
+      var availability = MissionInteractionSystem.getChoiceAvailability(state, interaction, choice);
+      var disabled = !availability.available;
+      var selected = !disabled && choice.id === selectedChoiceId;
+      Renderer.drawRoundRect(rect.x, rect.y, rect.w, rect.h, 6,
+        selected ? 'rgba(70,96,72,0.72)' : (disabled ? 'rgba(18,22,21,0.92)' : 'rgba(27,34,31,0.98)'),
+        selected ? COLORS.success : (disabled ? COLORS.grayDark : 'rgba(174,157,111,0.34)'));
+      Renderer.fillRect(rect.x, rect.y, 7, rect.h, selected ? COLORS.success : COLORS.grayDark);
+      Renderer.drawCircle(rect.x + 42, rect.y + 42, 15, selected ? COLORS.success : COLORS.bgDeep,
+        selected ? COLORS.white : (disabled ? COLORS.grayDark : COLORS.grayMid), 2);
+      if (selected) Renderer.drawCircle(rect.x + 42, rect.y + 42, 6, COLORS.white);
+      Renderer.drawText(choice.label, rect.x + 72, rect.y + 24, {
+        fontSize: 26, color: disabled ? COLORS.grayMid : COLORS.white, bold: true, maxWidth: rect.w - 110
+      });
+      Renderer.drawText(disabled ? availability.reason : choice.risk, rect.x + 72, rect.y + 65, {
+        fontSize: 17, color: disabled ? COLORS.danger : (choice.effect && choice.effect.handler === 'combat' ? COLORS.danger : COLORS.amber),
+        bold: true, maxWidth: rect.w - 110
+      });
+      var desc = wrapText(choice.desc, rect.w - 110, 18, false);
+      for (var d = 0; d < desc.length; d++) {
+        Renderer.drawText(desc[d], rect.x + 72, rect.y + 103 + d * 29, {
+          fontSize: 18, color: disabled ? '#626963' : COLORS.grayLight
+        });
+      }
+    }
+    if (notice) Renderer.drawText(notice, DW / 2, DH - 174, { fontSize: 18, color: COLORS.danger, align: 'center', bold: true });
+  }
+
+  function drawResult() {
+    var success = resolved && resolved.success;
+    Renderer.drawText(success ? resolved.title : '联络处理失败', 24, 314, {
+      fontSize: 38, color: success ? COLORS.success : COLORS.danger, bold: true, maxWidth: DW - 48
+    });
+    Renderer.drawRoundRect(24, 384, DW - 48, 440, 6, 'rgba(27,34,31,0.98)', success ? COLORS.success : COLORS.danger);
+    Renderer.fillRect(24, 384, 7, 440, success ? COLORS.success : COLORS.danger);
+    var resultLines = wrapText(success ? resolved.text : resolved.reason, DW - 108, 22, false);
+    var y = 424;
+    for (var i = 0; i < resultLines.length; i++) {
+      Renderer.drawText(resultLines[i], 54, y, { fontSize: 22, color: COLORS.grayLight });
+      y += 38;
+    }
+    y += 30;
+    Renderer.drawText('营地决定', 54, y, { fontSize: 18, color: COLORS.amber, bold: true });
+    Renderer.drawText(resolved.choice ? resolved.choice.label : '-', 54, y + 34, {
+      fontSize: 26, color: COLORS.white, bold: true, maxWidth: DW - 108
+    });
+    Renderer.drawText('途中收获', 54, y + 94, { fontSize: 18, color: COLORS.amber, bold: true });
+    Renderer.drawText(resolved.rewardText || '无额外物资', 54, y + 128, {
+      fontSize: 22, color: resolved.rewardText ? COLORS.success : COLORS.grayMid, maxWidth: DW - 108
+    });
+  }
+
+  function drawFooter() {
+    Renderer.fillRect(0, DH - 158, DW, 158, 'rgba(7,10,9,0.98)');
+    var enabled = resolved || !interaction || selectedChoiceId;
+    Renderer.drawRoundRect(24, DH - 126, DW - 48, 78, 5,
+      enabled ? COLORS.militaryGreen : COLORS.grayDark,
+      enabled ? COLORS.amber : null);
+    var label = resolved
+      ? (MissionInteractionSystem.getPending(state).length > 0 ? '处理下一条联络' : '结束远程联络')
+      : (!interaction ? '返回营地' : (selectedChoiceId ? '确认营地决定' : '选择行动方案'));
+    Renderer.drawText(label, DW / 2, DH - 87, {
+      fontSize: 25, color: enabled ? COLORS.white : COLORS.grayMid,
+      align: 'center', baseline: 'middle', bold: true
+    });
+  }
+
+  function render() {
+    Renderer.clear();
+    drawBackground();
+    drawHeader();
+    if (resolved) drawResult();
+    else {
+      drawStory();
+      drawChoices();
+    }
+    drawFooter();
+  }
+
+  return {
+    init: init,
+    update: update,
+    render: render,
+    onEnter: onEnter,
+    onExit: onExit
+  };
+}
+
+module.exports = { create: create };
+
+};
+
+__modules["js/scenes/mission-report-scene.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+var GameLoop = require('../core/game-loop');
+var Storage = require('../core/storage');
+var MissionSystem = require('../systems/mission');
+
+var COLORS = Renderer.COLORS;
+var DW = Renderer.designWidth;
+var DH = Renderer.designHeight;
+var CONTENT_TOP = 226;
+var CONTENT_BOTTOM = 1172;
+var CONTENT_HEIGHT = CONTENT_BOTTOM - CONTENT_TOP;
+var CARD_X = 24;
+var CARD_W = DW - 48;
+var MATERIAL_ORDER = ['wood', 'steel', 'cloth', 'food', 'medkit', 'electronics', 'lightAmmo', 'rifleAmmo', 'money', 'gems'];
+var MATERIAL_NAMES = {
+  wood: '木材', steel: '钢铁', cloth: '布料', food: '任务口粮', medkit: '医疗包',
+  electronics: '电子元件', lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币', gems: '钻石'
+};
+
+function formatMaterials(values) {
+  var map = values || {};
+  var parts = [];
+  for (var i = 0; i < MATERIAL_ORDER.length; i++) {
+    var key = MATERIAL_ORDER[i];
+    if (map[key] > 0) parts.push((MATERIAL_NAMES[key] || key) + ' ×' + map[key]);
+  }
+  var extraKeys = Object.keys(map);
+  for (var j = 0; j < extraKeys.length; j++) {
+    if (MATERIAL_ORDER.indexOf(extraKeys[j]) === -1 && map[extraKeys[j]] > 0) {
+      parts.push(extraKeys[j] + ' ×' + map[extraKeys[j]]);
+    }
+  }
+  return parts.length ? parts.join(' · ') : '无';
+}
+
+function addWrappedLines(lines, text, style) {
+  var wrapped = Renderer.wrapText(text, CARD_W - 48, { fontSize: 18, bold: style === 'decision' });
+  for (var i = 0; i < wrapped.length; i++) lines.push({ text: wrapped[i], style: style || 'body' });
+}
+
+function buildCard(report) {
+  var lines = [];
+  lines.push({ text: '行动结果', style: 'section' });
+  addWrappedLines(lines, MissionSystem.getReportOutcome(report), report.success ? 'success' : 'danger');
+
+  lines.push({ text: '返营人员', style: 'section' });
+  addWrappedLines(lines, (report.memberNames || []).join('、') || '无人员记录', 'body');
+
+  lines.push({ text: '获得物资', style: 'section' });
+  addWrappedLines(lines, formatMaterials(report.rewards), 'reward');
+
+  lines.push({ text: '补给结算', style: 'section' });
+  addWrappedLines(lines, '实际消耗：' + formatMaterials(report.suppliesConsumed), 'body');
+  addWrappedLines(lines, '剩余带回：' + formatMaterials(report.suppliesReturned), 'muted');
+
+  lines.push({ text: '途中故事与抉择', style: 'section' });
+  var events = report.events || [];
+  if (events.length === 0) {
+    lines.push({ text: '途中未记录异常事件', style: 'muted' });
+  } else {
+    for (var e = 0; e < events.length; e++) {
+      var eventText = MissionSystem.localizeLogText(events[e], report.memberNames);
+      var eventStyle = 'body';
+      var prefix = '· ';
+      if (eventText.indexOf('途中纪事：') === 0 || eventText.indexOf('远程联络：') === 0) {
+        eventStyle = 'story';
+        prefix = '';
+      } else if (eventText.indexOf('：“') !== -1 || eventText.indexOf('。”') !== -1) {
+        eventStyle = 'dialogue';
+        prefix = '';
+      } else if (eventText.indexOf('营地抉择：') === 0) {
+        eventStyle = 'decision';
+        prefix = '';
+      } else if (eventText.indexOf('途中收获：') === 0) {
+        eventStyle = 'reward';
+        prefix = '';
+      }
+      addWrappedLines(lines, prefix + eventText, eventStyle);
+    }
+  }
+
+  lines.push({ text: '成员状态', style: 'section' });
+  var conditions = report.memberConditions || [];
+  var injured = false;
+  for (var c = 0; c < conditions.length; c++) {
+    var condition = conditions[c];
+    if (!condition.injury) continue;
+    injured = true;
+    addWrappedLines(lines,
+      condition.name + '：' + condition.injuryLabel + ' · 生命 ' + condition.currentHp + '/' + condition.maxHp + ' · ' + condition.treatment,
+      condition.treatment === '已进入医疗帐篷' ? 'reward' : 'danger');
+  }
+  if (!injured) lines.push({ text: '全员平安返营，无新增伤情', style: 'success' });
+
+  var height = 108;
+  for (var i = 0; i < lines.length; i++) height += lines[i].style === 'section' ? 49 : 34;
+  height += 26;
+  return { report: report, lines: lines, height: height };
+}
+
+function create(gameState) {
+  var state = gameState;
+  var reports = state.pendingMissionReports || [];
+  var cards = [];
+  var totalHeight = 0;
+  var scrollOffset = 0;
+  var dragStartY = 0;
+  var dragStartOffset = 0;
+
+  for (var i = 0; i < reports.length; i++) {
+    var card = buildCard(reports[i]);
+    cards.push(card);
+    totalHeight += card.height + 18;
+  }
+  totalHeight = Math.max(0, totalHeight - 18);
+
+  function clampOffset(value) {
+    var minOffset = Math.min(0, CONTENT_HEIGHT - totalHeight - 18);
+    return Math.max(minOffset, Math.min(0, value));
+  }
+
+  function registerRegions() {
+    Input.clearAllRegions();
+    Input.addDragRegion('mission_report_scroll', 0, CONTENT_TOP, DW, CONTENT_HEIGHT, function (x, y, phase) {
+      if (phase === 'start') {
+        dragStartY = y;
+        dragStartOffset = scrollOffset;
+      } else if (phase === 'move' || phase === 'end') {
+        scrollOffset = clampOffset(dragStartOffset + y - dragStartY);
+      }
+    });
+    Input.addTouchRegion('mission_report_confirm', 24, DH - 126, DW - 48, 78, function () {
+      state.pendingMissionReports = [];
+      Storage.save(state);
+      var DayStart = require('./day-start');
+      GameLoop.replaceScene(DayStart.create(state));
+    });
+  }
+
+  function init() {}
+
+  function onEnter() {
+    registerRegions();
+  }
+
+  function onExit() {
+    Input.clearAllRegions();
+  }
+
+  function update() {}
+
+  function drawHeader() {
+    Renderer.fillGradientRect(0, 0, DW, DH, '#19211e', '#090c0b');
+    Renderer.fillRect(0, 0, 8, DH, COLORS.amber);
+    Renderer.drawText('EXPEDITION / RETURN BRIEF', 24, 34, {
+      fontSize: 17, color: COLORS.amber, bold: true
+    });
+    Renderer.drawText('远征返营汇总', 24, 76, {
+      fontSize: 44, color: COLORS.white, bold: true
+    });
+    Renderer.drawText('第' + state.day + '天开始前 · ' + reports.length + '支小队已返营', 24, 143, {
+      fontSize: 21, color: COLORS.grayLight
+    });
+    Renderer.drawText(totalHeight > CONTENT_HEIGHT ? '上下滑动查看全部记录' : '所有行动记录已完成归档', DW - 24, 184, {
+      fontSize: 16, color: COLORS.grayMid, align: 'right'
+    });
+  }
+
+  function drawCard(card, y) {
+    var report = card.report;
+    Renderer.drawRoundRect(CARD_X, y, CARD_W, card.height, 5, 'rgba(27,34,31,0.98)', COLORS.panelBorder);
+    Renderer.fillRect(CARD_X, y, 6, card.height, report.success ? COLORS.success : COLORS.danger);
+    Renderer.drawText(report.name, CARD_X + 24, y + 22, {
+      fontSize: 29, color: COLORS.white, bold: true
+    });
+    var stars = MissionSystem.getDifficultyStars(report.difficulty);
+    Renderer.drawText(stars, CARD_X + CARD_W - 22, y + 27, {
+      fontSize: 18, color: COLORS.amber, align: 'right', bold: true
+    });
+    Renderer.drawText(MissionSystem.getTypeLabel(report.type) + '任务 · 第' + (report.returnDay || state.day) + '天返营', CARD_X + 24, y + 63, {
+      fontSize: 17, color: COLORS.grayMid
+    });
+
+    var lineY = y + 100;
+    for (var i = 0; i < card.lines.length; i++) {
+      var line = card.lines[i];
+      if (line.style === 'section') {
+        lineY += 10;
+        Renderer.fillRect(CARD_X + 24, lineY + 9, 12, 3, COLORS.amber);
+        Renderer.drawText(line.text, CARD_X + 48, lineY, {
+          fontSize: 19, color: COLORS.amber, bold: true
+        });
+        lineY += 39;
+        continue;
+      }
+      var color = COLORS.grayLight;
+      if (line.style === 'success') color = COLORS.success;
+      else if (line.style === 'danger') color = COLORS.danger;
+      else if (line.style === 'reward') color = COLORS.white;
+      else if (line.style === 'story') color = '#c8d1cc';
+      else if (line.style === 'dialogue') color = '#8fb4b2';
+      else if (line.style === 'decision') color = COLORS.amber;
+      else if (line.style === 'muted') color = COLORS.grayMid;
+      Renderer.drawText(line.text, CARD_X + 24, lineY, {
+        fontSize: 18, color: color, bold: line.style === 'decision'
+      });
+      lineY += 34;
+    }
+  }
+
+  function drawContent() {
+    var ctx = Renderer.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Renderer.s(0), Renderer.s(CONTENT_TOP), Renderer.s(DW), Renderer.s(CONTENT_HEIGHT));
+    ctx.clip();
+    var y = CONTENT_TOP + 10 + scrollOffset;
+    for (var i = 0; i < cards.length; i++) {
+      drawCard(cards[i], y);
+      y += cards[i].height + 18;
+    }
+    ctx.restore();
+
+    if (totalHeight > CONTENT_HEIGHT) {
+      var trackH = CONTENT_HEIGHT - 24;
+      var thumbH = Math.max(72, trackH * CONTENT_HEIGHT / totalHeight);
+      var maxScroll = Math.max(1, totalHeight - CONTENT_HEIGHT + 18);
+      var thumbY = CONTENT_TOP + 12 + (-scrollOffset / maxScroll) * (trackH - thumbH);
+      Renderer.drawRoundRect(DW - 9, thumbY, 4, thumbH, 2, COLORS.amber, null);
+    }
+  }
+
+  function drawFooter() {
+    Renderer.fillRect(0, CONTENT_BOTTOM, DW, DH - CONTENT_BOTTOM, 'rgba(9,12,11,0.98)');
+    Renderer.drawRoundRect(24, DH - 126, DW - 48, 78, 5, COLORS.militaryGreen, COLORS.amber);
+    Renderer.drawText('确认报告 · 进入第' + state.day + '天', DW / 2, DH - 87, {
+      fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+    });
+  }
+
+  function render() {
+    Renderer.clear();
+    drawHeader();
+    drawContent();
+    drawFooter();
+  }
+
+  return {
+    init: init,
+    update: update,
+    render: render,
+    onEnter: onEnter,
+    onExit: onExit
+  };
+}
+
+module.exports = { create: create };
 
 };
 
@@ -2644,880 +5907,6 @@ var SocialSystem = {
 };
 
 module.exports = SocialSystem;
-
-};
-
-__modules["js/systems/building.js"] = function(module, exports, require) {
-var BuildingData = require('../data/buildings');
-
-var MAX_LEVEL = 4;
-
-var BuildingSystem = {
-  getLevel: function (gameState, key) {
-    var b = gameState.buildings && gameState.buildings[key];
-    if (!b) return 0;
-    return b.level || 0;
-  },
-
-  getData: function (key, level) {
-    var building = BuildingData[key];
-    if (!building || level < 1 || level > MAX_LEVEL) return null;
-    return building.levels[level];
-  },
-
-  isUnlocked: function (gameState, key) {
-    return this.getLevel(gameState, key) > 0;
-  },
-
-  canBuild: function (gameState, key) {
-    var building = BuildingData[key];
-    if (!building) return false;
-    var currentLevel = this.getLevel(gameState, key);
-    if (currentLevel > 0) return false;
-    var data = building.levels[1];
-    if (!data.cost) return true;
-    return this._hasResources(gameState, data.cost);
-  },
-
-  canUpgrade: function (gameState, key) {
-    var building = BuildingData[key];
-    if (!building) return false;
-    var currentLevel = this.getLevel(gameState, key);
-    var nextLevel = currentLevel + 1;
-    if (nextLevel > MAX_LEVEL) return false;
-    var data = building.levels[nextLevel];
-    if (!data || !data.cost) return false;
-    return this._hasResources(gameState, data.cost);
-  },
-
-  getUpgradePreview: function (gameState, key) {
-    var building = BuildingData[key];
-    if (!building) return null;
-    var currentLevel = this.getLevel(gameState, key);
-    var nextLevel = currentLevel + 1;
-    if (currentLevel < 1 || nextLevel > MAX_LEVEL) {
-      return {
-        key: key,
-        currentLevel: currentLevel,
-        nextLevel: null,
-        current: currentLevel > 0 ? building.levels[currentLevel] : null,
-        next: null,
-        cost: null,
-        materials: [],
-        canUpgrade: false,
-        maxLevel: currentLevel >= MAX_LEVEL
-      };
-    }
-    var next = building.levels[nextLevel];
-    var cost = next && next.cost || {};
-    var inventory = gameState.inventory || {};
-    var materials = [];
-    var keys = Object.keys(cost);
-    for (var i = 0; i < keys.length; i++) {
-      var owned = inventory[keys[i]] || 0;
-      materials.push({
-        material: keys[i],
-        required: cost[keys[i]],
-        owned: owned,
-        missing: Math.max(0, cost[keys[i]] - owned)
-      });
-    }
-    return {
-      key: key,
-      currentLevel: currentLevel,
-      nextLevel: nextLevel,
-      current: building.levels[currentLevel],
-      next: next,
-      cost: cost,
-      materials: materials,
-      canUpgrade: this._hasResources(gameState, cost),
-      maxLevel: false
-    };
-  },
-
-  upgrade: function (gameState, key) {
-    var building = BuildingData[key];
-    if (!building) return false;
-
-    var currentLevel = this.getLevel(gameState, key);
-    var nextLevel = currentLevel + 1;
-    if (nextLevel > MAX_LEVEL) return false;
-
-    var data = building.levels[nextLevel];
-    if (!data) return false;
-
-    if (data.cost) {
-      if (!this._hasResources(gameState, data.cost)) return false;
-      this._deductResources(gameState, data.cost);
-    }
-
-    if (!gameState.buildings) gameState.buildings = {};
-    if (!gameState.buildings[key]) gameState.buildings[key] = {};
-    gameState.buildings[key].level = nextLevel;
-    return true;
-  },
-
-  build: function (gameState, key) {
-    var building = BuildingData[key];
-    if (!building) return false;
-    if (this.getLevel(gameState, key) > 0) return false;
-
-    var data = building.levels[1];
-    if (data.cost) {
-      if (!this._hasResources(gameState, data.cost)) return false;
-      this._deductResources(gameState, data.cost);
-    }
-
-    if (!gameState.buildings) gameState.buildings = {};
-    if (!gameState.buildings[key]) gameState.buildings[key] = {};
-    gameState.buildings[key].level = 1;
-    return true;
-  },
-
-  getDefenseTotal: function (gameState) {
-    var total = 0;
-    var towerLv = this.getLevel(gameState, 'tower');
-    if (towerLv > 0) {
-      total += BuildingData.tower.levels[towerLv].defense;
-    }
-    var wallLv = this.getLevel(gameState, 'wall');
-    if (wallLv > 0) {
-      total += BuildingData.wall.levels[wallLv].defense;
-    }
-    return total;
-  },
-
-  getDormCapacity: function (gameState) {
-    var lv = this.getLevel(gameState, 'dormitory');
-    if (lv === 0) return 0;
-    return BuildingData.dormitory.levels[lv].capacity;
-  },
-
-  getTreatSlots: function (gameState) {
-    var lv = this.getLevel(gameState, 'tent');
-    if (lv === 0) return 0;
-    return BuildingData.tent.levels[lv].treatSlots;
-  },
-
-  getMissionSlots: function (gameState) {
-    var lv = this.getLevel(gameState, 'command');
-    if (lv === 0) return 0;
-    return BuildingData.command.levels[lv].missionSlots;
-  },
-
-  getStaminaRecovery: function (gameState) {
-    var lv = this.getLevel(gameState, 'dormitory');
-    if (lv === 0) return 0;
-    return BuildingData.dormitory.levels[lv].staminaRecovery;
-  },
-
-  getAllStatus: function (gameState) {
-    var result = [];
-    var keys = Object.keys(BuildingData);
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
-      var building = BuildingData[key];
-      var lv = this.getLevel(gameState, key);
-      result.push({
-        key: key,
-        name: building.name,
-        emoji: building.emoji,
-        level: lv,
-        maxLevel: MAX_LEVEL,
-        unlocked: lv > 0,
-        unlockDay: building.unlockDay,
-        canUpgrade: lv > 0 ? this.canUpgrade(gameState, key) : false,
-        canBuild: lv === 0 ? this.canBuild(gameState, key) : false
-      });
-    }
-    return result;
-  },
-
-  _hasResources: function (gameState, cost) {
-    var res = gameState.inventory || {};
-    var keys = Object.keys(cost);
-    for (var i = 0; i < keys.length; i++) {
-      if ((res[keys[i]] || 0) < cost[keys[i]]) return false;
-    }
-    return true;
-  },
-
-  _deductResources: function (gameState, cost) {
-    if (!gameState.inventory) gameState.inventory = {};
-    var keys = Object.keys(cost);
-    for (var i = 0; i < keys.length; i++) {
-      gameState.inventory[keys[i]] = (gameState.inventory[keys[i]] || 0) - cost[keys[i]];
-    }
-  }
-};
-
-module.exports = BuildingSystem;
-
-};
-
-__modules["js/data/missions.js"] = function(module, exports, require) {
-module.exports = [
-  {
-    id: 'search_easy', type: 'collect', name: '搜索附近街区', difficulty: 'easy', durationDays: 1,
-    requiredPower: 45, staminaCost: 20, rewards: { wood: [6, 12], food: [4, 8], money: [15, 30] },
-    encounterRate: 0.25, enemyPower: 35, desc: '收集木材与食物'
-  },
-  {
-    id: 'collect_farm', type: 'collect', name: '清理废弃农场', difficulty: 'easy', durationDays: 1,
-    requiredPower: 55, staminaCost: 22, rewards: { food: [8, 14], cloth: [2, 5], money: [10, 25] },
-    encounterRate: 0.28, enemyPower: 42, desc: '收集食物和布料'
-  },
-  {
-    id: 'rescue_house', type: 'rescue', name: '营救受困住户', difficulty: 'easy', durationDays: 1,
-    requiredPower: 60, staminaCost: 25, rewards: { medkit: [1, 2], money: [20, 35] },
-    encounterRate: 0.32, enemyPower: 48, specialReward: 'free_recruit', desc: '救出被困的幸存者'
-  },
-  {
-    id: 'explore_market', type: 'explore', name: '探索废弃超市', difficulty: 'normal', durationDays: 2,
-    requiredPower: 95, staminaCost: 35, rewards: { food: [12, 22], steel: [3, 7], money: [35, 65] },
-    encounterRate: 0.45, enemyPower: 80, desc: '深入超市搜索稀缺资源'
-  },
-  {
-    id: 'rescue_station', type: 'rescue', name: '车站救援行动', difficulty: 'normal', durationDays: 2,
-    requiredPower: 110, staminaCost: 38, rewards: { cloth: [6, 10], medkit: [1, 3], gems: [1, 2], money: [40, 75] },
-    encounterRate: 0.50, enemyPower: 92, specialReward: 'free_recruit', desc: '响应车站的求救信号'
-  },
-  {
-    id: 'eliminate_block', type: 'eliminate', name: '肃清商业街', difficulty: 'normal', durationDays: 2,
-    requiredPower: 120, staminaCost: 40, rewards: { steel: [5, 9], gems: [1, 3], money: [55, 90] },
-    encounterRate: 0.70, enemyPower: 105, desc: '歼灭盘踞商业街的尸群'
-  },
-  {
-    id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
-    requiredPower: 190, staminaCost: 50, rewards: { electronics: [3, 7], medkit: [2, 4], gems: [2, 4], money: [90, 150] },
-    encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
-  },
-  {
-    id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
-    requiredPower: 210, staminaCost: 52, rewards: { steel: [14, 24], rifleAmmo: [6, 15], gems: [2, 5], money: [80, 140] },
-    encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
-  },
-  {
-    id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
-    requiredPower: 230, staminaCost: 55, rewards: { steel: [10, 18], electronics: [2, 5], gems: [3, 6], money: [110, 180] },
-    encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
-  },
-  {
-    id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 330, staminaCost: 65, rewards: { steel: [25, 40], electronics: [8, 14], gems: [5, 10], money: [180, 300] },
-    encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
-  },
-  {
-    id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 350, staminaCost: 65, rewards: { food: [25, 40], medkit: [4, 8], gems: [5, 9], money: [200, 320] },
-    encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
-  },
-  {
-    id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
-    requiredPower: 380, staminaCost: 70, rewards: { steel: [22, 36], electronics: [10, 16], gems: [8, 15], money: [240, 380] },
-    encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
-  }
-];
-
-};
-
-__modules["js/systems/mission.js"] = function(module, exports, require) {
-var MemberSystem = require('./member');
-var EconomySystem = require('./economy');
-var BuildingSystem = require('./building');
-var CombatSystem = require('./combat');
-var missionData = require('../data/missions');
-
-var LEGACY_SUPPLY_PLANS = {
-  light: { id: 'light', name: '轻装', costs: { food: 1 }, powerBonus: 0, encounterReduction: 0 },
-  standard: { id: 'standard', name: '标准', costs: { food: 2, medkit: 1 }, powerBonus: 0.10, encounterReduction: 0.08 },
-  full: { id: 'full', name: '充足', costs: { food: 4, medkit: 2 }, powerBonus: 0.20, encounterReduction: 0.16 }
-};
-
-var SUPPLY_KEYS = ['food', 'medkit'];
-
-var DIFFICULTY_LABELS = { easy: '简单', normal: '普通', hard: '困难', extreme: '极危' };
-var DIFFICULTY_STARS = { easy: 1, normal: 2, hard: 3, extreme: 4 };
-var TYPE_LABELS = { collect: '收集', rescue: '救援', explore: '探索', eliminate: '歼灭' };
-
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function getMissionById(id) {
-  for (var i = 0; i < missionData.length; i++) {
-    if (missionData[i].id === id) return missionData[i];
-  }
-  return null;
-}
-
-function getMemberMap(members) {
-  var result = {};
-  for (var i = 0; i < members.length; i++) result['$' + members[i].id] = members[i];
-  return result;
-}
-
-function getAssignedMemberIds(activeMissions) {
-  var result = {};
-  for (var i = 0; i < activeMissions.length; i++) {
-    var ids = activeMissions[i].memberIds || [];
-    for (var j = 0; j < ids.length; j++) result['$' + ids[j]] = true;
-  }
-  return result;
-}
-
-function removeActiveMission(gameState, activeMission) {
-  var active = gameState.activeMissions || [];
-  var index = active.indexOf(activeMission);
-  if (index !== -1) active.splice(index, 1);
-}
-
-function pickMission(difficulty, usedTypes) {
-  var pool = [];
-  for (var i = 0; i < missionData.length; i++) {
-    if (missionData[i].difficulty === difficulty) pool.push(missionData[i]);
-  }
-  var preferred = [];
-  for (var j = 0; j < pool.length; j++) {
-    if (!usedTypes[pool[j].type]) preferred.push(pool[j]);
-  }
-  var source = preferred.length > 0 ? preferred : pool;
-  return source[Math.floor(Math.random() * source.length)];
-}
-
-function multiplyRewards(rewards, multiplier) {
-  var result = {};
-  var keys = Object.keys(rewards || {});
-  for (var i = 0; i < keys.length; i++) {
-    result[keys[i]] = [
-      Math.floor(rewards[keys[i]][0] * multiplier),
-      Math.floor(rewards[keys[i]][1] * multiplier)
-    ];
-  }
-  return result;
-}
-
-function syncDailyMissionRewards(missions) {
-  for (var i = 0; i < missions.length; i++) {
-    var mission = missions[i];
-    var template = getMissionById(mission.id);
-    if (!template || !template.rewards) continue;
-    if (!mission.rewards) mission.rewards = {};
-    var templateKeys = Object.keys(template.rewards);
-    for (var j = 0; j < templateKeys.length; j++) {
-      var key = templateKeys[j];
-      if (mission.rewards[key] !== undefined) continue;
-      var multiplier = mission.highReward ? 1.5 : 1;
-      mission.rewards[key] = [
-        Math.floor(template.rewards[key][0] * multiplier),
-        Math.floor(template.rewards[key][1] * multiplier)
-      ];
-    }
-  }
-  return missions;
-}
-
-function hasSpecialty(members, specialty) {
-  for (var i = 0; i < members.length; i++) {
-    if (members[i].specialty === specialty) return true;
-  }
-  return false;
-}
-
-function getBestTraitEffect(members, key) {
-  var best = 0;
-  for (var i = 0; i < members.length; i++) {
-    best = Math.max(best, MemberSystem.getTraitEffect(members[i], key));
-  }
-  return best;
-}
-
-function consumeFirearmAmmo(gameState, members) {
-  var consumed = {};
-  for (var i = 0; i < members.length; i++) {
-    var weapon = members[i].equipment && members[i].equipment.weapon;
-    if (!weapon || !weapon.firearm || !weapon.ammoType) continue;
-    var available = gameState.inventory && gameState.inventory[weapon.ammoType] || 0;
-    if (available <= 0) continue;
-    gameState.inventory[weapon.ammoType]--;
-    consumed[weapon.ammoType] = (consumed[weapon.ammoType] || 0) + 1;
-  }
-  return consumed;
-}
-
-function normalizeSupplies(selection) {
-  var source = selection;
-  if (typeof selection === 'string') {
-    source = LEGACY_SUPPLY_PLANS[selection] && LEGACY_SUPPLY_PLANS[selection].costs || {};
-  } else if (selection && selection.costs) {
-    source = selection.costs;
-  }
-  source = source || {};
-  var result = {};
-  for (var i = 0; i < SUPPLY_KEYS.length; i++) {
-    var value = Math.floor(Number(source[SUPPLY_KEYS[i]]) || 0);
-    result[SUPPLY_KEYS[i]] = Math.max(0, value);
-  }
-  return result;
-}
-
-function getMissionMembers(gameState, activeMission) {
-  var memberMap = getMemberMap(gameState.members || []);
-  var ids = activeMission.memberIds || [];
-  var members = [];
-  for (var i = 0; i < ids.length; i++) {
-    if (memberMap['$' + ids[i]]) members.push(memberMap['$' + ids[i]]);
-  }
-  return members;
-}
-
-function useSupply(activeMission, key, amount) {
-  if (!activeMission.supplies) activeMission.supplies = {};
-  var available = activeMission.supplies[key] || 0;
-  var used = Math.min(available, amount || 1);
-  activeMission.supplies[key] = available - used;
-  return used;
-}
-
-function applyHunger(members, conditions, severe) {
-  conditions.hungerDays = (conditions.hungerDays || 0) + 1;
-  conditions.hungerPenalty = Math.min(0.55, (conditions.hungerPenalty || 0) + (severe ? 0.18 : 0.12));
-  for (var i = 0; i < members.length; i++) {
-    MemberSystem.consumeStamina(members[i], severe ? 14 : 8);
-    MemberSystem.updateMorale(members[i], severe ? -8 : -4);
-  }
-}
-
-function injuryLabel(type) {
-  return type === 'infected' ? '感染' : (type === 'heavy' ? '重伤' : '轻伤');
-}
-
-var MissionSystem = {
-  refreshDailyMissions: function (gameState) {
-    var day = gameState.day || 1;
-    if (gameState.missionRefreshDay === day && gameState.dailyMissions && gameState.dailyMissions.length === 3) {
-      return syncDailyMissionRewards(gameState.dailyMissions);
-    }
-
-    var commandLevel = BuildingSystem.getLevel(gameState, 'command') || 1;
-    var commandData = BuildingSystem.getData('command', commandLevel);
-    var difficulties = ['easy', 'normal', 'hard'];
-    if (commandLevel >= 3 && Math.random() < commandData.highRewardChance) difficulties[2] = 'extreme';
-
-    var usedTypes = {};
-    var missions = [];
-    for (var i = 0; i < difficulties.length; i++) {
-      var template = pickMission(difficulties[i], usedTypes);
-      var mission = clone(template);
-      mission.offerId = mission.id + '_day_' + day;
-      mission.accepted = false;
-      if (Math.random() < commandData.highRewardChance) {
-        mission.highReward = true;
-        mission.name = '高收益·' + mission.name;
-        mission.rewards = multiplyRewards(mission.rewards, 1.5);
-      }
-      usedTypes[mission.type] = true;
-      missions.push(mission);
-    }
-    gameState.dailyMissions = missions;
-    gameState.missionRefreshDay = day;
-    return missions;
-  },
-
-  getAvailableMissions: function (gameState) {
-    var missions = this.refreshDailyMissions(gameState);
-    var available = [];
-    for (var i = 0; i < missions.length; i++) {
-      if (!missions[i].accepted) available.push(missions[i]);
-    }
-    return available;
-  },
-
-  getMissionById: getMissionById,
-
-  getSupplyPlans: function () {
-    return [LEGACY_SUPPLY_PLANS.light, LEGACY_SUPPLY_PLANS.standard, LEGACY_SUPPLY_PLANS.full];
-  },
-
-  getSupplyRecommendation: function (mission, memberCount) {
-    var duration = Math.max(1, mission.durationDays || 1);
-    var dangerExtra = mission.difficulty === 'extreme' ? 2 : (mission.difficulty === 'hard' ? 1 : 0);
-    return {
-      food: duration + dangerExtra,
-      medkit: Math.min(Math.max(1, memberCount || 1), Math.max(1, Math.ceil((mission.encounterRate || 0.25) * duration)))
-    };
-  },
-
-  getSupplyRisk: function (gameState, mission, memberIds, selection) {
-    var supplies = normalizeSupplies(selection);
-    var recommendation = this.getSupplyRecommendation(mission, memberIds.length);
-    var memberMap = getMemberMap(gameState.members || []);
-    var members = [];
-    for (var i = 0; i < memberIds.length; i++) {
-      if (memberMap['$' + memberIds[i]]) members.push(memberMap['$' + memberIds[i]]);
-    }
-    var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
-    var foodGap = Math.max(0, recommendation.food - supplies.food);
-    var medGap = Math.max(0, recommendation.medkit - supplies.medkit);
-    var score = foodGap * 2 + medGap + (teamPower < mission.requiredPower ? 2 : 0);
-    var level = score >= 5 ? '极高' : (score >= 3 ? '高' : (score > 0 ? '中等' : '较低'));
-    return {
-      level: level,
-      score: score,
-      teamPower: teamPower,
-      recommendation: recommendation,
-      foodGap: foodGap,
-      medGap: medGap,
-      lines: [
-        '当前战力 ' + teamPower + ' / 建议战力 ' + mission.requiredPower,
-        foodGap > 0 ? '口粮不足：预计缺少' + foodGap + '次进食，饥饿会降低战力' : '口粮可覆盖预计任务时长',
-        medGap > 0 ? '医疗不足：伤势可能恶化并转为感染' : '医疗储备可处理常规意外',
-        '途中事件会随机额外消耗口粮或医疗包'
-      ]
-    };
-  },
-
-  canDispatch: function (gameState, missionId, memberIds, supplySelection) {
-    var daily = this.refreshDailyMissions(gameState);
-    var mission = null;
-    for (var i = 0; i < daily.length; i++) {
-      if ((daily[i].offerId === missionId || daily[i].id === missionId) && !daily[i].accepted) mission = daily[i];
-    }
-    if (!mission) return { ok: false, reason: '任务不存在或已被领取' };
-
-    var active = gameState.activeMissions || [];
-    if (active.length >= BuildingSystem.getMissionSlots(gameState)) return { ok: false, reason: '任务槽已满' };
-    if (!memberIds || memberIds.length === 0) return { ok: false, reason: '至少需要1名成员' };
-    if (memberIds.length > 4) return { ok: false, reason: '最多派遣4名成员' };
-
-    var supplies = normalizeSupplies(supplySelection);
-    if (!EconomySystem.hasMaterials(gameState, supplies)) return { ok: false, reason: '携带物资超过当前库存' };
-
-    var memberMap = getMemberMap(gameState.members || []);
-    var assigned = getAssignedMemberIds(active);
-    var selected = {};
-    var members = [];
-    for (var j = 0; j < memberIds.length; j++) {
-      var key = '$' + memberIds[j];
-      if (selected[key]) return { ok: false, reason: '不能重复派遣同一名成员' };
-      selected[key] = true;
-      var member = memberMap[key];
-      if (!member) return { ok: false, reason: '成员不存在: ' + memberIds[j] };
-      if (!MemberSystem.isAvailable(member) || assigned[key]) return { ok: false, reason: member.name + '当前无法出战' };
-      members.push(member);
-    }
-    var power = MemberSystem.getTeamMissionPower(members, gameState);
-    if (power < mission.requiredPower * 0.5) return { ok: false, reason: '队伍战力过低，太危险了' };
-    return { ok: true, mission: mission, members: members, supplies: supplies };
-  },
-
-  dispatch: function (gameState, missionId, memberIds, supplySelection) {
-    var check = this.canDispatch(gameState, missionId, memberIds, supplySelection);
-    if (!check.ok) return { success: false, reason: check.reason };
-    if (!EconomySystem.spendMaterials(gameState, check.supplies)) return { success: false, reason: '物资扣除失败' };
-
-    for (var i = 0; i < check.members.length; i++) {
-      MemberSystem.consumeStamina(check.members[i], check.mission.staminaCost);
-      check.members[i].status = 'mission';
-    }
-    check.mission.accepted = true;
-    if (!gameState.activeMissions) gameState.activeMissions = [];
-    gameState.activeMissions.push({
-      missionId: check.mission.id,
-      offerId: check.mission.offerId,
-      mission: clone(check.mission),
-      memberIds: memberIds.slice(),
-      supplies: clone(check.supplies),
-      initialSupplies: clone(check.supplies),
-      conditions: { hungerDays: 0, hungerPenalty: 0 },
-      eventLog: [],
-      startDay: gameState.day || 1,
-      remainingDays: check.mission.durationDays
-    });
-    return { success: true, mission: check.mission, supplies: check.supplies };
-  },
-
-  getActiveMissions: function (gameState) {
-    return gameState.activeMissions || [];
-  },
-
-  advanceMissionDay: function (gameState, activeMission) {
-    var dailyLog = this.processMissionDay(gameState, activeMission);
-    activeMission.remainingDays = Math.max(0, (activeMission.remainingDays || 1) - 1);
-    if (activeMission.remainingDays > 0) {
-      return { completed: false, remainingDays: activeMission.remainingDays, mission: activeMission.mission, dailyLog: dailyLog };
-    }
-    return { completed: true, result: this.resolveMission(gameState, activeMission), dailyLog: dailyLog };
-  },
-
-  processMissionDay: function (gameState, activeMission) {
-    var mission = activeMission.mission || getMissionById(activeMission.missionId) || {};
-    var members = getMissionMembers(gameState, activeMission);
-    var conditions = activeMission.conditions || { hungerDays: 0, hungerPenalty: 0 };
-    activeMission.conditions = conditions;
-    activeMission.supplies = normalizeSupplies(activeMission.supplies);
-    var log = [];
-
-    if (useSupply(activeMission, 'food', 1)) {
-      log.push('队伍消耗1份任务口粮，剩余' + activeMission.supplies.food + '份。');
-    } else {
-      applyHunger(members, conditions, true);
-      log.push('口粮耗尽，队伍忍饥前进：体力与士气下降，任务战力-' + Math.round(conditions.hungerPenalty * 100) + '%。');
-    }
-
-    for (var i = 0; i < members.length; i++) {
-      var member = members[i];
-      if (!member.injury) continue;
-      if (useSupply(activeMission, 'medkit', 1)) {
-        var previousInjury = member.injury;
-        MemberSystem.treatFieldInjury(member, gameState);
-        log.push('消耗1个医疗包处理' + member.name + '的' + injuryLabel(previousInjury) + '，剩余' + activeMission.supplies.medkit + '个。');
-      } else {
-        var damage = member.injury === 'infected' ? 18 : (member.injury === 'heavy' ? 12 : 6);
-        MemberSystem.damageHealth(member, damage, gameState);
-        log.push(member.name + '的' + injuryLabel(member.injury) + '未得到治疗，生命-' + damage + '（剩余' + MemberSystem.getCurrentHealth(member, gameState) + '）。');
-        var infectionChance = member.injury === 'heavy' ? 0.28 : 0.10;
-        if (member.injury !== 'infected' && Math.random() < infectionChance) {
-          MemberSystem.applyInjury(member, 'infected', true);
-          log.push(member.name + '的伤口发生感染，之后每天将持续损失生命。');
-        }
-      }
-    }
-
-    var eventRoll = Math.random();
-    if (members.length > 0 && eventRoll < Math.min(0.42, (mission.encounterRate || 0.25) * 0.45)) {
-      var target = members[Math.floor(Math.random() * members.length)];
-      var severeRoll = Math.random();
-      var injuryType = severeRoll < 0.22 ? 'heavy' : 'light';
-      MemberSystem.applyInjury(target, injuryType, true);
-      log.push('途中突发意外：' + target.name + '受到' + injuryLabel(injuryType) + '。');
-      if (useSupply(activeMission, 'medkit', 1)) {
-        MemberSystem.treatFieldInjury(target, gameState);
-        log.push('队伍立即消耗1个医疗包处理伤势，剩余' + activeMission.supplies.medkit + '个。');
-      } else {
-        log.push('没有医疗包可用，伤口将在后续行程中继续恶化。');
-      }
-    } else if (eventRoll < 0.62) {
-      if (useSupply(activeMission, 'food', 1)) {
-        log.push('绕路避开危险区域，额外消耗1份任务口粮。');
-      } else {
-        applyHunger(members, conditions, false);
-        log.push('绕路导致行程延误且无口粮补充，饥饿惩罚进一步加重。');
-      }
-    } else {
-      log.push('今日行程平稳，未发生额外补给消耗。');
-    }
-
-    if (!activeMission.eventLog) activeMission.eventLog = [];
-    for (var l = 0; l < log.length; l++) activeMission.eventLog.push(log[l]);
-    return log;
-  },
-
-  resolveMission: function (gameState, activeMission) {
-    var mission = activeMission.mission || getMissionById(activeMission.missionId);
-    if (!mission) {
-      removeActiveMission(gameState, activeMission);
-      return { success: false, log: ['任务数据缺失，任务已终止。'], rewards: {}, injuries: [] };
-    }
-
-    var memberMap = getMemberMap(gameState.members || []);
-    var members = [];
-    var ids = activeMission.memberIds || [];
-    for (var i = 0; i < ids.length; i++) {
-      if (memberMap['$' + ids[i]]) members.push(memberMap['$' + ids[i]]);
-    }
-    if (members.length === 0) {
-      removeActiveMission(gameState, activeMission);
-      return { success: false, log: ['任务队伍已不存在，任务自动终止。'], rewards: {}, injuries: [] };
-    }
-
-    var conditions = activeMission.conditions || {};
-    var hungerPenalty = Math.min(0.55, conditions.hungerPenalty || 0);
-    var teamPower = MemberSystem.getTeamMissionPower(members, gameState) * (1 - hungerPenalty);
-    var encounterRate = mission.encounterRate;
-    if (hasSpecialty(members, 'scout')) encounterRate -= 0.12;
-    encounterRate -= getBestTraitEffect(members, 'encounterReduction') / 100;
-    var encountered = Math.random() < Math.max(0.05, encounterRate);
-    var battleResult = 'great_victory';
-    var result = { success: true, log: [], rewards: {}, injuries: [], battleResult: null };
-
-    if (hungerPenalty > 0) {
-      result.log.push('队伍因持续饥饿，最终战力降低' + Math.round(hungerPenalty * 100) + '%。');
-    }
-
-    if (encountered) {
-      var ammoUsed = consumeFirearmAmmo(gameState, members);
-      var enemyPower = mission.enemyPower * (1 + (gameState.day || 1) * 0.02);
-      battleResult = CombatSystem.rollBattle(CombatSystem.calculateWinRate(teamPower, enemyPower));
-      result.battleResult = battleResult;
-      result.success = battleResult === 'great_victory' || battleResult === 'narrow_victory';
-      result.log.push('队伍在' + mission.name + '中遭遇敌情，战斗结果：' + battleResult + '。');
-      var ammoTypes = Object.keys(ammoUsed);
-      for (var au = 0; au < ammoTypes.length; au++) {
-        result.log.push('战斗消耗' + ammoUsed[ammoTypes[au]] + '发' + ammoTypes[au] + '。');
-      }
-      result.injuries = CombatSystem.calculateInjuries(members, battleResult);
-    } else {
-      result.log.push('队伍顺利完成了' + mission.name + '，没有遭遇危险。');
-    }
-
-    result.rewards = CombatSystem.calculateRewards(mission, battleResult);
-    if (hasSpecialty(members, 'lucky')) {
-      var rewardKeys = Object.keys(result.rewards);
-      for (var r = 0; r < rewardKeys.length; r++) {
-        result.rewards[rewardKeys[r]] = Math.floor(result.rewards[rewardKeys[r]] * 1.25);
-      }
-    }
-    var traitRewardBonus = getBestTraitEffect(members, 'missionRewardPercent') / 100;
-    if (traitRewardBonus > 0) {
-      var traitRewardKeys = Object.keys(result.rewards);
-      for (var tr = 0; tr < traitRewardKeys.length; tr++) {
-        result.rewards[traitRewardKeys[tr]] = Math.floor(result.rewards[traitRewardKeys[tr]] * (1 + traitRewardBonus));
-      }
-    }
-    var keys = Object.keys(result.rewards);
-    for (var k = 0; k < keys.length; k++) {
-      if (keys[k] === 'money') EconomySystem.addMoney(gameState, result.rewards[keys[k]]);
-      else if (keys[k] === 'gems') EconomySystem.addGems(gameState, result.rewards[keys[k]]);
-      else EconomySystem.addMaterial(gameState, keys[k], result.rewards[keys[k]]);
-    }
-    for (var n = 0; n < result.injuries.length; n++) {
-      var injured = memberMap['$' + result.injuries[n].memberId];
-      if (injured) MemberSystem.applyInjury(injured, result.injuries[n].type, true);
-    }
-    for (var m = 0; m < members.length; m++) {
-      if (members[m].status === 'mission') members[m].status = members[m].injury ? 'injured' : 'idle';
-    }
-    removeActiveMission(gameState, activeMission);
-    if (mission.specialReward === 'free_recruit' && result.success) {
-      gameState.freeRecruit = true;
-      result.log.push('救援行动带回一名幸存者，获得一次免费招募。');
-    }
-    return result;
-  },
-
-  getDifficultyLabel: function (difficulty) {
-    return DIFFICULTY_LABELS[difficulty] || difficulty;
-  },
-
-  getDifficultyStars: function (difficulty) {
-    var stars = DIFFICULTY_STARS[difficulty] || 1;
-    return new Array(stars + 1).join('★') + new Array(5 - stars).join('☆');
-  },
-
-  getTypeLabel: function (type) {
-    return TYPE_LABELS[type] || type;
-  }
-};
-
-module.exports = MissionSystem;
-
-};
-
-__modules["js/systems/treatment.js"] = function(module, exports, require) {
-var BuildingData = require('../data/buildings');
-var MemberSystem = require('./member');
-
-var REQUIRED_PROGRESS = { light: 1, heavy: 3, infected: 5 };
-
-function getBuilding(gameState) {
-  if (!gameState.buildings) gameState.buildings = {};
-  if (!gameState.buildings.tent) gameState.buildings.tent = { level: 0, patients: [] };
-  if (!gameState.buildings.tent.patients) gameState.buildings.tent.patients = [];
-  return gameState.buildings.tent;
-}
-
-function getMember(gameState, memberId) {
-  var members = gameState.members || [];
-  for (var i = 0; i < members.length; i++) {
-    if (members[i].id === memberId || members[i].charId === memberId) return members[i];
-  }
-  return null;
-}
-
-function getHealSpeedBonus(gameState) {
-  var members = gameState.members || [];
-  var best = 0;
-  for (var i = 0; i < members.length; i++) {
-    if (members[i].status === 'mission') continue;
-    best = Math.max(best, MemberSystem.getTraitEffect(members[i], 'healSpeedPercent'));
-  }
-  return best;
-}
-
-var TreatmentSystem = {
-  getCapacity: function (gameState) {
-    var building = getBuilding(gameState);
-    var data = BuildingData.tent.levels[building.level];
-    return data ? data.treatSlots : 0;
-  },
-
-  getPatients: function (gameState) {
-    var building = getBuilding(gameState);
-    var valid = [];
-    for (var i = 0; i < building.patients.length; i++) {
-      var member = getMember(gameState, building.patients[i]);
-      if (member && member.injury) valid.push(member.id);
-    }
-    building.patients = valid;
-    return valid;
-  },
-
-  admit: function (gameState, memberId) {
-    var member = getMember(gameState, memberId);
-    if (!member || !member.injury) return { success: false, reason: '该成员无需治疗' };
-    if (member.status === 'mission' || member.status === 'guard') {
-      return { success: false, reason: '成员当前无法入院' };
-    }
-    var patients = this.getPatients(gameState);
-    if (patients.indexOf(member.id) !== -1) return { success: false, reason: '成员已在治疗中' };
-    if (patients.length >= this.getCapacity(gameState)) return { success: false, reason: '治疗床位已满' };
-    getBuilding(gameState).patients.push(member.id);
-    member.status = 'injured';
-    member.healProgress = member.healProgress || 0;
-    return { success: true };
-  },
-
-  discharge: function (gameState, memberId) {
-    var patients = this.getPatients(gameState);
-    var index = patients.indexOf(memberId);
-    if (index === -1) return false;
-    getBuilding(gameState).patients.splice(index, 1);
-    return true;
-  },
-
-  processNight: function (gameState) {
-    var building = getBuilding(gameState);
-    var data = BuildingData.tent.levels[building.level];
-    if (!data) return [];
-
-    var patientIds = this.getPatients(gameState).slice();
-    var logs = [];
-    var healRate = 1 + getHealSpeedBonus(gameState) / 100;
-    for (var i = 0; i < patientIds.length; i++) {
-      var member = getMember(gameState, patientIds[i]);
-      if (!member || !member.injury) continue;
-      if (member.injury === 'infected' && !data.canTreatInfection) {
-        logs.push(member.name + '的感染需要更高级的帐篷。');
-        continue;
-      }
-
-      member.healProgress = (member.healProgress || 0) + data.healSpeedMod * healRate;
-      var required = REQUIRED_PROGRESS[member.injury] || 1;
-      if (member.healProgress >= required) {
-        MemberSystem.healMember(member);
-        member.healProgress = 0;
-        this.discharge(gameState, member.id);
-        logs.push(member.name + '治疗完成，已经恢复健康。');
-      } else {
-        logs.push(member.name + '治疗进度 ' + Math.floor(member.healProgress * 10) / 10 + '/' + required + '。');
-      }
-    }
-    return logs;
-  }
-};
-
-module.exports = TreatmentSystem;
 
 };
 
@@ -3967,13 +6356,18 @@ module.exports = [
   {
     id: 'storm', name: '暴风雨', weight: 8,
     effect: function(state) {
-      var foodLoss = randInt(3, 8);
-      var woodLoss = randInt(2, 5);
-      if (state.inventory) {
-        state.inventory.food = Math.max(0, (state.inventory.food || 0) - foodLoss);
-        state.inventory.wood = Math.max(0, (state.inventory.wood || 0) - woodLoss);
-      }
-      return '暴风雨来袭！损失了' + foodLoss + '次进食机会和' + woodLoss + '木材';
+      var dayStage = Math.min(5, Math.floor((Math.max(1, state.day || 1) - 1) / 10));
+      var inventory = state.inventory || {};
+      var foodLoss = Math.min(inventory.food || 0, randInt(1 + dayStage, 2 + dayStage * 2));
+      var woodLoss = Math.min(inventory.wood || 0, randInt(dayStage > 0 ? 1 : 0, 1 + dayStage));
+      inventory.food = Math.max(0, (inventory.food || 0) - foodLoss);
+      inventory.wood = Math.max(0, (inventory.wood || 0) - woodLoss);
+      state.inventory = inventory;
+      if (foodLoss === 0 && woodLoss === 0) return '暴风雨冲击了营地，但物资储备没有进一步损失';
+      var losses = [];
+      if (foodLoss > 0) losses.push(foodLoss + '次进食机会');
+      if (woodLoss > 0) losses.push(woodLoss + '木材');
+      return '暴风雨来袭！损失了' + losses.join('和');
     }
   },
   {
@@ -3990,7 +6384,7 @@ module.exports = [
     }
   },
   {
-    id: 'peaceful', name: '平安夜晚', weight: 31,
+    id: 'peaceful', name: '平安夜晚', weight: 31, requiresCalmNight: true,
     effect: function(state) {
       if (state.members) {
         for (var i = 0; i < state.members.length; i++) {
@@ -4037,6 +6431,46 @@ function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+function getThreatChances(day) {
+  day = Math.max(1, day || 1);
+  var dayStage = Math.min(5, Math.floor((day - 1) / 10));
+  var horde = Math.min(0.30, 0.06 + day * 0.004 + dayStage * 0.03);
+  var raider = day < 4 ? 0 : Math.min(0.22, 0.06 + (day - 4) * 0.003 + dayStage * 0.02);
+  var zombie = Math.max(0.20, 0.34 - dayStage * 0.025);
+  var calm = Math.max(0.05, 1 - horde - raider - zombie);
+  return { calm: calm, zombie: zombie, horde: horde, raider: raider };
+}
+
+function selectNightThreat(state) {
+  var chances = getThreatChances(state.day || 1);
+  var roll = Math.random();
+  if (roll < chances.horde) return { type: 'zombie', isHorde: true, chances: chances };
+  if (roll < chances.horde + chances.raider) return { type: 'raider', isHorde: false, chances: chances };
+  if (roll < chances.horde + chances.raider + chances.zombie) {
+    return { type: 'zombie', isHorde: false, chances: chances };
+  }
+  return { type: 'calm', isHorde: false, chances: chances };
+}
+
+function formatMissionProgress(entries) {
+  if (!entries || entries.length === 0) return [];
+  var lines = ['', '【派遣任务进展 · ' + entries.length + '项】'];
+  for (var i = 0; i < entries.length; i++) {
+    if (i > 0) lines.push('');
+    lines.push('〔' + (i + 1) + '〕' + entries[i].name);
+    var dailyLog = entries[i].dailyLog || [];
+    for (var j = 0; j < dailyLog.length; j++) lines.push('· ' + MissionSystem.localizeLogText(dailyLog[j]));
+    if (entries[i].completed) {
+      lines.push('状态：小队已返营，详细物资、事件与伤情将在日出后汇报。');
+    } else if (entries[i].awaitingDecision) {
+      lines.push('状态：远征队正在等待营地的远程决策。');
+    } else {
+      lines.push('状态：任务进行中 · 剩余' + entries[i].remainingDays + '天。');
+    }
+  }
+  return lines;
+}
+
 var NightEventSystem = {
   processNight: function (state) {
     var log = [];
@@ -4046,25 +6480,55 @@ var NightEventSystem = {
 
     log.push('【第' + day + '天 夜间报告】');
 
-    // 1. Zombie attack
-    var isHorde = day % 7 === 0;
-    var isSuperHorde = state.endlessMode && day % 10 === 0;
-    var attackPower = CombatSystem.getZombieAttackPower(day, isHorde);
-    if (isSuperHorde) {
-      attackPower = Math.floor(attackPower * 5);
-      log.push('⚠️ 超级尸潮来袭！！！');
-    }
+    // 1. Night threat
+    var threat = selectNightThreat(state);
     var defenseTotal = DefenseSystem.getDefenseTotal(state);
-    var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower);
-
-    for (var i = 0; i < defenseResult.log.length; i++) {
-      log.push(defenseResult.log[i]);
+    var defenseContext = { defenseSurvived: true, defenseOutcome: 'secure', noThreat: threat.type === 'calm' };
+    if (threat.type === 'calm') {
+      log.push('【夜间动向：无外部威胁】哨兵没有发现接近营地的敌人。');
+      events.push({ type: 'night_threat', threat: 'calm' });
+    } else if (threat.type === 'raider') {
+      var raiderPower = CombatSystem.getRaiderAttackPower(day);
+      var raidResult = CombatSystem.generateRaiderDefense(state, defenseTotal, raiderPower);
+      for (var rl = 0; rl < raidResult.log.length; rl++) log.push(raidResult.log[rl]);
+      this._applyDamages(state, raidResult.damages);
+      this._applyRaidLoot(state, raidResult.loot, day);
+      defenseContext.defenseSurvived = raidResult.survived;
+      defenseContext.defenseOutcome = raidResult.outcome;
+      events.push({
+        type: 'raider_defense',
+        survived: raidResult.survived,
+        outcome: raidResult.outcome,
+        pressure: raidResult.pressure,
+        breachChance: raidResult.breachChance,
+        loot: raidResult.loot
+      });
+    } else {
+      var isSuperHorde = state.endlessMode && threat.isHorde && day >= 50 && Math.random() < 0.15;
+      var attackPower = CombatSystem.getZombieAttackPower(day, threat.isHorde);
+      if (isSuperHorde) {
+        attackPower = Math.floor(attackPower * 5);
+        log.push('【超级尸潮】远超常规规模的尸群正在接近！');
+      }
+      var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower, {
+        isHorde: threat.isHorde
+      });
+      for (var dl = 0; dl < defenseResult.log.length; dl++) log.push(defenseResult.log[dl]);
+      this._applyDamages(state, defenseResult.damages);
+      defenseContext.defenseSurvived = defenseResult.survived;
+      defenseContext.defenseOutcome = defenseResult.outcome;
+      events.push({
+        type: 'defense',
+        threat: threat.isHorde ? 'horde' : 'zombie',
+        survived: defenseResult.survived,
+        outcome: defenseResult.outcome,
+        pressure: defenseResult.pressure,
+        breachChance: defenseResult.breachChance
+      });
     }
-    this._applyDamages(state, defenseResult.damages);
-    events.push({ type: 'defense', survived: defenseResult.survived });
 
     // 2. Random night event
-    var nightEvent = this.pickRandomEvent();
+    var nightEvent = this.pickRandomEvent(defenseContext);
     if (nightEvent) {
       var eventMsg = nightEvent.effect(state);
       if (eventMsg) {
@@ -4136,28 +6600,30 @@ var NightEventSystem = {
 
     // 8. Resolve active missions
     var activeMissions = MissionSystem.getActiveMissions(state).slice();
+    var missionProgressEntries = [];
     for (var i = 0; i < activeMissions.length; i++) {
       var activeMission = activeMissions[i];
       var missionName = activeMission.mission && activeMission.mission.name || activeMission.missionId || '未知任务';
       var progress = MissionSystem.advanceMissionDay(state, activeMission);
-      log.push('【任务途中: ' + missionName + '】');
       var dailyMissionLog = progress.dailyLog || [];
-      for (var dl = 0; dl < dailyMissionLog.length; dl++) log.push(dailyMissionLog[dl]);
+      missionProgressEntries.push({
+        name: missionName,
+        dailyLog: dailyMissionLog,
+        completed: progress.completed,
+        awaitingDecision: progress.awaitingDecision,
+        remainingDays: progress.remainingDays || 0
+      });
       if (!progress.completed) {
-        log.push('任务继续进行，剩余' + progress.remainingDays + '天。');
         events.push({ type: 'mission_progress', id: activeMission.missionId, remainingDays: progress.remainingDays });
         continue;
       }
       var missionResult = progress.result;
       if (missionResult && missionResult.log) {
-        log.push('');
-        log.push('【任务完成: ' + missionName + '】');
-        for (var j = 0; j < missionResult.log.length; j++) {
-          log.push(missionResult.log[j]);
-        }
         events.push({ type: 'mission', id: activeMission.missionId, result: missionResult });
       }
     }
+    var missionProgressLog = formatMissionProgress(missionProgressEntries);
+    for (var mpl = 0; mpl < missionProgressLog.length; mpl++) log.push(missionProgressLog[mpl]);
 
     // 9. Increment day
     state.day = day + 1;
@@ -4175,20 +6641,55 @@ var NightEventSystem = {
     return { log: log, events: events, nightDay: day };
   },
 
-  pickRandomEvent: function () {
-    var totalWeight = 0;
+  pickRandomEvent: function (context) {
+    var availableEvents = [];
+    context = context || {};
     for (var i = 0; i < Events.length; i++) {
-      totalWeight += Events[i].weight;
+      var isCalmNight = context.noThreat === true && context.defenseOutcome === 'secure';
+      if (Events[i].requiresCalmNight && !isCalmNight) continue;
+      availableEvents.push(Events[i]);
+    }
+
+    if (availableEvents.length === 0) return null;
+    var totalWeight = 0;
+    for (var i = 0; i < availableEvents.length; i++) {
+      totalWeight += availableEvents[i].weight;
     }
     var roll = Math.random() * totalWeight;
     var cumulative = 0;
-    for (var i = 0; i < Events.length; i++) {
-      cumulative += Events[i].weight;
+    for (var i = 0; i < availableEvents.length; i++) {
+      cumulative += availableEvents[i].weight;
       if (roll < cumulative) {
-        return Events[i];
+        return availableEvents[i];
       }
     }
-    return Events[Events.length - 1];
+    return availableEvents[availableEvents.length - 1];
+  },
+
+  formatMissionProgress: function (entries) {
+    return formatMissionProgress(entries);
+  },
+
+  getThreatChances: function (day) {
+    return getThreatChances(day);
+  },
+
+  selectNightThreat: function (state) {
+    return selectNightThreat(state);
+  },
+
+  _applyRaidLoot: function (state, loot, day) {
+    if (!loot) return;
+    var materials = loot.materials || {};
+    var keys = Object.keys(materials);
+    for (var i = 0; i < keys.length; i++) {
+      if (materials[keys[i]] > 0) EconomySystem.addMaterial(state, keys[i], materials[keys[i]]);
+    }
+    if (loot.equipment) {
+      var equipment = JSON.parse(JSON.stringify(loot.equipment));
+      equipment.instanceId = equipment.id + '_raid_' + day + '_' + Math.floor(Math.random() * 100000);
+      EconomySystem.addItem(state, equipment);
+    }
   },
 
   _applyDamages: function (state, damages) {
@@ -4407,34 +6908,68 @@ var TextBox = {
     var onComplete = opts.onComplete || null;
 
     var lines = [];
+    var lineSources = [];
     var currentLine = 0;
     var currentChar = 0;
     var charTimer = 0;
     var complete = false;
     var visible = false;
     var tapId = 'textbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    var scrollOffset = 0;
+    var dragStartY = 0;
+    var dragStartOffset = 0;
+    var tapStartedComplete = false;
 
     var lineHeight = 31;
     var padding = 24;
     var fontSize = 20;
 
-    Input.addTouchRegion(tapId, x, y, w, h, function() {
+    function getViewportHeight() {
+      return Math.max(lineHeight, h - padding * 2 - 44);
+    }
+
+    function getMaxScroll() {
+      return Math.max(0, lines.length * lineHeight - getViewportHeight());
+    }
+
+    function clampScroll(value) {
+      return Math.max(0, Math.min(getMaxScroll(), value));
+    }
+
+    Input.addDragRegion(tapId, x, y, w, h, function(posX, posY, phase) {
       if (!visible) return;
-      if (complete) {
-        if (onComplete) onComplete();
-      } else {
-        tb.skip();
+      if (phase === 'start') {
+        tapStartedComplete = complete;
+        if (!complete) tb.skip();
+        dragStartY = posY;
+        dragStartOffset = scrollOffset;
+      } else if (phase === 'move') {
+        scrollOffset = clampScroll(dragStartOffset + dragStartY - posY);
+      } else if (phase === 'end') {
+        scrollOffset = clampScroll(dragStartOffset + dragStartY - posY);
+        if (Math.abs(posY - dragStartY) <= 10 && tapStartedComplete && onComplete) onComplete();
       }
     });
 
     var tb = {
       setText: function(newLines) {
-        lines = newLines || [];
+        lines = [];
+        lineSources = [];
+        var sourceLines = newLines || [];
+        var maxWidth = w - padding * 2;
+        for (var i = 0; i < sourceLines.length; i++) {
+          var wrapped = Renderer.wrapText(sourceLines[i], maxWidth, { fontSize: fontSize });
+          for (var j = 0; j < wrapped.length; j++) {
+            lines.push(wrapped[j]);
+            lineSources.push(i);
+          }
+        }
         currentLine = 0;
         currentChar = 0;
         charTimer = 0;
         complete = false;
         visible = true;
+        scrollOffset = 0;
       },
 
       update: function(dt) {
@@ -4456,6 +6991,7 @@ var TextBox = {
             currentChar = lines[currentLine].length;
             complete = true;
           }
+          scrollOffset = clampScroll((currentLine + 1) * lineHeight - getViewportHeight());
         }
       },
 
@@ -4467,11 +7003,15 @@ var TextBox = {
 
         var textX = x + padding;
         var textY = y + padding + fontSize;
-        var maxWidth = w - padding * 2;
-
         var endLine = complete ? lines.length - 1 : currentLine;
-        var maxVisibleLines = Math.max(1, Math.floor((h - padding * 2 - 44) / lineHeight));
-        var startLine = Math.max(0, endLine - maxVisibleLines + 1);
+        var viewportHeight = getViewportHeight();
+        var startLine = Math.floor(scrollOffset / lineHeight);
+        var lineOffset = scrollOffset % lineHeight;
+        var ctx = Renderer.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(Renderer.s(textX), Renderer.s(y + padding), Renderer.s(w - padding * 2), Renderer.s(viewportHeight));
+        ctx.clip();
         for (var i = startLine; i <= endLine && i < lines.length; i++) {
           var displayText;
           if (i < currentLine || complete) {
@@ -4480,14 +7020,13 @@ var TextBox = {
             displayText = lines[i].substring(0, currentChar);
           }
 
-          var textColor = (i % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
+          var textColor = ((lineSources[i] || 0) % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
 
-          Renderer.drawText(displayText, textX, textY + (i - startLine) * lineHeight, {
+          Renderer.drawText(displayText, textX, textY - lineOffset + (i - startLine) * lineHeight, {
             fontSize: fontSize,
             color: textColor,
             align: 'left',
-            baseline: 'alphabetic',
-            maxWidth: maxWidth
+            baseline: 'alphabetic'
           });
         }
 
@@ -4496,14 +7035,17 @@ var TextBox = {
           if (blinkOn) {
             var cursorLine = currentLine;
             var partialText = lines[cursorLine].substring(0, currentChar);
-            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + (cursorLine - startLine) * lineHeight, {
+            Renderer.drawText('▌', textX + Renderer.measureText(partialText, { fontSize: fontSize }), textY - lineOffset + (cursorLine - startLine) * lineHeight, {
               fontSize: fontSize,
               color: Renderer.COLORS.amber,
               align: 'left',
               baseline: 'alphabetic'
             });
           }
-        } else {
+        }
+        ctx.restore();
+
+        if (complete) {
           var tapHint = (Date.now() % 1200) < 800;
           if (tapHint) {
             Renderer.drawText('▼ 点击继续', x + w - padding, y + h - 12, {
@@ -4514,6 +7056,13 @@ var TextBox = {
             });
           }
         }
+        var maxScroll = getMaxScroll();
+        if (maxScroll > 0) {
+          var trackHeight = viewportHeight;
+          var thumbHeight = Math.max(58, trackHeight * viewportHeight / (lines.length * lineHeight));
+          var thumbY = y + padding + scrollOffset / maxScroll * (trackHeight - thumbHeight);
+          Renderer.drawRoundRect(x + w - 10, thumbY, 4, thumbHeight, 2, Renderer.COLORS.amber, null);
+        }
       },
 
       skip: function() {
@@ -4521,6 +7070,7 @@ var TextBox = {
         currentLine = lines.length - 1;
         currentChar = lines[currentLine].length;
         complete = true;
+        scrollOffset = 0;
       },
 
       isComplete: function() {
@@ -5126,6 +7676,7 @@ var state = {
   salvageRemaining: 0,
   onUpgrade: null,
   onSalvage: null,
+  onAutoSalvage: null,
   onSources: null,
   onClose: null,
   regionIds: []
@@ -5153,7 +7704,11 @@ function registerRegions() {
   if (state.canUpgrade) {
     addRegion('dialog_btn_upgrade_action', 48, 1166, 316, 68, function () { finish(state.onUpgrade); });
   } else {
-    addRegion('dialog_btn_upgrade_salvage', 48, 1166, 316, 68, function () { finish(state.onSalvage); });
+    addRegion('dialog_btn_upgrade_salvage', 48, 1126, 316, 60, function () { finish(state.onSalvage); });
+    addRegion('dialog_btn_upgrade_auto_salvage', 386, 1126, 316, 60, function () { finish(state.onAutoSalvage); });
+    addRegion('dialog_btn_upgrade_sources', 48, 1200, 316, 60, function () { finish(state.onSources); });
+    addRegion('dialog_btn_upgrade_close', 386, 1200, 316, 60, function () { finish(state.onClose); });
+    return;
   }
   addRegion('dialog_btn_upgrade_sources', 386, 1166, 148, 68, function () { finish(state.onSources); });
   addRegion('dialog_btn_upgrade_close', 552, 1166, 150, 68, function () { finish(state.onClose); });
@@ -5188,6 +7743,7 @@ var UpgradePanel = {
     state.salvageRemaining = opts.salvageRemaining || 0;
     state.onUpgrade = opts.onUpgrade || null;
     state.onSalvage = opts.onSalvage || null;
+    state.onAutoSalvage = opts.onAutoSalvage || null;
     state.onSources = opts.onSources || null;
     state.onClose = opts.onClose || null;
     registerRegions();
@@ -5268,15 +7824,18 @@ var UpgradePanel = {
     }
 
     if (!state.canUpgrade) {
-      Renderer.drawText('今日营地回收剩余 ' + state.salvageRemaining + ' 次', 48, 1122, {
+      Renderer.drawText('今日营地回收剩余 ' + state.salvageRemaining + ' 次 · 每次消耗1食物', 48, 1088, {
         fontSize: 19, color: Renderer.COLORS.grayLight
       });
-      drawButton(48, 1166, 316, 68, '回收缺少材料', Renderer.COLORS.militaryGreen);
+      drawButton(48, 1126, 316, 60, '选择回收', Renderer.COLORS.surfaceRaised);
+      drawButton(386, 1126, 316, 60, '一键回收', Renderer.COLORS.militaryGreen);
+      drawButton(48, 1200, 316, 60, '材料来源', Renderer.COLORS.surfaceRaised);
+      drawButton(386, 1200, 316, 60, '关闭', Renderer.COLORS.grayDark);
     } else {
       drawButton(48, 1166, 316, 68, '立即升级', Renderer.COLORS.danger);
+      drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.surfaceRaised);
+      drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
     }
-    drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.surfaceRaised);
-    drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
   },
 
   isVisible: function () {
@@ -5601,6 +8160,32 @@ function drawMedkitIcon(cx, cy, color) {
   Renderer.fillRect(cx - 10, cy - 2, 20, 6, '#f1e9dc');
 }
 
+function drawHerbIcon(cx, cy, color) {
+  Renderer.drawLine([{ x: cx - 13, y: cy + 20 }, { x: cx + 12, y: cy - 19 }], color, 4);
+  Renderer.drawPolygon([
+    { x: cx - 8, y: cy + 4 }, { x: cx - 21, y: cy - 5 },
+    { x: cx - 14, y: cy - 15 }, { x: cx + 1, y: cy - 6 }
+  ], color);
+  Renderer.drawPolygon([
+    { x: cx + 1, y: cy - 5 }, { x: cx + 10, y: cy - 20 },
+    { x: cx + 22, y: cy - 13 }, { x: cx + 14, y: cy + 1 }
+  ], color);
+}
+
+function drawBandageIcon(cx, cy, color) {
+  Renderer.drawRoundRect(cx - 24, cy - 10, 48, 20, 8, color, '#f0e4cf');
+  Renderer.drawRoundRect(cx - 8, cy - 13, 16, 26, 3, '#b99f84');
+  Renderer.drawCircle(cx - 3, cy - 4, 2, '#705b49');
+  Renderer.drawCircle(cx + 4, cy + 4, 2, '#705b49');
+}
+
+function drawHerbalMedicineIcon(cx, cy, color) {
+  Renderer.drawRoundRect(cx - 15, cy - 13, 30, 32, 5, color, '#d5dfce');
+  Renderer.drawRoundRect(cx - 10, cy - 21, 20, 9, 2, '#aa9476');
+  Renderer.drawLine([{ x: cx, y: cy - 8 }, { x: cx, y: cy + 12 }], '#e8eee1', 4);
+  Renderer.drawLine([{ x: cx - 8, y: cy + 2 }, { x: cx + 8, y: cy + 2 }], '#e8eee1', 4);
+}
+
 function drawChipIcon(cx, cy, color) {
   Renderer.drawRoundRect(cx - 15, cy - 15, 30, 30, 3, color, '#c6d8d6');
   Renderer.drawRoundRect(cx - 7, cy - 7, 14, 14, 2, '#17201c');
@@ -5647,6 +8232,9 @@ function drawMaterialIcon(item, cx, cy) {
   else if (item.key === 'wood') drawWoodIcon(cx, cy, color);
   else if (item.key === 'steel') drawSteelIcon(cx, cy, color);
   else if (item.key === 'cloth') drawClothIcon(cx, cy, color);
+  else if (item.key === 'herb') drawHerbIcon(cx, cy, color);
+  else if (item.key === 'bandage') drawBandageIcon(cx, cy, color);
+  else if (item.key === 'herbalMedicine') drawHerbalMedicineIcon(cx, cy, color);
   else if (item.key === 'medkit') drawMedkitIcon(cx, cy, color);
   else if (item.key === 'electronics') drawChipIcon(cx, cy, color);
   else if (item.key === 'lightAmmo') drawAmmoIcon(cx, cy, color, false);
@@ -5959,368 +8547,11 @@ module.exports = UI;
 
 };
 
-__modules["js/data/story-scripts.js"] = function(module, exports, require) {
-module.exports = [
-  {
-    id: 'quest_001', day: 1, title: '序章：末日降临',
-    triggerType: 'day', triggerValue: 1,
-    narrative: [
-      '病毒爆发后的第14天...',
-      '你带着两名幸存者在废墟中找到了一块空地。',
-      '"我们需要建立一个营地，才能在这个末日中活下去。"',
-      '你看了看周围的断壁残垣，决定就地扎营。'
-    ],
-    rewards: { money: 50 },
-    unlocks: {},
-    nextQuest: 'quest_002'
-  },
-  {
-    id: 'quest_002', day: 3, title: '发现废弃电台',
-    triggerType: 'day', triggerValue: 3,
-    narrative: [
-      '搜索附近区域时，你发现了一台废弃的军用电台。',
-      '"如果能修好它，也许能联系到其他幸存者..."',
-      '你决定把它搬回营地。'
-    ],
-    rewards: { gems: 10 },
-    unlocks: { building: 'radio' },
-    nextQuest: 'quest_003'
-  },
-  {
-    id: 'quest_003', day: 5, title: '第一次尸潮',
-    triggerType: 'day', triggerValue: 5,
-    narrative: [
-      '入夜后，远处传来密集的脚步声和嘶吼。',
-      '"不好！是尸潮！大量丧尸正在逼近！"',
-      '你意识到营地的防御远远不够。',
-      '"我们必须修建哨塔，才能在尸潮中活下来。"'
-    ],
-    rewards: { money: 100, wood: 20 },
-    unlocks: { building: 'tower' },
-    nextQuest: 'quest_004'
-  },
-  {
-    id: 'quest_004', day: 7, title: '武器蓝图',
-    triggerType: 'day', triggerValue: 7,
-    narrative: [
-      '一名幸存者在废弃工厂里找到了一份武器改造蓝图。',
-      '"有了这个，我们就能制造更强的武器了！"',
-      '你立刻决定建造工坊来研发装备。',
-      '末日之中，拥有更好的武器意味着更多生存的希望。'
-    ],
-    rewards: { steel: 15, gems: 5 },
-    unlocks: { building: 'workshop' },
-    nextQuest: 'quest_005'
-  },
-  {
-    id: 'quest_005', day: 10, title: '军事基地线索',
-    triggerType: 'day', triggerValue: 10,
-    narrative: [
-      '电台偶然接收到一段微弱的军方信号。',
-      '"这里是...区域指挥部...在城市北部..."',
-      '信号中提到了一个军事基地的坐标。',
-      '"也许那里还有物资和幸存者，我们应该派人去侦察。"',
-      '你决定开放特殊探索任务。'
-    ],
-    rewards: { money: 200, medkit: 3 },
-    unlocks: { feature: 'special_missions' },
-    nextQuest: 'quest_006'
-  },
-  {
-    id: 'quest_006', day: 15, title: '尸潮升级',
-    triggerType: 'day', triggerValue: 15,
-    narrative: [
-      '最近几天，丧尸数量明显增多，而且出现了变异个体。',
-      '"这些变异丧尸比普通的强壮太多了..."',
-      '你决定修筑围墙来加强营地的整体防御。',
-      '"没有围墙，下一次尸潮我们可能撑不住。"'
-    ],
-    rewards: { wood: 30, steel: 20 },
-    unlocks: { building: 'wall' },
-    nextQuest: 'quest_007'
-  },
-  {
-    id: 'quest_007', day: 20, title: '电台修复',
-    triggerType: 'day', triggerValue: 20,
-    narrative: [
-      '经过多天的努力，营地的电台终于修复完成。',
-      '"信号稳定了！我们可以向外界发送求救信号了！"',
-      '你拿起话筒，深吸一口气。',
-      '"这里是末日营地，请求支援，如有人收到请回复..."',
-      'SOS信号开始向四面八方扩散。'
-    ],
-    rewards: { gems: 20 },
-    unlocks: { feature: 'sos_signal' },
-    nextQuest: 'quest_008'
-  },
-  {
-    id: 'quest_008', day: 25, title: '收到回应',
-    triggerType: 'day', triggerValue: 25,
-    narrative: [
-      '电台突然响起刺耳的噪音，随后传来一个声音。',
-      '"收到你们的信号...我们是安全区救援队..."',
-      '"预计20天后可以派直升机接应，你们需要准备降落场。"',
-      '营地里欢呼声一片，但你知道接下来的日子不会轻松。'
-    ],
-    rewards: { money: 300, gems: 10 },
-    unlocks: { feature: 'landing_zone' },
-    nextQuest: 'quest_009'
-  },
-  {
-    id: 'quest_009', day: 30, title: '变异首领',
-    triggerType: 'day', triggerValue: 30,
-    narrative: [
-      '一个前所未见的巨型变异丧尸出现在营地附近。',
-      '它的身高超过三米，皮肤覆盖着坚硬的甲壳。',
-      '"这是...变异首领！我们的战斗力必须达到500以上才有机会！"',
-      '你下令全营进入最高战备状态。'
-    ],
-    rewards: { steel: 30, medkit: 5, gems: 15 },
-    unlocks: { feature: 'boss_battle' },
-    nextQuest: 'quest_010'
-  },
-  {
-    id: 'quest_010', day: 40, title: '病毒起源',
-    triggerType: 'day', triggerValue: 40,
-    narrative: [
-      '侦察队在军事基地废墟中找到了一份绝密档案。',
-      '"项目代号「创世纪」...生化武器实验...意外泄露..."',
-      '原来这场末日灾难是人为造成的。',
-      '"档案里还提到了一种实验性血清，也许能制造解药。"',
-      '你把文件小心收好，这也许是拯救世界的关键。'
-    ],
-    rewards: { gems: 25 },
-    unlocks: { feature: 'virus_clue' },
-    nextQuest: 'quest_011'
-  },
-  {
-    id: 'quest_011', day: 43, title: '最终准备',
-    triggerType: 'day', triggerValue: 43,
-    narrative: [
-      '"距离直升机到达还有2天，我们必须做好最后的准备。"',
-      '你检查了营地的每一处防御工事。',
-      '所有武器都经过了保养和强化。',
-      '"丧尸的数量越来越多，它们好像感知到了什么..."',
-      '你握紧了手中的武器，为最后的战斗做好了准备。'
-    ],
-    rewards: { money: 500, steel: 30, medkit: 10 },
-    unlocks: {},
-    nextQuest: 'quest_012'
-  },
-  {
-    id: 'quest_012', day: 45, title: '终章：最后的防线',
-    triggerType: 'day', triggerValue: 45,
-    narrative: [
-      '天空中传来直升机的轰鸣声。',
-      '"它来了！救援直升机来了！但是——"',
-      '地平线上涌来了前所未有的丧尸大军，铺天盖地。',
-      '"所有人进入战斗位置！我们只需要撑过最后10波攻击！"',
-      '你站在围墙上，看着远方的火光和直升机的探照灯。',
-      '"活下去，我们一定能活下去！"'
-    ],
-    rewards: { gems: 100 },
-    unlocks: { feature: 'final_battle' },
-    nextQuest: null
-  }
-];
-
-};
-
-__modules["js/systems/story.js"] = function(module, exports, require) {
-var StoryScripts = require('../data/story-scripts');
-var EconomySystem = require('./economy');
-var SURVIVAL_TARGET_DAY = 45;
-
-var StorySystem = {
-  checkTrigger: function (gameState) {
-    var day = gameState.day || 1;
-    var mainQuest = gameState.story && gameState.story.mainQuest;
-    if (!mainQuest) return null;
-
-    for (var i = 0; i < StoryScripts.length; i++) {
-      var quest = StoryScripts[i];
-      if (quest.id === mainQuest && day >= quest.triggerValue) {
-        return quest;
-      }
-    }
-    return null;
-  },
-
-  completeQuest: function (gameState, questId) {
-    var quest = this.getQuestById(questId);
-    if (!quest) return;
-
-    // Apply rewards
-    var rewards = quest.rewards || {};
-    if (rewards.money) EconomySystem.addMoney(gameState, rewards.money);
-    if (rewards.gems) EconomySystem.addGems(gameState, rewards.gems);
-
-    var rewardKeys = Object.keys(rewards);
-    for (var i = 0; i < rewardKeys.length; i++) {
-      var key = rewardKeys[i];
-      if (key !== 'money' && key !== 'gems') {
-        EconomySystem.addMaterial(gameState, key, rewards[key]);
-      }
-    }
-
-    // Process unlocks
-    var unlocks = quest.unlocks || {};
-    if (unlocks.building) {
-      if (!gameState.buildings) gameState.buildings = {};
-      if (!gameState.buildings[unlocks.building]) {
-        gameState.buildings[unlocks.building] = { level: 1 };
-      } else {
-        gameState.buildings[unlocks.building].level = Math.max(1, gameState.buildings[unlocks.building].level);
-      }
-    }
-
-    // Advance main quest
-    if (!gameState.story) gameState.story = {};
-    gameState.story.mainQuest = quest.nextQuest;
-    if (!gameState.story.completedQuests) gameState.story.completedQuests = [];
-    gameState.story.completedQuests.push(questId);
-  },
-
-  getCurrentQuest: function (gameState) {
-    var mainQuest = gameState.story && gameState.story.mainQuest;
-    if (!mainQuest) return null;
-    return this.getQuestById(mainQuest);
-  },
-
-  getSurvivalTargetDay: function () {
-    return SURVIVAL_TARGET_DAY;
-  },
-
-  getSurvivalProgress: function (gameState) {
-    var day = gameState && gameState.day || 1;
-    return {
-      currentDay: Math.min(day, SURVIVAL_TARGET_DAY),
-      targetDay: SURVIVAL_TARGET_DAY,
-      remainingDays: Math.max(0, SURVIVAL_TARGET_DAY - day)
-    };
-  },
-
-  isGameComplete: function (gameState) {
-    if (gameState && gameState.endlessMode) return false;
-    if (gameState && (gameState.day || 1) > SURVIVAL_TARGET_DAY) return true;
-    var completed = gameState.story && gameState.story.completedQuests;
-    if (!completed) return false;
-    var lastQuest = StoryScripts[StoryScripts.length - 1];
-    for (var i = 0; i < completed.length; i++) {
-      if (completed[i] === lastQuest.id) return true;
-    }
-    return false;
-  },
-
-  getQuestById: function (questId) {
-    for (var i = 0; i < StoryScripts.length; i++) {
-      if (StoryScripts[i].id === questId) return StoryScripts[i];
-    }
-    return null;
-  }
-};
-
-module.exports = StorySystem;
-
-};
-
-__modules["js/scenes/victory-scene.js"] = function(module, exports, require) {
-var Renderer = require('../core/renderer');
-var Input = require('../core/input');
-var GameLoop = require('../core/game-loop');
-var Storage = require('../core/storage');
-var CampScene = require('./camp-scene');
-var NightEventSystem = require('../systems/night-event');
-var NightScene = require('./night-scene');
-var UI = require('../ui/ui-manager');
-var StorySystem = require('../systems/story');
-
-var COLORS = Renderer.COLORS;
-var DW = Renderer.designWidth;
-var DH = Renderer.designHeight;
-
-function create(gameState) {
-  var state = gameState;
-
-  function init() {
-    state.story.mainQuest = null;
-    state.endlessMode = true;
-  }
-
-  function onEnter() {
-    Input.clearAllRegions();
-
-    Input.addTouchRegion('endless_continue', (DW - 400) / 2, 900, 400, 80, function () {
-      GameLoop.replaceScene(CampScene.create(state));
-    });
-  }
-
-  function onExit() {
-    Input.clearAllRegions();
-  }
-
-  function update(dt) {}
-
-  function render() {
-    Renderer.clear();
-    Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
-    Renderer.fillRect(0, 0, DW, 4, COLORS.amber);
-
-    Renderer.drawText('🎉 通关！', DW / 2, 250, {
-      fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
-    });
-
-    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
-      fontSize: 28, color: COLORS.white, align: 'center',
-    });
-
-    Renderer.drawText('生存目标: ' + StorySystem.getSurvivalTargetDay() + ' / ' + StorySystem.getSurvivalTargetDay() + '天', DW / 2, 450, {
-      fontSize: 32, color: COLORS.militaryGreen, align: 'center', bold: true,
-    });
-    Renderer.drawText('击杀丧尸: ' + (state.stats.totalZombiesKilled || 0), DW / 2, 500, {
-      fontSize: 26, color: COLORS.grayLight, align: 'center',
-    });
-    Renderer.drawText('招募成员: ' + (state.stats.totalMembersRecruited || 0), DW / 2, 545, {
-      fontSize: 26, color: COLORS.grayLight, align: 'center',
-    });
-
-    Renderer.drawText('--- 无尽模式已解锁 ---', DW / 2, 660, {
-      fontSize: 30, color: COLORS.bloodRed, align: 'center', bold: true,
-    });
-    Renderer.drawText('丧尸会越来越强，看你能撑多久！', DW / 2, 720, {
-      fontSize: 24, color: COLORS.grayLight, align: 'center',
-    });
-    Renderer.drawText('每10天一次超级尸潮', DW / 2, 760, {
-      fontSize: 22, color: COLORS.grayMid, align: 'center',
-    });
-
-    var btnW = 400;
-    var btnX = (DW - btnW) / 2;
-    Renderer.drawRoundRect(btnX, 900, btnW, 80, 12, COLORS.militaryGreen, null);
-    Renderer.drawText('继续挑战', DW / 2, 940, {
-      fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
-    });
-  }
-
-  return {
-    init: init,
-    update: update,
-    render: render,
-    onEnter: onEnter,
-    onExit: onExit,
-  };
-}
-
-module.exports = { create: create };
-
-};
-
 __modules["js/scenes/night-scene.js"] = function(module, exports, require) {
 var Renderer = require('../core/renderer');
 var Input = require('../core/input');
 var GameLoop = require('../core/game-loop');
 var UI = require('../ui/ui-manager');
-
 var StorySystem = require('../systems/story');
 
 var COLORS = Renderer.COLORS;
@@ -6405,9 +8636,15 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
-    var buttonText = StorySystem.isGameComplete(state)
-      ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
-      : '进入第' + state.day + '天';
+    var interactionCount = state.pendingMissionInteractions && state.pendingMissionInteractions.length || 0;
+    var reportCount = state.pendingMissionReports && state.pendingMissionReports.length || 0;
+    var buttonText = interactionCount > 0
+      ? '处理' + interactionCount + '条远征联络'
+      : reportCount > 0
+      ? '查看' + reportCount + '份返营报告'
+      : (StorySystem.isGameComplete(state)
+        ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
+        : '进入第' + state.day + '天');
     Renderer.drawText(buttonText, btnX + btnW / 2, btnY + btnH / 2, {
       fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
@@ -6420,13 +8657,8 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Input.addTouchRegion('night_continue', btnX, btnY, btnW, btnH, function () {
-      if (StorySystem.isGameComplete(state)) {
-        var VictoryScene = require('./victory-scene');
-        GameLoop.replaceScene(VictoryScene.create(state));
-      } else {
-        var CampScene = require('./camp-scene');
-        GameLoop.replaceScene(CampScene.create(state));
-      }
+      var DayStart = require('./day-start');
+      GameLoop.replaceScene(DayStart.create(state));
     });
   }
 
@@ -6683,45 +8915,6 @@ module.exports = GachaSystem;
 
 };
 
-__modules["js/data/items.js"] = function(module, exports, require) {
-module.exports = {
-  weapons: [
-    // Tier 1 - N
-    { id: 'wpn_001', name: '木棒', tier: 'N', bonus: { atk: 5 }, desc: '聊胜于无' },
-    { id: 'wpn_002', name: '菜刀', tier: 'N', bonus: { atk: 8 }, desc: '厨房里顺来的' },
-    { id: 'wpn_003', name: '简易弓', tier: 'N', bonus: { atk: 7 }, desc: '树枝和绳子做的' },
-    // Tier 2 - R
-    { id: 'wpn_004', name: '铁管', tier: 'R', bonus: { atk: 12 }, desc: '结实耐用的铁管' },
-    { id: 'wpn_005', name: '弩', tier: 'R', bonus: { atk: 15 }, desc: '安静高效的远程武器' },
-    { id: 'wpn_006', name: '匕首', tier: 'R', bonus: { atk: 10, def: 3 }, desc: '近身格斗利器' },
-    // Tier 3 - SR
-    { id: 'wpn_007', name: '武士刀', tier: 'SR', bonus: { atk: 22 }, desc: '锋利无比的冷兵器' },
-    { id: 'wpn_008', name: '改装步枪', tier: 'SR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 28 }, desc: '民间改装的半自动步枪' },
-    { id: 'wpn_009', name: '战斧', tier: 'SR', bonus: { atk: 25, hp: 20 }, desc: '劈僵尸如砍瓜切菜' },
-    // Tier 4 - SSR
-    { id: 'wpn_010', name: '军用突击步枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 40 }, desc: '制式军用武器' },
-    { id: 'wpn_011', name: '狙击枪', tier: 'SSR', type: 'weapon', firearm: true, ammoType: 'rifleAmmo', bonus: { atk: 50 }, desc: '千米之外取敌首级' },
-    { id: 'wpn_012', name: '电锯', tier: 'SSR', bonus: { atk: 45, hp: 30 }, desc: '暴力美学的终极体现' }
-  ],
-
-  armors: [
-    // Tier 1 - N
-    { id: 'arm_001', name: '布衣', tier: 'N', bonus: { def: 5 }, desc: '普通衣服' },
-    { id: 'arm_002', name: '皮外套', tier: 'N', bonus: { def: 8 }, desc: '厚实的皮夹克' },
-    // Tier 2 - R
-    { id: 'arm_003', name: '防刺服', tier: 'R', bonus: { def: 12 }, desc: '能挡住僵尸的抓咬' },
-    { id: 'arm_004', name: '头盔', tier: 'R', bonus: { def: 10, hp: 15 }, desc: '保护要害部位' },
-    // Tier 3 - SR
-    { id: 'arm_005', name: '防弹衣', tier: 'SR', bonus: { def: 22, hp: 20 }, desc: '警用防弹背心' },
-    { id: 'arm_006', name: '军用护甲', tier: 'SR', bonus: { def: 25 }, desc: '正规军事装备' },
-    // Tier 4 - SSR
-    { id: 'arm_007', name: '特种作战服', tier: 'SSR', bonus: { def: 38, hp: 40 }, desc: '特种部队专用装备' },
-    { id: 'arm_008', name: '动力装甲', tier: 'SSR', bonus: { def: 45, hp: 50, atk: 10 }, desc: '传说中的动力外骨骼' }
-  ]
-};
-
-};
-
 __modules["js/systems/merchant.js"] = function(module, exports, require) {
 var Items = require('../data/items');
 var EconomySystem = require('./economy');
@@ -6920,16 +9113,17 @@ __modules["js/systems/salvage.js"] = function(module, exports, require) {
 var MemberSystem = require('./member');
 var EconomySystem = require('./economy');
 
-var MAX_DAILY_RUNS = 2;
+var MAX_DAILY_RUNS = 4;
 var FOOD_COST = 1;
-var STAMINA_COST = 20;
+var STAMINA_COST = 15;
 
 var MATERIALS = {
-  wood: { name: '木材', min: 6, max: 10, source: '拆解废弃家具与木制品' },
-  cloth: { name: '布料', min: 4, max: 7, source: '整理旧衣物与帐篷布' },
-  steel: { name: '钢铁', min: 3, max: 5, source: '回收车辆与金属构件' },
-  electronics: { name: '电子元件', min: 1, max: 2, source: '拆解损坏电器与终端' },
-  medkit: { name: '医疗包', min: 1, max: 2, source: '整理废弃医疗用品' }
+  wood: { name: '木材', min: 12, max: 18, source: '拆解废弃家具与木制品' },
+  cloth: { name: '布料', min: 8, max: 12, source: '整理旧衣物与帐篷布' },
+  steel: { name: '钢铁', min: 9, max: 13, source: '回收车辆与金属构件' },
+  electronics: { name: '电子元件', min: 4, max: 6, source: '拆解损坏电器与终端' },
+  medkit: { name: '医疗包', min: 2, max: 3, source: '整理废弃医疗用品' },
+  herb: { name: '草药', min: 5, max: 8, source: '在营地周边辨认并采集药用植物' }
 };
 
 function findMember(state, memberId) {
@@ -6940,11 +9134,54 @@ function findMember(state, memberId) {
   return null;
 }
 
+function isEligibleMember(member) {
+  if (!member || member.status && member.status !== 'idle') return false;
+  if (member.injury) return false;
+  return member.stamina >= STAMINA_COST;
+}
+
 function getTracker(state) {
   if (!state.salvage || state.salvage.day !== (state.day || 1)) {
     state.salvage = { day: state.day || 1, runs: 0 };
   }
   return state.salvage;
+}
+
+function getBestMember(members) {
+  var best = null;
+  var bestYield = -1;
+  var bestStamina = -1;
+  for (var i = 0; i < members.length; i++) {
+    var yieldBonus = MemberSystem.getTraitEffect(members[i], 'salvageYieldPercent');
+    var stamina = members[i].stamina || 0;
+    if (yieldBonus > bestYield || yieldBonus === bestYield && stamina > bestStamina) {
+      best = members[i];
+      bestYield = yieldBonus;
+      bestStamina = stamina;
+    }
+  }
+  return best;
+}
+
+function getBestTarget(targets) {
+  var best = null;
+  var bestScore = -1;
+  var hasMissing = false;
+  for (var i = 0; i < targets.length; i++) {
+    if (targets[i].remaining > 0) hasMissing = true;
+  }
+  for (var j = 0; j < targets.length; j++) {
+    var info = MATERIALS[targets[j].material];
+    var averageYield = (info.min + info.max) / 2;
+    var amount = hasMissing ? targets[j].remaining : targets[j].originalMissing;
+    if (hasMissing && amount <= 0) continue;
+    var score = amount / averageYield;
+    if (score > bestScore) {
+      best = targets[j];
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 var SalvageSystem = {
@@ -6961,7 +9198,7 @@ var SalvageSystem = {
     var members = state.members || [];
     var result = [];
     for (var i = 0; i < members.length; i++) {
-      if (MemberSystem.isAvailable(members[i]) && members[i].stamina >= STAMINA_COST) result.push(members[i]);
+      if (isEligibleMember(members[i])) result.push(members[i]);
     }
     return result;
   },
@@ -6973,7 +9210,7 @@ var SalvageSystem = {
       return { success: false, reason: '食物不足，需要1份行动口粮' };
     }
     var member = findMember(state, memberId);
-    if (!member || !MemberSystem.isAvailable(member) || member.stamina < STAMINA_COST) {
+    if (!isEligibleMember(member)) {
       return { success: false, reason: '成员当前无法执行回收' };
     }
     return { success: true, member: member };
@@ -7002,6 +9239,73 @@ var SalvageSystem = {
     };
   },
 
+  autoSalvage: function (state, shortages) {
+    var targets = [];
+    shortages = shortages || [];
+    for (var i = 0; i < shortages.length; i++) {
+      var material = shortages[i].material;
+      var missing = Math.max(0, shortages[i].missing || 0);
+      if (!MATERIALS[material] || missing <= 0) continue;
+      targets.push({ material: material, remaining: missing, originalMissing: missing });
+    }
+    if (targets.length === 0) {
+      return { success: false, reason: '当前没有可回收的缺少材料', results: [], runsUsed: 0 };
+    }
+
+    var results = [];
+    var materials = {};
+    var totalFoodCost = 0;
+    var totalStaminaCost = 0;
+    var stopReason = '';
+    while (this.getRemainingRuns(state) > 0) {
+      if (!state.inventory || (state.inventory.food || 0) < FOOD_COST) {
+        stopReason = '食物不足，无法继续派遣';
+        break;
+      }
+      var member = getBestMember(this.getEligibleMembers(state));
+      if (!member) {
+        stopReason = '没有体力充足的空闲成员';
+        break;
+      }
+      var target = getBestTarget(targets);
+      if (!target) {
+        stopReason = '没有可回收的材料';
+        break;
+      }
+      var result = this.salvage(state, member.id, target.material);
+      if (!result.success) {
+        stopReason = result.reason;
+        break;
+      }
+      results.push(result);
+      materials[result.material] = (materials[result.material] || 0) + result.amount;
+      totalFoodCost += result.foodCost;
+      totalStaminaCost += result.staminaCost;
+      target.remaining = Math.max(0, target.remaining - result.amount);
+    }
+
+    return {
+      success: results.length > 0,
+      reason: results.length > 0 ? stopReason : stopReason || '无法执行一键回收',
+      results: results,
+      runsUsed: results.length,
+      materials: materials,
+      totalFoodCost: totalFoodCost,
+      totalStaminaCost: totalStaminaCost,
+      remainingRuns: this.getRemainingRuns(state)
+    };
+  },
+
+  autoSalvageMaterial: function (state, material) {
+    if (!MATERIALS[material]) {
+      return { success: false, reason: '未知材料类型', results: [], runsUsed: 0 };
+    }
+    if (this.getRemainingRuns(state) <= 0) {
+      return { success: false, reason: '今日采集次数已用完', results: [], runsUsed: 0, remainingRuns: 0 };
+    }
+    return this.autoSalvage(state, [{ material: material, missing: 1 }]);
+  },
+
   getRules: function () {
     return { maxDailyRuns: MAX_DAILY_RUNS, foodCost: FOOD_COST, staminaCost: STAMINA_COST };
   }
@@ -7013,12 +9317,17 @@ module.exports = SalvageSystem;
 
 __modules["js/systems/inventory.js"] = function(module, exports, require) {
 var CanteenSystem = require('./canteen');
+var MemberSystem = require('./member');
+var EconomySystem = require('./economy');
 
 var MATERIALS = [
   { key: 'food', name: '基础食材', category: '生存物资', detail: '用于制作餐食、行动口粮与夜间配给', color: '#9b9b65' },
   { key: 'wood', name: '木材', category: '建造材料', detail: '建筑升级与基础装备制造', color: '#aa7958' },
   { key: 'steel', name: '钢铁', category: '建造材料', detail: '高级建筑与武器制造', color: '#8b9894' },
   { key: 'cloth', name: '布料', category: '建造材料', detail: '帐篷、宿舍与护具制造', color: '#8f8577' },
+  { key: 'herb', name: '草药', category: '医疗原料', detail: '在医疗帐篷制作药草敷剂和医疗包', color: '#71976a' },
+  { key: 'bandage', name: '简易绷带', category: '医疗物资', detail: '处理轻伤，并推进重伤治疗', color: '#d1c7b2' },
+  { key: 'herbalMedicine', name: '药草敷剂', category: '医疗物资', detail: '稳定重伤并恢复生命', color: '#799b77' },
   { key: 'medkit', name: '医疗包', category: '医疗物资', detail: '任务治疗、感染控制与建筑升级', color: '#b96759' },
   { key: 'electronics', name: '电子元件', category: '精密材料', detail: '电台、指挥所与高级设施升级', color: '#6f9191' },
   { key: 'lightAmmo', name: '轻型子弹', category: '弹药', detail: '轻型枪械射击所需弹药', color: '#d4a44d' },
@@ -7065,7 +9374,109 @@ function addEquipment(groups, item, location, owner, slot) {
   }
 }
 
+function findMember(gameState, memberId) {
+  var members = gameState.members || [];
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].id === memberId || members[i].charId === memberId) return members[i];
+  }
+  return null;
+}
+
 var InventorySystem = {
+  getAvailableEquipment: function (gameState, slot) {
+    if (slot !== 'weapon' && slot !== 'armor') return [];
+    var bag = gameState.equipmentBag || [];
+    var result = [];
+    for (var i = 0; i < bag.length; i++) {
+      if (getEquipmentType(bag[i]) === slot) result.push(bag[i]);
+    }
+    return result;
+  },
+
+  getEquipmentOptions: function (gameState, slot) {
+    var options = [];
+    var bag = gameState.equipmentBag || [];
+    for (var i = 0; i < bag.length; i++) {
+      if (!slot || getEquipmentType(bag[i]) === slot) {
+        options.push({
+          item: bag[i],
+          slot: getEquipmentType(bag[i]),
+          location: 'storage',
+          owner: null,
+          ownerId: null,
+          locked: false
+        });
+      }
+    }
+    var members = gameState.members || [];
+    var slots = slot ? [slot] : ['weapon', 'armor'];
+    for (var m = 0; m < members.length; m++) {
+      var equipment = members[m].equipment || {};
+      for (var s = 0; s < slots.length; s++) {
+        var equipped = equipment[slots[s]];
+        if (!equipped) continue;
+        options.push({
+          item: equipped,
+          slot: slots[s],
+          location: 'equipped',
+          owner: members[m].name,
+          ownerId: members[m].id,
+          locked: members[m].status === 'mission'
+        });
+      }
+    }
+    return options;
+  },
+
+  equipMember: function (gameState, memberId, itemId, slot, sourceMemberId) {
+    if (slot !== 'weapon' && slot !== 'armor') return { success: false, reason: '装备槽位无效' };
+    var member = findMember(gameState, memberId);
+    if (!member) return { success: false, reason: '未找到该成员' };
+    if (member.status === 'mission') return { success: false, reason: '任务中的成员无法调整装备' };
+
+    var removed = null;
+    var sourceMember = null;
+    if (sourceMemberId) {
+      sourceMember = findMember(gameState, sourceMemberId);
+      if (!sourceMember) return { success: false, reason: '未找到装备使用者' };
+      if (sourceMember === member) return { success: false, reason: '该装备已由当前成员使用' };
+      if (sourceMember.status === 'mission') return { success: false, reason: '任务中成员的装备无法转移' };
+      var sourceEquipment = sourceMember.equipment || {};
+      var sourceItem = sourceEquipment[slot];
+      if (!sourceItem || (sourceItem.id !== itemId && sourceItem.instanceId !== itemId)) {
+        return { success: false, reason: '原成员已不再使用该装备' };
+      }
+      removed = MemberSystem.unequipItem(sourceMember, slot);
+    } else {
+      var available = this.getAvailableEquipment(gameState, slot);
+      var selected = null;
+      for (var i = 0; i < available.length; i++) {
+        if (available[i].id === itemId || available[i].instanceId === itemId) {
+          selected = available[i];
+          break;
+        }
+      }
+      if (!selected) return { success: false, reason: '仓库中没有该装备' };
+      removed = EconomySystem.removeItem(gameState, selected.instanceId || selected.id);
+      if (!removed) return { success: false, reason: '装备取出失败' };
+    }
+
+    var previous = MemberSystem.equipItem(member, removed, slot);
+    if (previous) EconomySystem.addItem(gameState, previous);
+    return { success: true, member: member, equipped: removed, previous: previous, sourceMember: sourceMember };
+  },
+
+  unequipMember: function (gameState, memberId, slot) {
+    if (slot !== 'weapon' && slot !== 'armor') return { success: false, reason: '装备槽位无效' };
+    var member = findMember(gameState, memberId);
+    if (!member) return { success: false, reason: '未找到该成员' };
+    if (member.status === 'mission') return { success: false, reason: '任务中的成员无法调整装备' };
+    var removed = MemberSystem.unequipItem(member, slot);
+    if (!removed) return { success: false, reason: '该槽位当前没有装备' };
+    EconomySystem.addItem(gameState, removed);
+    return { success: true, member: member, removed: removed };
+  },
+
   getMaterialEntries: function (gameState) {
     var inventory = gameState.inventory || {};
     var result = [];
@@ -7172,6 +9583,7 @@ var Input = require('../core/input');
 var Storage = require('../core/storage');
 var GameLoop = require('../core/game-loop');
 var NightEventSystem = require('../systems/night-event');
+var CombatSystem = require('../systems/combat');
 var NightScene = require('./night-scene');
 var StorySystem = require('../systems/story');
 var UI = require('../ui/ui-manager');
@@ -7261,7 +9673,7 @@ var INJURY_NAMES = { light: '轻伤', heavy: '重伤', infected: '感染' };
 var EQUIPMENT_BONUS_NAMES = { atk: '攻击', def: '防御', hp: '生命' };
 var MATERIAL_NAMES = {
   wood: '木材', steel: '钢铁', cloth: '布料', food: '基础食材',
-  medkit: '医疗包', electronics: '电子元件',
+  medkit: '医疗包', bandage: '简易绷带', herb: '草药', herbalMedicine: '药草敷剂', electronics: '电子元件',
   lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币', gems: '钻石'
 };
 
@@ -7394,6 +9806,8 @@ function create(gameState) {
 
   function onEnter() {
     Input.clearAllRegions();
+    var admission = TreatmentSystem.autoAdmitInjured(state);
+    if (admission.admitted.length > 0) Storage.save(state);
     registerBuildingRegions();
     registerNavRegions();
     registerSettingsButton();
@@ -7494,9 +9908,9 @@ function create(gameState) {
 
   function renderThreatPanel() {
     var defense = DefenseSystem.getDefenseTotal(state);
-    var forecast = 150 + (state.day || 1) * 45;
-    var ratio = forecast > 0 ? Math.min(1, defense / forecast) : 1;
-    var ready = defense >= forecast;
+    var forecast = CombatSystem.getNightThreatForecast(state.day || 1);
+    var ratio = forecast.max > 0 ? Math.min(1, defense / forecast.max) : 1;
+    var ready = defense >= forecast.max;
     Renderer.drawRoundRect(24, THREAT_Y, 702, THREAT_H, 5, 'rgba(25,31,28,0.96)', ready ? 'rgba(111,152,112,0.65)' : 'rgba(201,81,61,0.72)');
     Renderer.fillRect(24, THREAT_Y, 7, THREAT_H, ready ? COLORS.success : COLORS.danger);
     Renderer.drawText(ready ? '防线稳定' : '夜袭风险', 48, THREAT_Y + 16, {
@@ -7505,7 +9919,7 @@ function create(gameState) {
     Renderer.drawText('营地防御 ' + defense, 48, THREAT_Y + 53, {
       fontSize: 18, color: COLORS.grayLight
     });
-    Renderer.drawText('威胁预估 ' + forecast, 702, THREAT_Y + 18, {
+    Renderer.drawText('威胁预估 ' + forecast.min + '-' + forecast.max, 702, THREAT_Y + 18, {
       fontSize: 18, color: COLORS.grayLight, align: 'right'
     });
     Renderer.drawRoundRect(318, THREAT_Y + 57, 384, 14, 7, COLORS.grayDark, null);
@@ -7768,7 +10182,8 @@ function create(gameState) {
     if (key === 'tent') {
       return [
         '治疗床位: ' + levelData.treatSlots + '人',
-        '治疗速度: ' + Math.round(levelData.healSpeedMod * 100) + '% · 感染治疗: ' + (levelData.canTreatInfection ? '可用' : '不可用')
+        '治疗速度: ' + Math.round(levelData.healSpeedMod * 100) + '% · 感染治疗: ' + (levelData.canTreatInfection ? '可用' : '不可用'),
+        '药品制作: ' + (levelData.medicineTier >= 2 ? '绷带、药草敷剂、医疗包' : '绷带、药草敷剂')
       ];
     }
     if (key === 'dormitory') {
@@ -7823,7 +10238,8 @@ function create(gameState) {
       return [
         { label: '治疗床位', current: current.treatSlots + '人', next: next.treatSlots + '人' },
         { label: '治疗速度', current: Math.round(current.healSpeedMod * 100) + '%', next: Math.round(next.healSpeedMod * 100) + '%' },
-        { label: '感染治疗', current: current.canTreatInfection ? '已解锁' : '未解锁', next: next.canTreatInfection ? '已解锁' : '未解锁' }
+        { label: '感染治疗', current: current.canTreatInfection ? '已解锁' : '未解锁', next: next.canTreatInfection ? '已解锁' : '未解锁' },
+        { label: '医疗包制作', current: current.medicineTier >= 2 ? '已解锁' : '未解锁', next: next.medicineTier >= 2 ? '已解锁' : '未解锁' }
       ];
     }
     if (key === 'dormitory') {
@@ -7926,6 +10342,7 @@ function create(gameState) {
           ]
         });
       },
+      onAutoSalvage: function () { performAutoSalvage(key); },
       onSources: function () { showUpgradeMaterialSources(key); }
     });
   }
@@ -7954,6 +10371,7 @@ function create(gameState) {
       '钢铁: 探索或歼灭任务、军事仓库、营地回收',
       '电子元件: 困难探索或歼灭任务、营地回收',
       '医疗包: 救援或探索任务、营地回收',
+      '草药: 医疗帐篷派人采集，可用于制作治疗药品',
       '',
       '指挥所任务卡会显示具体奖励范围。'
     ];
@@ -7986,7 +10404,7 @@ function create(gameState) {
         lines: [
           '预计获得 ' + info.min + '-' + info.max,
           info.source,
-          '消耗 20体力 · 1食物'
+          '消耗 ' + SalvageSystem.getRules().staminaCost + '体力 · ' + SalvageSystem.getRules().foodCost + '食物'
         ]
       });
     }
@@ -8024,6 +10442,32 @@ function create(gameState) {
           : result.reason,
         buttons: [{ text: '返回升级', callback: function () { showUpgradePreview(key); } }]
       });
+    });
+  }
+
+  function performAutoSalvage(key) {
+    var preview = BuildingSystem.getUpgradePreview(state, key);
+    var result = SalvageSystem.autoSalvage(state, preview && preview.materials || []);
+    if (result.success) Storage.save(state);
+
+    var lines = [];
+    if (result.success) {
+      lines.push('已自动执行' + result.runsUsed + '次材料回收。');
+      for (var i = 0; i < result.results.length; i++) {
+        var action = result.results[i];
+        lines.push(action.member.name + ' · ' + action.materialName + ' +' + action.amount + ' · 体力 -' + action.staminaCost);
+      }
+      lines.push('共消耗食物' + result.totalFoodCost + '份，体力' + result.totalStaminaCost + '点。');
+      if (result.remainingRuns === 0) lines.push('今日可回收次数已全部使用。');
+      else if (result.reason) lines.push(result.reason + '，剩余' + result.remainingRuns + '次。');
+    } else {
+      lines.push(result.reason || '当前无法执行一键回收。');
+    }
+
+    UI.showDialog({
+      title: '一键回收结果',
+      message: lines.join('\n'),
+      buttons: [{ text: '返回升级', callback: function () { showUpgradePreview(key); } }]
     });
   }
 
@@ -8085,15 +10529,26 @@ function create(gameState) {
     var patients = TreatmentSystem.getPatients(state);
     var patientMembers = [];
     var candidates = [];
+    var injuredMembers = [];
     var members = state.members || [];
     for (var i = 0; i < members.length; i++) {
+      if (members[i].injury && members[i].status !== 'mission' && members[i].status !== 'guard') injuredMembers.push(members[i]);
       if (patients.indexOf(members[i].id) !== -1) patientMembers.push(members[i]);
       else if (members[i].injury && members[i].status !== 'mission' && members[i].status !== 'guard') candidates.push(members[i]);
     }
     var buttons = [];
+    buttons.push({ text: '制作药品', callback: function () { handleMedicineCraft(); } });
+    buttons.push({ text: '采集草药', callback: function () { handleHerbGatherMenu(); } });
+    if (injuredMembers.length > 0) {
+      buttons.push({ text: '使用药品', callback: function () {
+        showMemberPicker('选择需要用药的伤员', injuredMembers, 0, function (member) {
+          handleMedicineUse(member);
+        });
+      }});
+    }
     if (candidates.length > 0 && patients.length < TreatmentSystem.getCapacity(state)) {
       buttons.push({ text: '收治', callback: function () {
-        showMemberPicker('⛺ 选择患者', candidates, 0, function (member) {
+        showMemberPicker('选择患者', candidates, 0, function (member) {
           var result = TreatmentSystem.admit(state, member.id);
           Storage.save(state);
           UI.showDialog({ title: '医疗帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
@@ -8102,7 +10557,7 @@ function create(gameState) {
     }
     if (patientMembers.length > 0) {
       buttons.push({ text: '办理出院', callback: function () {
-        showMemberPicker('⛺ 选择出院成员', patientMembers, 0, function (member) {
+        showMemberPicker('选择出院成员', patientMembers, 0, function (member) {
           TreatmentSystem.discharge(state, member.id);
           Storage.save(state);
           UI.showDialog({ title: '医疗帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
@@ -8114,6 +10569,166 @@ function create(gameState) {
       title: '治疗管理',
       message: '床位: ' + patients.length + '/' + TreatmentSystem.getCapacity(state) + '\n待治疗成员: ' + candidates.length,
       buttons: buttons
+    });
+  }
+
+  function handleHerbGatherMenu() {
+    var rules = SalvageSystem.getRules();
+    var remaining = SalvageSystem.getRemainingRuns(state);
+    UI.showDialog({
+      title: '草药采集',
+      message: '今日剩余采集: ' + remaining + '/' + rules.maxDailyRuns +
+        '\n单次消耗: ' + rules.staminaCost + '体力 · ' + rules.foodCost + '食物' +
+        '\n当前草药: ' + (state.inventory && state.inventory.herb || 0),
+      buttons: [
+        { text: '单次采集', callback: function () { handleHerbGather(); } },
+        { text: '一键采集', callback: function () { handleAutoHerbGather(); } },
+        { text: '返回治疗', callback: function () { handleTreatment(); } }
+      ]
+    });
+  }
+
+  function handleHerbGather() {
+    var candidates = SalvageSystem.getEligibleMembers(state);
+    if (SalvageSystem.getRemainingRuns(state) <= 0) {
+      UI.showDialog({
+        title: '草药采集',
+        message: '今日材料采集次数已用完，明天会恢复' + SalvageSystem.getRules().maxDailyRuns + '次。',
+        buttons: [{ text: '返回采集', callback: function () { handleHerbGatherMenu(); } }]
+      });
+      return;
+    }
+    if (candidates.length === 0) {
+      UI.showDialog({
+        title: '草药采集',
+        message: '没有体力充足的空闲成员。',
+        buttons: [{ text: '返回采集', callback: function () { handleHerbGatherMenu(); } }]
+      });
+      return;
+    }
+    showMemberPicker('选择草药采集成员', candidates, 0, function (member) {
+      var result = SalvageSystem.salvage(state, member.id, 'herb');
+      if (result.success) Storage.save(state);
+      UI.showDialog({
+        title: result.success ? '采集完成' : '无法采集',
+        message: result.success
+          ? member.name + '采集到草药 ×' + result.amount + '\n消耗体力 ' + result.staminaCost + ' · 食物 ' + result.foodCost + '\n今日剩余采集 ' + result.remainingRuns + '次'
+          : result.reason,
+        buttons: [
+          { text: '继续采集', callback: function () { handleHerbGather(); } },
+          { text: '一键采集', callback: function () { handleAutoHerbGather(); } },
+          { text: '制作药品', callback: function () { handleMedicineCraft(); } }
+        ]
+      });
+    });
+  }
+
+  function handleAutoHerbGather() {
+    var result = SalvageSystem.autoSalvageMaterial(state, 'herb');
+    if (result.success) Storage.save(state);
+    var message = result.reason || '';
+    if (result.success) {
+      var memberNames = [];
+      for (var i = 0; i < result.results.length; i++) {
+        var name = result.results[i].member.name;
+        if (memberNames.indexOf(name) === -1) memberNames.push(name);
+      }
+      message = '自动派遣: ' + memberNames.join('、') +
+        '\n完成采集: ' + result.runsUsed + '次 · 草药 +' + (result.materials.herb || 0) +
+        '\n总消耗: ' + result.totalStaminaCost + '体力 · ' + result.totalFoodCost + '食物' +
+        '\n今日剩余采集: ' + result.remainingRuns + '次';
+      if (result.reason) message += '\n停止原因: ' + result.reason;
+    }
+    UI.showDialog({
+      title: result.success ? '一键采集完成' : '无法一键采集',
+      message: message,
+      buttons: [
+        { text: '制作药品', callback: function () { handleMedicineCraft(); } },
+        { text: '返回采集', callback: function () { handleHerbGatherMenu(); } }
+      ]
+    });
+  }
+
+  function handleMedicineCraft() {
+    var entries = TreatmentSystem.getMedicineRecipes(state);
+    var items = [];
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var recipe = entry.recipe;
+      var disabledReason = '';
+      if (!entry.unlocked) disabledReason = '医疗帐篷达到Lv.' + recipe.level + '后解锁';
+      else if (!entry.canCraft) disabledReason = '材料不足：需要 ' + formatCost(recipe.cost) + '，现有 ' + formatOwnedCost(recipe.cost);
+      items.push({
+        id: recipe.id,
+        value: recipe,
+        title: recipe.name,
+        badge: '×' + recipe.amount,
+        badgeColor: recipe.id === 'medkit' ? COLORS.bloodRed : COLORS.militaryGreen,
+        subtitle: entry.unlocked ? '当前库存 ' + entry.stock : 'Lv.' + recipe.level + ' 解锁',
+        lines: ['消耗 ' + formatCost(recipe.cost), recipe.desc],
+        disabled: !entry.canCraft,
+        disabledReason: disabledReason
+      });
+    }
+    UI.showSelectionPanel({
+      title: '医疗帐篷 · 制作药品',
+      items: items,
+      confirmText: '制作',
+      onCancel: function () { handleTreatment(); },
+      onConfirm: function (selected) {
+        var result = TreatmentSystem.craftMedicine(state, selected[0].value.id);
+        if (result.success) Storage.save(state);
+        UI.showDialog({
+          title: result.success ? '制作完成' : '制作失败',
+          message: result.success ? '获得' + result.name + ' ×' + result.amount + '\n当前库存：' + result.stock : result.reason,
+          buttons: [
+            { text: '继续制作', callback: function () { handleMedicineCraft(); } },
+            { text: '返回治疗', callback: function () { handleTreatment(); } }
+          ]
+        });
+      }
+    });
+  }
+
+  function handleMedicineUse(member) {
+    var options = TreatmentSystem.getMedicineOptions(state, member.id);
+    var items = [];
+    for (var i = 0; i < options.length; i++) {
+      var option = options[i];
+      items.push({
+        id: option.id,
+        value: option.id,
+        title: option.effect.name,
+        badge: '×' + option.stock,
+        badgeColor: option.usable ? COLORS.militaryGreen : COLORS.grayDark,
+        subtitle: '用于' + option.effect.injuries.map(function (injury) { return INJURY_NAMES[injury] || injury; }).join('、'),
+        lines: [
+          '治疗进度 +' + option.effect.progress,
+          '恢复最大生命 ' + Math.round(option.effect.healthPercent * 100) + '%'
+        ],
+        disabled: !option.usable,
+        disabledReason: option.reason
+      });
+    }
+    UI.showSelectionPanel({
+      title: member.name + ' · ' + (INJURY_NAMES[member.injury] || member.injury),
+      items: items,
+      confirmText: '立即使用',
+      onCancel: function () { handleTreatment(); },
+      onConfirm: function (selected) {
+        var result = TreatmentSystem.useMedicine(state, member.id, selected[0].value);
+        if (result.success) Storage.save(state);
+        var message = result.reason || '';
+        if (result.success) {
+          message = member.name + '使用了' + result.medicineName + '。\n恢复生命 ' + result.recoveredHealth + ' 点。';
+          message += result.healed ? '\n伤势已经痊愈。' : '\n治疗进度：' + result.progress + '/' + result.required;
+        }
+        UI.showDialog({
+          title: result.success ? '用药完成' : '无法用药',
+          message: message,
+          buttons: [{ text: '返回治疗', callback: function () { handleTreatment(); } }]
+        });
+      }
     });
   }
 
@@ -8378,14 +10993,15 @@ function create(gameState) {
   }
 
   function handleEquipmentBag(index) {
-    var bag = state.equipmentBag || [];
-    if (bag.length === 0) {
-      UI.showDialog({ title: '装备仓库', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
+    var equipmentOptions = InventorySystem.getEquipmentOptions(state);
+    if (equipmentOptions.length === 0) {
+      UI.showDialog({ title: '装备管理', message: '当前没有任何装备。', buttons: [{ text: '确定' }] });
       return;
     }
     var equipmentItems = [];
-    for (var b = 0; b < bag.length; b++) {
-      var bagItem = bag[b];
+    for (var b = 0; b < equipmentOptions.length; b++) {
+      var option = equipmentOptions[b];
+      var bagItem = option.item;
       var bonusParts = [];
       var bonusKeys = Object.keys(bagItem.bonus || {});
       for (var k = 0; k < bonusKeys.length; k++) {
@@ -8393,13 +11009,17 @@ function create(gameState) {
       }
       var ammoLine = bagItem.firearm ? '弹药 ' + (state.inventory[bagItem.ammoType] || 0) : '无需弹药';
       equipmentItems.push({
-        id: bagItem.instanceId || bagItem.id + '_' + b,
-        value: bagItem,
+        id: (option.location === 'equipped' ? 'member_' + option.ownerId + '_' : 'bag_') + (bagItem.instanceId || bagItem.id + '_' + b),
+        value: option,
         title: bagItem.name,
-        badge: bagItem.tier || 'N',
+        badge: option.locked ? '锁' : (bagItem.tier || 'N'),
         badgeColor: RARITY_BG[bagItem.tier] || RARITY_BG.N,
-        subtitle: bagItem.desc || '',
-        lines: [bonusParts.join('  '), ammoLine]
+        subtitle: option.location === 'equipped'
+          ? '已装备 · ' + option.owner + (option.locked ? ' · 任务中锁定' : '')
+          : '仓库中 · 可分配',
+        lines: [bagItem.desc || '营地装备', bonusParts.join('  '), ammoLine],
+        disabled: option.locked,
+        disabledReason: '任务中成员的装备无法转移'
       });
     }
     UI.showSelectionPanel({
@@ -8407,20 +11027,24 @@ function create(gameState) {
       items: equipmentItems,
       confirmText: '分配装备',
       onConfirm: function (selected) {
-        var item = selected[0].value;
-        var slot = item.type === 'armor' || item.id.indexOf('arm_') === 0 ? 'armor' : 'weapon';
+        var option = selected[0].value;
+        var item = option.item;
+        var slot = option.slot;
         var equipmentCandidates = [];
         var members = state.members || [];
         for (var i = 0; i < members.length; i++) {
-          if (members[i].status !== 'mission') equipmentCandidates.push(members[i]);
+          if (members[i].status !== 'mission' && members[i].id !== option.ownerId) equipmentCandidates.push(members[i]);
         }
         showMemberPicker('🧰 分配' + item.name, equipmentCandidates, 0, function (member) {
-          var removed = EconomySystem.removeItem(state, item.instanceId || item.id);
-          if (!removed) return;
-          var previous = MemberSystem.equipItem(member, removed, slot);
-          if (previous) EconomySystem.addItem(state, previous);
-          Storage.save(state);
-          UI.showDialog({ title: '装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
+          var result = InventorySystem.equipMember(state, member.id, item.instanceId || item.id, slot, option.ownerId);
+          if (result.success) Storage.save(state);
+          UI.showDialog({
+            title: result.success ? '装备完成' : '装备失败',
+            message: result.success
+              ? member.name + '已装备' + item.name + (result.sourceMember ? '，装备从' + result.sourceMember.name + '处转移。' : '。')
+              : result.reason,
+            buttons: [{ text: '确定' }]
+          });
         });
       }
     });
@@ -9039,8 +11663,9 @@ function create(gameState) {
           fontSize: 11, color: cardTraitLocked ? COLORS.grayMid : COLORS.grayLight, align: 'center', bold: !cardTraitLocked, maxWidth: 64
         });
       }
-      Renderer.drawText('点击查看升星', cx + cw - 66, cy + cardH - 29, {
-        fontSize: 14, color: COLORS.grayMid, align: 'right'
+      var cardEquipment = m.equipment || {};
+      Renderer.drawText('武器 ' + (cardEquipment.weapon ? cardEquipment.weapon.name : '未装备') + ' · 护甲 ' + (cardEquipment.armor ? cardEquipment.armor.name : '未装备'), ix, cy + cardH - 29, {
+        fontSize: 13, color: COLORS.grayMid
       });
       Renderer.drawRoundRect(cx + cw - 54, cy + cardH - 34, 40, 22, 3, rarBg, null);
       Renderer.drawText(m.rarity || 'N', cx + cw - 34, cy + cardH - 23, {
@@ -9113,9 +11738,85 @@ function create(gameState) {
       Input.removeTouchRegion('dialog_btn_star_upgrade');
       Input.removeTouchRegion('dialog_btn_star_close');
       Input.removeTouchRegion('dialog_btn_star_panel');
+      Input.removeTouchRegion('dialog_btn_member_weapon');
+      Input.removeTouchRegion('dialog_btn_member_armor');
       for (var clearTraitIndex = 0; clearTraitIndex < 4; clearTraitIndex++) {
         Input.removeTouchRegion('dialog_btn_star_trait_' + clearTraitIndex);
       }
+    }
+
+    function getEquipmentBonusText(item) {
+      if (!item) return '当前槽位为空';
+      var parts = [];
+      var keys = Object.keys(item.bonus || {});
+      for (var i = 0; i < keys.length; i++) {
+        parts.push((EQUIPMENT_BONUS_NAMES[keys[i]] || keys[i]) + '+' + item.bonus[keys[i]]);
+      }
+      return parts.length > 0 ? parts.join('  ') : '无额外属性';
+    }
+
+    function openEquipmentEditor(slot) {
+      if (member.status === 'mission') {
+        starOverlayState.notice = '任务中的成员无法调整装备';
+        return;
+      }
+      var equipment = member.equipment || {};
+      var current = equipment[slot];
+      var equipmentOptions = InventorySystem.getEquipmentOptions(state, slot);
+      var slotLabel = slot === 'weapon' ? '武器' : '护甲';
+      var items = [];
+      for (var i = 0; i < equipmentOptions.length; i++) {
+        var option = equipmentOptions[i];
+        var item = option.item;
+        var isCurrent = option.ownerId === member.id;
+        items.push({
+          id: (option.location === 'equipped' ? 'member_' + option.ownerId + '_' : 'bag_') + (item.instanceId || item.id + '_' + i),
+          value: {
+            action: isCurrent ? 'unequip' : 'equip',
+            itemId: item.instanceId || item.id,
+            sourceMemberId: option.ownerId
+          },
+          title: item.name,
+          badge: isCurrent ? '卸' : (option.locked ? '锁' : (item.tier || 'N')),
+          badgeColor: isCurrent ? COLORS.danger : (RARITY_BG[item.tier] || RARITY_BG.N),
+          subtitle: isCurrent
+            ? '当前由' + member.name + '装备 · 点击卸下'
+            : (option.location === 'equipped'
+              ? '由' + option.owner + '装备' + (option.locked ? ' · 任务中锁定' : ' · 选择后转移')
+              : '仓库中 · 可直接装备'),
+          lines: [item.desc || '营地装备', getEquipmentBonusText(item), item.firearm ? '弹药库存 ' + (state.inventory[item.ammoType] || 0) : '无需弹药'],
+          disabled: option.locked && !isCurrent,
+          disabledReason: '任务中成员的装备无法转移'
+        });
+      }
+      clearStarRegions();
+      if (items.length === 0) {
+        UI.showDialog({
+          title: slotLabel + '装备',
+          message: '仓库中没有可用' + slotLabel + '。可前往维修工坊制造装备。',
+          buttons: [{ text: '返回档案', callback: registerStarRegions }]
+        });
+        return;
+      }
+      UI.showSelectionPanel({
+        title: member.name + ' · ' + slotLabel,
+        items: items,
+        confirmText: '应用装备',
+        onCancel: registerStarRegions,
+        onConfirm: function (selected) {
+          var command = selected[0].value;
+          var result = command.action === 'unequip'
+            ? InventorySystem.unequipMember(state, member.id, slot)
+            : InventorySystem.equipMember(state, member.id, command.itemId, slot, command.sourceMemberId);
+          starOverlayState.notice = result.success
+            ? (command.action === 'unequip'
+              ? slotLabel + '已卸下并放回仓库'
+              : '已装备' + result.equipped.name + (result.sourceMember ? ' · 来自' + result.sourceMember.name : ''))
+            : result.reason;
+          if (result.success) Storage.save(state);
+          registerStarRegions();
+        }
+      });
     }
 
     function registerStarRegions() {
@@ -9144,6 +11845,14 @@ function create(gameState) {
         });
       }
       for (var traitIndex = 0; traitIndex < traits.length; traitIndex++) addTraitRegion(traits[traitIndex], traitIndex);
+      if (member.status !== 'mission') {
+        Input.addTouchRegion('dialog_btn_member_weapon', panelX + 28, panelY + 984, 316, 66, function () {
+          openEquipmentEditor('weapon');
+        });
+        Input.addTouchRegion('dialog_btn_member_armor', panelX + 358, panelY + 984, 316, 66, function () {
+          openEquipmentEditor('armor');
+        });
+      }
       Input.addTouchRegion('dialog_btn_star_panel', panelX, panelY, panelW, panelH, function() {});
     }
 
@@ -9163,8 +11872,8 @@ function create(gameState) {
       Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.8)');
       Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, 'rgba(18,24,22,0.99)', rarityColor);
       Renderer.fillRect(panelX, panelY, 7, panelH, rarityColor);
-      Renderer.drawText('SURVIVOR ASCENSION', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
-      Renderer.drawText('幸存者升星', panelX + 28, panelY + 46, { fontSize: 29, color: COLORS.white, bold: true });
+      Renderer.drawText('SURVIVOR DOSSIER', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
+      Renderer.drawText('幸存者档案', panelX + 28, panelY + 46, { fontSize: 29, color: COLORS.white, bold: true });
       Renderer.drawRoundRect(panelX + panelW - 66, panelY + 12, 52, 52, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.16)');
       Renderer.drawLine([{ x: panelX + panelW - 50, y: panelY + 28 }, { x: panelX + panelW - 30, y: panelY + 48 }], COLORS.grayLight, 3);
       Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
@@ -9222,8 +11931,34 @@ function create(gameState) {
         Renderer.drawText(rows[i].next, panelX + 286, rowY + 51, { fontSize: i === 2 ? 17 : 22, color: COLORS.success, bold: true, maxWidth: 350 });
       }
 
+      var memberEquipment = member.equipment || {};
+      var equipmentLocked = member.status === 'mission';
+      var weapon = memberEquipment.weapon;
+      var armor = memberEquipment.armor;
+      var equipmentY = panelY + 984;
+      var weaponLabel = equipmentLocked ? '武器 · 任务中锁定' : '武器';
+      if (weapon && weapon.firearm) weaponLabel += ' · 弹药 ' + (state.inventory[weapon.ammoType] || 0);
+      Renderer.drawRoundRect(panelX + 28, equipmentY, 316, 66, 6,
+        equipmentLocked ? 'rgba(31,35,33,0.92)' : COLORS.surfaceRaised,
+        equipmentLocked ? COLORS.grayDark : (weapon ? rarityColor : 'rgba(255,255,255,0.13)'));
+      Renderer.drawText(weaponLabel, panelX + 46, equipmentY + 10, {
+        fontSize: 13, color: equipmentLocked ? COLORS.grayMid : COLORS.amber, bold: true
+      });
+      Renderer.drawText(weapon ? weapon.name : '未装备 · 点击选择', panelX + 46, equipmentY + 32, {
+        fontSize: 17, color: equipmentLocked ? COLORS.grayMid : COLORS.white, bold: !!weapon
+      });
+      Renderer.drawRoundRect(panelX + 358, equipmentY, 316, 66, 6,
+        equipmentLocked ? 'rgba(31,35,33,0.92)' : COLORS.surfaceRaised,
+        equipmentLocked ? COLORS.grayDark : (armor ? rarityColor : 'rgba(255,255,255,0.13)'));
+      Renderer.drawText(equipmentLocked ? '护甲 · 任务中锁定' : '护甲', panelX + 376, equipmentY + 10, {
+        fontSize: 13, color: equipmentLocked ? COLORS.grayMid : COLORS.amber, bold: true
+      });
+      Renderer.drawText(armor ? armor.name : '未装备 · 点击选择', panelX + 376, equipmentY + 32, {
+        fontSize: 17, color: equipmentLocked ? COLORS.grayMid : COLORS.white, bold: !!armor
+      });
+
       if (starOverlayState.notice) {
-        Renderer.drawText(starOverlayState.notice, panelX + 38, panelY + panelH - 130, {
+        Renderer.drawText(starOverlayState.notice, panelX + 38, panelY + 1058, {
           fontSize: 17, color: COLORS.success, bold: true, maxWidth: panelW - 76
         });
       }
@@ -9243,6 +11978,8 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_btn_star_upgrade');
     Input.removeTouchRegion('dialog_btn_star_close');
     Input.removeTouchRegion('dialog_btn_star_panel');
+    Input.removeTouchRegion('dialog_btn_member_weapon');
+    Input.removeTouchRegion('dialog_btn_member_armor');
     for (var traitIndex = 0; traitIndex < 4; traitIndex++) Input.removeTouchRegion('dialog_btn_star_trait_' + traitIndex);
   }
 
@@ -9363,7 +12100,8 @@ function create(gameState) {
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'load',
             onLoad: function (loaded) {
-              GameLoop.replaceScene(CampScene.create(loaded));
+              var DayStart = require('./day-start');
+              GameLoop.replaceScene(DayStart.create(loaded));
             },
             onBack: function () {
               GameLoop.replaceScene(CampScene.create(state));
@@ -9395,6 +12133,121 @@ function create(gameState) {
 module.exports = {
   create: create,
 };
+
+};
+
+__modules["js/scenes/victory-scene.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+var GameLoop = require('../core/game-loop');
+var Storage = require('../core/storage');
+var CampScene = require('./camp-scene');
+var NightEventSystem = require('../systems/night-event');
+var NightScene = require('./night-scene');
+var UI = require('../ui/ui-manager');
+var StorySystem = require('../systems/story');
+
+var COLORS = Renderer.COLORS;
+var DW = Renderer.designWidth;
+var DH = Renderer.designHeight;
+
+function create(gameState) {
+  var state = gameState;
+
+  function init() {
+    state.story.mainQuest = null;
+    state.endlessMode = true;
+  }
+
+  function onEnter() {
+    Input.clearAllRegions();
+
+    Input.addTouchRegion('endless_continue', (DW - 400) / 2, 900, 400, 80, function () {
+      GameLoop.replaceScene(CampScene.create(state));
+    });
+  }
+
+  function onExit() {
+    Input.clearAllRegions();
+  }
+
+  function update(dt) {}
+
+  function render() {
+    Renderer.clear();
+    Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
+    Renderer.fillRect(0, 0, DW, 4, COLORS.amber);
+
+    Renderer.drawText('🎉 通关！', DW / 2, 250, {
+      fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
+    });
+
+    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
+      fontSize: 28, color: COLORS.white, align: 'center',
+    });
+
+    Renderer.drawText('生存目标: ' + StorySystem.getSurvivalTargetDay() + ' / ' + StorySystem.getSurvivalTargetDay() + '天', DW / 2, 450, {
+      fontSize: 32, color: COLORS.militaryGreen, align: 'center', bold: true,
+    });
+    Renderer.drawText('击杀丧尸: ' + (state.stats.totalZombiesKilled || 0), DW / 2, 500, {
+      fontSize: 26, color: COLORS.grayLight, align: 'center',
+    });
+    Renderer.drawText('招募成员: ' + (state.stats.totalMembersRecruited || 0), DW / 2, 545, {
+      fontSize: 26, color: COLORS.grayLight, align: 'center',
+    });
+
+    Renderer.drawText('--- 无尽模式已解锁 ---', DW / 2, 660, {
+      fontSize: 30, color: COLORS.bloodRed, align: 'center', bold: true,
+    });
+    Renderer.drawText('丧尸会越来越强，看你能撑多久！', DW / 2, 720, {
+      fontSize: 24, color: COLORS.grayLight, align: 'center',
+    });
+    Renderer.drawText('每10天一次超级尸潮', DW / 2, 760, {
+      fontSize: 22, color: COLORS.grayMid, align: 'center',
+    });
+
+    var btnW = 400;
+    var btnX = (DW - btnW) / 2;
+    Renderer.drawRoundRect(btnX, 900, btnW, 80, 12, COLORS.militaryGreen, null);
+    Renderer.drawText('继续挑战', DW / 2, 940, {
+      fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
+    });
+  }
+
+  return {
+    init: init,
+    update: update,
+    render: render,
+    onEnter: onEnter,
+    onExit: onExit,
+  };
+}
+
+module.exports = { create: create };
+
+};
+
+__modules["js/scenes/day-start.js"] = function(module, exports, require) {
+var StorySystem = require('../systems/story');
+
+function create(gameState) {
+  if (gameState.pendingMissionInteractions && gameState.pendingMissionInteractions.length > 0) {
+    var MissionInteractionScene = require('./mission-interaction-scene');
+    return MissionInteractionScene.create(gameState);
+  }
+  if (gameState.pendingMissionReports && gameState.pendingMissionReports.length > 0) {
+    var MissionReportScene = require('./mission-report-scene');
+    return MissionReportScene.create(gameState);
+  }
+  if (StorySystem.isGameComplete(gameState)) {
+    var VictoryScene = require('./victory-scene');
+    return VictoryScene.create(gameState);
+  }
+  var CampScene = require('./camp-scene');
+  return CampScene.create(gameState);
+}
+
+module.exports = { create: create };
 
 };
 
@@ -9435,8 +12288,8 @@ function createTitleScene() {
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'load',
             onLoad: function (gameState) {
-              var CampScene = require('./scenes/camp-scene');
-              GameLoop.replaceScene(CampScene.create(gameState));
+              var DayStart = require('./scenes/day-start');
+              GameLoop.replaceScene(DayStart.create(gameState));
             },
             onBack: function () {
               GameLoop.replaceScene(createTitleScene());

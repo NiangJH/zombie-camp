@@ -12,6 +12,7 @@ var state = {
   salvageRemaining: 0,
   onUpgrade: null,
   onSalvage: null,
+  onAutoSalvage: null,
   onSources: null,
   onClose: null,
   regionIds: []
@@ -39,7 +40,11 @@ function registerRegions() {
   if (state.canUpgrade) {
     addRegion('dialog_btn_upgrade_action', 48, 1166, 316, 68, function () { finish(state.onUpgrade); });
   } else {
-    addRegion('dialog_btn_upgrade_salvage', 48, 1166, 316, 68, function () { finish(state.onSalvage); });
+    addRegion('dialog_btn_upgrade_salvage', 48, 1126, 316, 60, function () { finish(state.onSalvage); });
+    addRegion('dialog_btn_upgrade_auto_salvage', 386, 1126, 316, 60, function () { finish(state.onAutoSalvage); });
+    addRegion('dialog_btn_upgrade_sources', 48, 1200, 316, 60, function () { finish(state.onSources); });
+    addRegion('dialog_btn_upgrade_close', 386, 1200, 316, 60, function () { finish(state.onClose); });
+    return;
   }
   addRegion('dialog_btn_upgrade_sources', 386, 1166, 148, 68, function () { finish(state.onSources); });
   addRegion('dialog_btn_upgrade_close', 552, 1166, 150, 68, function () { finish(state.onClose); });
@@ -74,6 +79,7 @@ var UpgradePanel = {
     state.salvageRemaining = opts.salvageRemaining || 0;
     state.onUpgrade = opts.onUpgrade || null;
     state.onSalvage = opts.onSalvage || null;
+    state.onAutoSalvage = opts.onAutoSalvage || null;
     state.onSources = opts.onSources || null;
     state.onClose = opts.onClose || null;
     registerRegions();
@@ -154,15 +160,18 @@ var UpgradePanel = {
     }
 
     if (!state.canUpgrade) {
-      Renderer.drawText('今日营地回收剩余 ' + state.salvageRemaining + ' 次', 48, 1122, {
+      Renderer.drawText('今日营地回收剩余 ' + state.salvageRemaining + ' 次 · 每次消耗1食物', 48, 1088, {
         fontSize: 19, color: Renderer.COLORS.grayLight
       });
-      drawButton(48, 1166, 316, 68, '回收缺少材料', Renderer.COLORS.militaryGreen);
+      drawButton(48, 1126, 316, 60, '选择回收', Renderer.COLORS.surfaceRaised);
+      drawButton(386, 1126, 316, 60, '一键回收', Renderer.COLORS.militaryGreen);
+      drawButton(48, 1200, 316, 60, '材料来源', Renderer.COLORS.surfaceRaised);
+      drawButton(386, 1200, 316, 60, '关闭', Renderer.COLORS.grayDark);
     } else {
       drawButton(48, 1166, 316, 68, '立即升级', Renderer.COLORS.danger);
+      drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.surfaceRaised);
+      drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
     }
-    drawButton(386, 1166, 148, 68, '材料来源', Renderer.COLORS.surfaceRaised);
-    drawButton(552, 1166, 150, 68, '关闭', Renderer.COLORS.grayDark);
   },
 
   isVisible: function () {

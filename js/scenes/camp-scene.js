@@ -3,6 +3,7 @@ var Input = require('../core/input');
 var Storage = require('../core/storage');
 var GameLoop = require('../core/game-loop');
 var NightEventSystem = require('../systems/night-event');
+var CombatSystem = require('../systems/combat');
 var NightScene = require('./night-scene');
 var StorySystem = require('../systems/story');
 var UI = require('../ui/ui-manager');
@@ -92,7 +93,7 @@ var INJURY_NAMES = { light: '轻伤', heavy: '重伤', infected: '感染' };
 var EQUIPMENT_BONUS_NAMES = { atk: '攻击', def: '防御', hp: '生命' };
 var MATERIAL_NAMES = {
   wood: '木材', steel: '钢铁', cloth: '布料', food: '基础食材',
-  medkit: '医疗包', electronics: '电子元件',
+  medkit: '医疗包', bandage: '简易绷带', herb: '草药', herbalMedicine: '药草敷剂', electronics: '电子元件',
   lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹', money: '金币', gems: '钻石'
 };
 
@@ -225,6 +226,8 @@ function create(gameState) {
 
   function onEnter() {
     Input.clearAllRegions();
+    var admission = TreatmentSystem.autoAdmitInjured(state);
+    if (admission.admitted.length > 0) Storage.save(state);
     registerBuildingRegions();
     registerNavRegions();
     registerSettingsButton();
@@ -325,9 +328,9 @@ function create(gameState) {
 
   function renderThreatPanel() {
     var defense = DefenseSystem.getDefenseTotal(state);
-    var forecast = 150 + (state.day || 1) * 45;
-    var ratio = forecast > 0 ? Math.min(1, defense / forecast) : 1;
-    var ready = defense >= forecast;
+    var forecast = CombatSystem.getNightThreatForecast(state.day || 1);
+    var ratio = forecast.max > 0 ? Math.min(1, defense / forecast.max) : 1;
+    var ready = defense >= forecast.max;
     Renderer.drawRoundRect(24, THREAT_Y, 702, THREAT_H, 5, 'rgba(25,31,28,0.96)', ready ? 'rgba(111,152,112,0.65)' : 'rgba(201,81,61,0.72)');
     Renderer.fillRect(24, THREAT_Y, 7, THREAT_H, ready ? COLORS.success : COLORS.danger);
     Renderer.drawText(ready ? '防线稳定' : '夜袭风险', 48, THREAT_Y + 16, {
@@ -336,7 +339,7 @@ function create(gameState) {
     Renderer.drawText('营地防御 ' + defense, 48, THREAT_Y + 53, {
       fontSize: 18, color: COLORS.grayLight
     });
-    Renderer.drawText('威胁预估 ' + forecast, 702, THREAT_Y + 18, {
+    Renderer.drawText('威胁预估 ' + forecast.min + '-' + forecast.max, 702, THREAT_Y + 18, {
       fontSize: 18, color: COLORS.grayLight, align: 'right'
     });
     Renderer.drawRoundRect(318, THREAT_Y + 57, 384, 14, 7, COLORS.grayDark, null);
@@ -599,7 +602,8 @@ function create(gameState) {
     if (key === 'tent') {
       return [
         '治疗床位: ' + levelData.treatSlots + '人',
-        '治疗速度: ' + Math.round(levelData.healSpeedMod * 100) + '% · 感染治疗: ' + (levelData.canTreatInfection ? '可用' : '不可用')
+        '治疗速度: ' + Math.round(levelData.healSpeedMod * 100) + '% · 感染治疗: ' + (levelData.canTreatInfection ? '可用' : '不可用'),
+        '药品制作: ' + (levelData.medicineTier >= 2 ? '绷带、药草敷剂、医疗包' : '绷带、药草敷剂')
       ];
     }
     if (key === 'dormitory') {
@@ -654,7 +658,8 @@ function create(gameState) {
       return [
         { label: '治疗床位', current: current.treatSlots + '人', next: next.treatSlots + '人' },
         { label: '治疗速度', current: Math.round(current.healSpeedMod * 100) + '%', next: Math.round(next.healSpeedMod * 100) + '%' },
-        { label: '感染治疗', current: current.canTreatInfection ? '已解锁' : '未解锁', next: next.canTreatInfection ? '已解锁' : '未解锁' }
+        { label: '感染治疗', current: current.canTreatInfection ? '已解锁' : '未解锁', next: next.canTreatInfection ? '已解锁' : '未解锁' },
+        { label: '医疗包制作', current: current.medicineTier >= 2 ? '已解锁' : '未解锁', next: next.medicineTier >= 2 ? '已解锁' : '未解锁' }
       ];
     }
     if (key === 'dormitory') {
@@ -757,6 +762,7 @@ function create(gameState) {
           ]
         });
       },
+      onAutoSalvage: function () { performAutoSalvage(key); },
       onSources: function () { showUpgradeMaterialSources(key); }
     });
   }
@@ -785,6 +791,7 @@ function create(gameState) {
       '钢铁: 探索或歼灭任务、军事仓库、营地回收',
       '电子元件: 困难探索或歼灭任务、营地回收',
       '医疗包: 救援或探索任务、营地回收',
+      '草药: 医疗帐篷派人采集，可用于制作治疗药品',
       '',
       '指挥所任务卡会显示具体奖励范围。'
     ];
@@ -817,7 +824,7 @@ function create(gameState) {
         lines: [
           '预计获得 ' + info.min + '-' + info.max,
           info.source,
-          '消耗 20体力 · 1食物'
+          '消耗 ' + SalvageSystem.getRules().staminaCost + '体力 · ' + SalvageSystem.getRules().foodCost + '食物'
         ]
       });
     }
@@ -855,6 +862,32 @@ function create(gameState) {
           : result.reason,
         buttons: [{ text: '返回升级', callback: function () { showUpgradePreview(key); } }]
       });
+    });
+  }
+
+  function performAutoSalvage(key) {
+    var preview = BuildingSystem.getUpgradePreview(state, key);
+    var result = SalvageSystem.autoSalvage(state, preview && preview.materials || []);
+    if (result.success) Storage.save(state);
+
+    var lines = [];
+    if (result.success) {
+      lines.push('已自动执行' + result.runsUsed + '次材料回收。');
+      for (var i = 0; i < result.results.length; i++) {
+        var action = result.results[i];
+        lines.push(action.member.name + ' · ' + action.materialName + ' +' + action.amount + ' · 体力 -' + action.staminaCost);
+      }
+      lines.push('共消耗食物' + result.totalFoodCost + '份，体力' + result.totalStaminaCost + '点。');
+      if (result.remainingRuns === 0) lines.push('今日可回收次数已全部使用。');
+      else if (result.reason) lines.push(result.reason + '，剩余' + result.remainingRuns + '次。');
+    } else {
+      lines.push(result.reason || '当前无法执行一键回收。');
+    }
+
+    UI.showDialog({
+      title: '一键回收结果',
+      message: lines.join('\n'),
+      buttons: [{ text: '返回升级', callback: function () { showUpgradePreview(key); } }]
     });
   }
 
@@ -916,15 +949,26 @@ function create(gameState) {
     var patients = TreatmentSystem.getPatients(state);
     var patientMembers = [];
     var candidates = [];
+    var injuredMembers = [];
     var members = state.members || [];
     for (var i = 0; i < members.length; i++) {
+      if (members[i].injury && members[i].status !== 'mission' && members[i].status !== 'guard') injuredMembers.push(members[i]);
       if (patients.indexOf(members[i].id) !== -1) patientMembers.push(members[i]);
       else if (members[i].injury && members[i].status !== 'mission' && members[i].status !== 'guard') candidates.push(members[i]);
     }
     var buttons = [];
+    buttons.push({ text: '制作药品', callback: function () { handleMedicineCraft(); } });
+    buttons.push({ text: '采集草药', callback: function () { handleHerbGatherMenu(); } });
+    if (injuredMembers.length > 0) {
+      buttons.push({ text: '使用药品', callback: function () {
+        showMemberPicker('选择需要用药的伤员', injuredMembers, 0, function (member) {
+          handleMedicineUse(member);
+        });
+      }});
+    }
     if (candidates.length > 0 && patients.length < TreatmentSystem.getCapacity(state)) {
       buttons.push({ text: '收治', callback: function () {
-        showMemberPicker('⛺ 选择患者', candidates, 0, function (member) {
+        showMemberPicker('选择患者', candidates, 0, function (member) {
           var result = TreatmentSystem.admit(state, member.id);
           Storage.save(state);
           UI.showDialog({ title: '医疗帐篷', message: result.success ? member.name + '已开始治疗。' : result.reason, buttons: [{ text: '确定' }] });
@@ -933,7 +977,7 @@ function create(gameState) {
     }
     if (patientMembers.length > 0) {
       buttons.push({ text: '办理出院', callback: function () {
-        showMemberPicker('⛺ 选择出院成员', patientMembers, 0, function (member) {
+        showMemberPicker('选择出院成员', patientMembers, 0, function (member) {
           TreatmentSystem.discharge(state, member.id);
           Storage.save(state);
           UI.showDialog({ title: '医疗帐篷', message: member.name + '已离开治疗床位。', buttons: [{ text: '确定' }] });
@@ -945,6 +989,166 @@ function create(gameState) {
       title: '治疗管理',
       message: '床位: ' + patients.length + '/' + TreatmentSystem.getCapacity(state) + '\n待治疗成员: ' + candidates.length,
       buttons: buttons
+    });
+  }
+
+  function handleHerbGatherMenu() {
+    var rules = SalvageSystem.getRules();
+    var remaining = SalvageSystem.getRemainingRuns(state);
+    UI.showDialog({
+      title: '草药采集',
+      message: '今日剩余采集: ' + remaining + '/' + rules.maxDailyRuns +
+        '\n单次消耗: ' + rules.staminaCost + '体力 · ' + rules.foodCost + '食物' +
+        '\n当前草药: ' + (state.inventory && state.inventory.herb || 0),
+      buttons: [
+        { text: '单次采集', callback: function () { handleHerbGather(); } },
+        { text: '一键采集', callback: function () { handleAutoHerbGather(); } },
+        { text: '返回治疗', callback: function () { handleTreatment(); } }
+      ]
+    });
+  }
+
+  function handleHerbGather() {
+    var candidates = SalvageSystem.getEligibleMembers(state);
+    if (SalvageSystem.getRemainingRuns(state) <= 0) {
+      UI.showDialog({
+        title: '草药采集',
+        message: '今日材料采集次数已用完，明天会恢复' + SalvageSystem.getRules().maxDailyRuns + '次。',
+        buttons: [{ text: '返回采集', callback: function () { handleHerbGatherMenu(); } }]
+      });
+      return;
+    }
+    if (candidates.length === 0) {
+      UI.showDialog({
+        title: '草药采集',
+        message: '没有体力充足的空闲成员。',
+        buttons: [{ text: '返回采集', callback: function () { handleHerbGatherMenu(); } }]
+      });
+      return;
+    }
+    showMemberPicker('选择草药采集成员', candidates, 0, function (member) {
+      var result = SalvageSystem.salvage(state, member.id, 'herb');
+      if (result.success) Storage.save(state);
+      UI.showDialog({
+        title: result.success ? '采集完成' : '无法采集',
+        message: result.success
+          ? member.name + '采集到草药 ×' + result.amount + '\n消耗体力 ' + result.staminaCost + ' · 食物 ' + result.foodCost + '\n今日剩余采集 ' + result.remainingRuns + '次'
+          : result.reason,
+        buttons: [
+          { text: '继续采集', callback: function () { handleHerbGather(); } },
+          { text: '一键采集', callback: function () { handleAutoHerbGather(); } },
+          { text: '制作药品', callback: function () { handleMedicineCraft(); } }
+        ]
+      });
+    });
+  }
+
+  function handleAutoHerbGather() {
+    var result = SalvageSystem.autoSalvageMaterial(state, 'herb');
+    if (result.success) Storage.save(state);
+    var message = result.reason || '';
+    if (result.success) {
+      var memberNames = [];
+      for (var i = 0; i < result.results.length; i++) {
+        var name = result.results[i].member.name;
+        if (memberNames.indexOf(name) === -1) memberNames.push(name);
+      }
+      message = '自动派遣: ' + memberNames.join('、') +
+        '\n完成采集: ' + result.runsUsed + '次 · 草药 +' + (result.materials.herb || 0) +
+        '\n总消耗: ' + result.totalStaminaCost + '体力 · ' + result.totalFoodCost + '食物' +
+        '\n今日剩余采集: ' + result.remainingRuns + '次';
+      if (result.reason) message += '\n停止原因: ' + result.reason;
+    }
+    UI.showDialog({
+      title: result.success ? '一键采集完成' : '无法一键采集',
+      message: message,
+      buttons: [
+        { text: '制作药品', callback: function () { handleMedicineCraft(); } },
+        { text: '返回采集', callback: function () { handleHerbGatherMenu(); } }
+      ]
+    });
+  }
+
+  function handleMedicineCraft() {
+    var entries = TreatmentSystem.getMedicineRecipes(state);
+    var items = [];
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var recipe = entry.recipe;
+      var disabledReason = '';
+      if (!entry.unlocked) disabledReason = '医疗帐篷达到Lv.' + recipe.level + '后解锁';
+      else if (!entry.canCraft) disabledReason = '材料不足：需要 ' + formatCost(recipe.cost) + '，现有 ' + formatOwnedCost(recipe.cost);
+      items.push({
+        id: recipe.id,
+        value: recipe,
+        title: recipe.name,
+        badge: '×' + recipe.amount,
+        badgeColor: recipe.id === 'medkit' ? COLORS.bloodRed : COLORS.militaryGreen,
+        subtitle: entry.unlocked ? '当前库存 ' + entry.stock : 'Lv.' + recipe.level + ' 解锁',
+        lines: ['消耗 ' + formatCost(recipe.cost), recipe.desc],
+        disabled: !entry.canCraft,
+        disabledReason: disabledReason
+      });
+    }
+    UI.showSelectionPanel({
+      title: '医疗帐篷 · 制作药品',
+      items: items,
+      confirmText: '制作',
+      onCancel: function () { handleTreatment(); },
+      onConfirm: function (selected) {
+        var result = TreatmentSystem.craftMedicine(state, selected[0].value.id);
+        if (result.success) Storage.save(state);
+        UI.showDialog({
+          title: result.success ? '制作完成' : '制作失败',
+          message: result.success ? '获得' + result.name + ' ×' + result.amount + '\n当前库存：' + result.stock : result.reason,
+          buttons: [
+            { text: '继续制作', callback: function () { handleMedicineCraft(); } },
+            { text: '返回治疗', callback: function () { handleTreatment(); } }
+          ]
+        });
+      }
+    });
+  }
+
+  function handleMedicineUse(member) {
+    var options = TreatmentSystem.getMedicineOptions(state, member.id);
+    var items = [];
+    for (var i = 0; i < options.length; i++) {
+      var option = options[i];
+      items.push({
+        id: option.id,
+        value: option.id,
+        title: option.effect.name,
+        badge: '×' + option.stock,
+        badgeColor: option.usable ? COLORS.militaryGreen : COLORS.grayDark,
+        subtitle: '用于' + option.effect.injuries.map(function (injury) { return INJURY_NAMES[injury] || injury; }).join('、'),
+        lines: [
+          '治疗进度 +' + option.effect.progress,
+          '恢复最大生命 ' + Math.round(option.effect.healthPercent * 100) + '%'
+        ],
+        disabled: !option.usable,
+        disabledReason: option.reason
+      });
+    }
+    UI.showSelectionPanel({
+      title: member.name + ' · ' + (INJURY_NAMES[member.injury] || member.injury),
+      items: items,
+      confirmText: '立即使用',
+      onCancel: function () { handleTreatment(); },
+      onConfirm: function (selected) {
+        var result = TreatmentSystem.useMedicine(state, member.id, selected[0].value);
+        if (result.success) Storage.save(state);
+        var message = result.reason || '';
+        if (result.success) {
+          message = member.name + '使用了' + result.medicineName + '。\n恢复生命 ' + result.recoveredHealth + ' 点。';
+          message += result.healed ? '\n伤势已经痊愈。' : '\n治疗进度：' + result.progress + '/' + result.required;
+        }
+        UI.showDialog({
+          title: result.success ? '用药完成' : '无法用药',
+          message: message,
+          buttons: [{ text: '返回治疗', callback: function () { handleTreatment(); } }]
+        });
+      }
     });
   }
 
@@ -1209,14 +1413,15 @@ function create(gameState) {
   }
 
   function handleEquipmentBag(index) {
-    var bag = state.equipmentBag || [];
-    if (bag.length === 0) {
-      UI.showDialog({ title: '装备仓库', message: '当前没有可分配装备。', buttons: [{ text: '确定' }] });
+    var equipmentOptions = InventorySystem.getEquipmentOptions(state);
+    if (equipmentOptions.length === 0) {
+      UI.showDialog({ title: '装备管理', message: '当前没有任何装备。', buttons: [{ text: '确定' }] });
       return;
     }
     var equipmentItems = [];
-    for (var b = 0; b < bag.length; b++) {
-      var bagItem = bag[b];
+    for (var b = 0; b < equipmentOptions.length; b++) {
+      var option = equipmentOptions[b];
+      var bagItem = option.item;
       var bonusParts = [];
       var bonusKeys = Object.keys(bagItem.bonus || {});
       for (var k = 0; k < bonusKeys.length; k++) {
@@ -1224,13 +1429,17 @@ function create(gameState) {
       }
       var ammoLine = bagItem.firearm ? '弹药 ' + (state.inventory[bagItem.ammoType] || 0) : '无需弹药';
       equipmentItems.push({
-        id: bagItem.instanceId || bagItem.id + '_' + b,
-        value: bagItem,
+        id: (option.location === 'equipped' ? 'member_' + option.ownerId + '_' : 'bag_') + (bagItem.instanceId || bagItem.id + '_' + b),
+        value: option,
         title: bagItem.name,
-        badge: bagItem.tier || 'N',
+        badge: option.locked ? '锁' : (bagItem.tier || 'N'),
         badgeColor: RARITY_BG[bagItem.tier] || RARITY_BG.N,
-        subtitle: bagItem.desc || '',
-        lines: [bonusParts.join('  '), ammoLine]
+        subtitle: option.location === 'equipped'
+          ? '已装备 · ' + option.owner + (option.locked ? ' · 任务中锁定' : '')
+          : '仓库中 · 可分配',
+        lines: [bagItem.desc || '营地装备', bonusParts.join('  '), ammoLine],
+        disabled: option.locked,
+        disabledReason: '任务中成员的装备无法转移'
       });
     }
     UI.showSelectionPanel({
@@ -1238,20 +1447,24 @@ function create(gameState) {
       items: equipmentItems,
       confirmText: '分配装备',
       onConfirm: function (selected) {
-        var item = selected[0].value;
-        var slot = item.type === 'armor' || item.id.indexOf('arm_') === 0 ? 'armor' : 'weapon';
+        var option = selected[0].value;
+        var item = option.item;
+        var slot = option.slot;
         var equipmentCandidates = [];
         var members = state.members || [];
         for (var i = 0; i < members.length; i++) {
-          if (members[i].status !== 'mission') equipmentCandidates.push(members[i]);
+          if (members[i].status !== 'mission' && members[i].id !== option.ownerId) equipmentCandidates.push(members[i]);
         }
         showMemberPicker('🧰 分配' + item.name, equipmentCandidates, 0, function (member) {
-          var removed = EconomySystem.removeItem(state, item.instanceId || item.id);
-          if (!removed) return;
-          var previous = MemberSystem.equipItem(member, removed, slot);
-          if (previous) EconomySystem.addItem(state, previous);
-          Storage.save(state);
-          UI.showDialog({ title: '装备完成', message: member.name + '已装备' + item.name + '。', buttons: [{ text: '确定' }] });
+          var result = InventorySystem.equipMember(state, member.id, item.instanceId || item.id, slot, option.ownerId);
+          if (result.success) Storage.save(state);
+          UI.showDialog({
+            title: result.success ? '装备完成' : '装备失败',
+            message: result.success
+              ? member.name + '已装备' + item.name + (result.sourceMember ? '，装备从' + result.sourceMember.name + '处转移。' : '。')
+              : result.reason,
+            buttons: [{ text: '确定' }]
+          });
         });
       }
     });
@@ -1870,8 +2083,9 @@ function create(gameState) {
           fontSize: 11, color: cardTraitLocked ? COLORS.grayMid : COLORS.grayLight, align: 'center', bold: !cardTraitLocked, maxWidth: 64
         });
       }
-      Renderer.drawText('点击查看升星', cx + cw - 66, cy + cardH - 29, {
-        fontSize: 14, color: COLORS.grayMid, align: 'right'
+      var cardEquipment = m.equipment || {};
+      Renderer.drawText('武器 ' + (cardEquipment.weapon ? cardEquipment.weapon.name : '未装备') + ' · 护甲 ' + (cardEquipment.armor ? cardEquipment.armor.name : '未装备'), ix, cy + cardH - 29, {
+        fontSize: 13, color: COLORS.grayMid
       });
       Renderer.drawRoundRect(cx + cw - 54, cy + cardH - 34, 40, 22, 3, rarBg, null);
       Renderer.drawText(m.rarity || 'N', cx + cw - 34, cy + cardH - 23, {
@@ -1944,9 +2158,85 @@ function create(gameState) {
       Input.removeTouchRegion('dialog_btn_star_upgrade');
       Input.removeTouchRegion('dialog_btn_star_close');
       Input.removeTouchRegion('dialog_btn_star_panel');
+      Input.removeTouchRegion('dialog_btn_member_weapon');
+      Input.removeTouchRegion('dialog_btn_member_armor');
       for (var clearTraitIndex = 0; clearTraitIndex < 4; clearTraitIndex++) {
         Input.removeTouchRegion('dialog_btn_star_trait_' + clearTraitIndex);
       }
+    }
+
+    function getEquipmentBonusText(item) {
+      if (!item) return '当前槽位为空';
+      var parts = [];
+      var keys = Object.keys(item.bonus || {});
+      for (var i = 0; i < keys.length; i++) {
+        parts.push((EQUIPMENT_BONUS_NAMES[keys[i]] || keys[i]) + '+' + item.bonus[keys[i]]);
+      }
+      return parts.length > 0 ? parts.join('  ') : '无额外属性';
+    }
+
+    function openEquipmentEditor(slot) {
+      if (member.status === 'mission') {
+        starOverlayState.notice = '任务中的成员无法调整装备';
+        return;
+      }
+      var equipment = member.equipment || {};
+      var current = equipment[slot];
+      var equipmentOptions = InventorySystem.getEquipmentOptions(state, slot);
+      var slotLabel = slot === 'weapon' ? '武器' : '护甲';
+      var items = [];
+      for (var i = 0; i < equipmentOptions.length; i++) {
+        var option = equipmentOptions[i];
+        var item = option.item;
+        var isCurrent = option.ownerId === member.id;
+        items.push({
+          id: (option.location === 'equipped' ? 'member_' + option.ownerId + '_' : 'bag_') + (item.instanceId || item.id + '_' + i),
+          value: {
+            action: isCurrent ? 'unequip' : 'equip',
+            itemId: item.instanceId || item.id,
+            sourceMemberId: option.ownerId
+          },
+          title: item.name,
+          badge: isCurrent ? '卸' : (option.locked ? '锁' : (item.tier || 'N')),
+          badgeColor: isCurrent ? COLORS.danger : (RARITY_BG[item.tier] || RARITY_BG.N),
+          subtitle: isCurrent
+            ? '当前由' + member.name + '装备 · 点击卸下'
+            : (option.location === 'equipped'
+              ? '由' + option.owner + '装备' + (option.locked ? ' · 任务中锁定' : ' · 选择后转移')
+              : '仓库中 · 可直接装备'),
+          lines: [item.desc || '营地装备', getEquipmentBonusText(item), item.firearm ? '弹药库存 ' + (state.inventory[item.ammoType] || 0) : '无需弹药'],
+          disabled: option.locked && !isCurrent,
+          disabledReason: '任务中成员的装备无法转移'
+        });
+      }
+      clearStarRegions();
+      if (items.length === 0) {
+        UI.showDialog({
+          title: slotLabel + '装备',
+          message: '仓库中没有可用' + slotLabel + '。可前往维修工坊制造装备。',
+          buttons: [{ text: '返回档案', callback: registerStarRegions }]
+        });
+        return;
+      }
+      UI.showSelectionPanel({
+        title: member.name + ' · ' + slotLabel,
+        items: items,
+        confirmText: '应用装备',
+        onCancel: registerStarRegions,
+        onConfirm: function (selected) {
+          var command = selected[0].value;
+          var result = command.action === 'unequip'
+            ? InventorySystem.unequipMember(state, member.id, slot)
+            : InventorySystem.equipMember(state, member.id, command.itemId, slot, command.sourceMemberId);
+          starOverlayState.notice = result.success
+            ? (command.action === 'unequip'
+              ? slotLabel + '已卸下并放回仓库'
+              : '已装备' + result.equipped.name + (result.sourceMember ? ' · 来自' + result.sourceMember.name : ''))
+            : result.reason;
+          if (result.success) Storage.save(state);
+          registerStarRegions();
+        }
+      });
     }
 
     function registerStarRegions() {
@@ -1975,6 +2265,14 @@ function create(gameState) {
         });
       }
       for (var traitIndex = 0; traitIndex < traits.length; traitIndex++) addTraitRegion(traits[traitIndex], traitIndex);
+      if (member.status !== 'mission') {
+        Input.addTouchRegion('dialog_btn_member_weapon', panelX + 28, panelY + 984, 316, 66, function () {
+          openEquipmentEditor('weapon');
+        });
+        Input.addTouchRegion('dialog_btn_member_armor', panelX + 358, panelY + 984, 316, 66, function () {
+          openEquipmentEditor('armor');
+        });
+      }
       Input.addTouchRegion('dialog_btn_star_panel', panelX, panelY, panelW, panelH, function() {});
     }
 
@@ -1994,8 +2292,8 @@ function create(gameState) {
       Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.8)');
       Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, 'rgba(18,24,22,0.99)', rarityColor);
       Renderer.fillRect(panelX, panelY, 7, panelH, rarityColor);
-      Renderer.drawText('SURVIVOR ASCENSION', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
-      Renderer.drawText('幸存者升星', panelX + 28, panelY + 46, { fontSize: 29, color: COLORS.white, bold: true });
+      Renderer.drawText('SURVIVOR DOSSIER', panelX + 28, panelY + 20, { fontSize: 14, color: COLORS.amber, bold: true });
+      Renderer.drawText('幸存者档案', panelX + 28, panelY + 46, { fontSize: 29, color: COLORS.white, bold: true });
       Renderer.drawRoundRect(panelX + panelW - 66, panelY + 12, 52, 52, 6, COLORS.surfaceRaised, 'rgba(255,255,255,0.16)');
       Renderer.drawLine([{ x: panelX + panelW - 50, y: panelY + 28 }, { x: panelX + panelW - 30, y: panelY + 48 }], COLORS.grayLight, 3);
       Renderer.drawLine([{ x: panelX + panelW - 30, y: panelY + 28 }, { x: panelX + panelW - 50, y: panelY + 48 }], COLORS.grayLight, 3);
@@ -2053,8 +2351,34 @@ function create(gameState) {
         Renderer.drawText(rows[i].next, panelX + 286, rowY + 51, { fontSize: i === 2 ? 17 : 22, color: COLORS.success, bold: true, maxWidth: 350 });
       }
 
+      var memberEquipment = member.equipment || {};
+      var equipmentLocked = member.status === 'mission';
+      var weapon = memberEquipment.weapon;
+      var armor = memberEquipment.armor;
+      var equipmentY = panelY + 984;
+      var weaponLabel = equipmentLocked ? '武器 · 任务中锁定' : '武器';
+      if (weapon && weapon.firearm) weaponLabel += ' · 弹药 ' + (state.inventory[weapon.ammoType] || 0);
+      Renderer.drawRoundRect(panelX + 28, equipmentY, 316, 66, 6,
+        equipmentLocked ? 'rgba(31,35,33,0.92)' : COLORS.surfaceRaised,
+        equipmentLocked ? COLORS.grayDark : (weapon ? rarityColor : 'rgba(255,255,255,0.13)'));
+      Renderer.drawText(weaponLabel, panelX + 46, equipmentY + 10, {
+        fontSize: 13, color: equipmentLocked ? COLORS.grayMid : COLORS.amber, bold: true
+      });
+      Renderer.drawText(weapon ? weapon.name : '未装备 · 点击选择', panelX + 46, equipmentY + 32, {
+        fontSize: 17, color: equipmentLocked ? COLORS.grayMid : COLORS.white, bold: !!weapon
+      });
+      Renderer.drawRoundRect(panelX + 358, equipmentY, 316, 66, 6,
+        equipmentLocked ? 'rgba(31,35,33,0.92)' : COLORS.surfaceRaised,
+        equipmentLocked ? COLORS.grayDark : (armor ? rarityColor : 'rgba(255,255,255,0.13)'));
+      Renderer.drawText(equipmentLocked ? '护甲 · 任务中锁定' : '护甲', panelX + 376, equipmentY + 10, {
+        fontSize: 13, color: equipmentLocked ? COLORS.grayMid : COLORS.amber, bold: true
+      });
+      Renderer.drawText(armor ? armor.name : '未装备 · 点击选择', panelX + 376, equipmentY + 32, {
+        fontSize: 17, color: equipmentLocked ? COLORS.grayMid : COLORS.white, bold: !!armor
+      });
+
       if (starOverlayState.notice) {
-        Renderer.drawText(starOverlayState.notice, panelX + 38, panelY + panelH - 130, {
+        Renderer.drawText(starOverlayState.notice, panelX + 38, panelY + 1058, {
           fontSize: 17, color: COLORS.success, bold: true, maxWidth: panelW - 76
         });
       }
@@ -2074,6 +2398,8 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_btn_star_upgrade');
     Input.removeTouchRegion('dialog_btn_star_close');
     Input.removeTouchRegion('dialog_btn_star_panel');
+    Input.removeTouchRegion('dialog_btn_member_weapon');
+    Input.removeTouchRegion('dialog_btn_member_armor');
     for (var traitIndex = 0; traitIndex < 4; traitIndex++) Input.removeTouchRegion('dialog_btn_star_trait_' + traitIndex);
   }
 
@@ -2194,7 +2520,8 @@ function create(gameState) {
           GameLoop.replaceScene(SaveSlotsScene.create({
             mode: 'load',
             onLoad: function (loaded) {
-              GameLoop.replaceScene(CampScene.create(loaded));
+              var DayStart = require('./day-start');
+              GameLoop.replaceScene(DayStart.create(loaded));
             },
             onBack: function () {
               GameLoop.replaceScene(CampScene.create(state));

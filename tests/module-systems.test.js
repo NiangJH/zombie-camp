@@ -8,10 +8,12 @@ var MemberSystem = require('../js/systems/member');
 var StarSystem = require('../js/systems/star');
 var MerchantSystem = require('../js/systems/merchant');
 var MissionSystem = require('../js/systems/mission');
+var MissionInteractionSystem = require('../js/systems/mission-interaction');
 var StorySystem = require('../js/systems/story');
 var ResidenceSystem = require('../js/systems/residence');
 var TreatmentSystem = require('../js/systems/treatment');
 var DefenseSystem = require('../js/systems/defense');
+var NightEventSystem = require('../js/systems/night-event');
 var CanteenSystem = require('../js/systems/canteen');
 var EconomySystem = require('../js/systems/economy');
 var WorkshopSystem = require('../js/systems/workshop');
@@ -19,6 +21,7 @@ var BuildingSystem = require('../js/systems/building');
 var SalvageSystem = require('../js/systems/salvage');
 var InventorySystem = require('../js/systems/inventory');
 var Characters = require('../js/data/characters');
+var MissionInteractions = require('../js/data/mission-interactions');
 
 var failures = 0;
 
@@ -40,6 +43,21 @@ function freshState() {
 function withRandom(value, fn) {
   var original = Math.random;
   Math.random = function () { return value; };
+  try {
+    return fn();
+  } finally {
+    Math.random = original;
+  }
+}
+
+function withRandomSequence(values, fn) {
+  var original = Math.random;
+  var index = 0;
+  Math.random = function () {
+    var value = values[Math.min(index, values.length - 1)];
+    index++;
+    return value;
+  };
   try {
     return fn();
   } finally {
@@ -175,14 +193,93 @@ test('salvage provides targeted upgrade material with daily limit', function () 
   var result = withRandom(0, function () { return SalvageSystem.salvage(state, member.id, 'wood'); });
 
   assert.strictEqual(result.success, true);
-  assert.strictEqual(state.inventory.wood, woodBefore + 6);
+  assert.strictEqual(state.inventory.wood, woodBefore + 12);
   assert.strictEqual(state.inventory.food, foodBefore - 1);
-  assert.strictEqual(member.stamina, 80);
-  assert.strictEqual(SalvageSystem.getRemainingRuns(state), 1);
-  member.stamina = 100;
+  assert.strictEqual(member.stamina, 85);
+  assert.strictEqual(SalvageSystem.getRemainingRuns(state), 3);
   withRandom(0, function () { SalvageSystem.salvage(state, member.id, 'cloth'); });
+  withRandom(0, function () { SalvageSystem.salvage(state, member.id, 'steel'); });
+  withRandom(0, function () { SalvageSystem.salvage(state, member.id, 'electronics'); });
   assert.strictEqual(SalvageSystem.getRemainingRuns(state), 0);
   assert.strictEqual(SalvageSystem.salvage(state, member.id, 'steel').success, false);
+});
+
+test('one day of average salvage can fund a demanding level one upgrade', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  state.members.push(member);
+  var preview = BuildingSystem.getUpgradePreview(state, 'tower');
+
+  var result = withRandom(0.5, function () {
+    return SalvageSystem.autoSalvage(state, preview.materials);
+  });
+
+  assert.strictEqual(result.runsUsed, 4);
+  assert.strictEqual(BuildingSystem.canUpgrade(state, 'tower'), true);
+});
+
+test('one-click salvage selects members and consumes all available runs', function () {
+  var state = freshState();
+  var engineer = MemberSystem.createMember('char_003');
+  var worker = MemberSystem.createMember('char_001');
+  engineer.stamina = 20;
+  state.members.push(worker, engineer);
+  var foodBefore = state.inventory.food;
+  var woodBefore = state.inventory.wood;
+  var clothBefore = state.inventory.cloth;
+
+  var result = withRandom(0, function () {
+    return SalvageSystem.autoSalvage(state, [
+      { material: 'wood', missing: 10 },
+      { material: 'cloth', missing: 5 }
+    ]);
+  });
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.runsUsed, 4);
+  assert.strictEqual(result.remainingRuns, 0);
+  assert.strictEqual(result.results[0].member.id, engineer.id);
+  assert.strictEqual(result.results[1].member.id, worker.id);
+  assert.ok(state.inventory.wood >= woodBefore + 40);
+  assert.strictEqual(state.inventory.cloth, clothBefore + 8);
+  assert.strictEqual(state.inventory.food, foodBefore - 4);
+  assert.strictEqual(engineer.stamina, 5);
+  assert.strictEqual(worker.stamina, 55);
+});
+
+test('one-click salvage stops when no action food remains', function () {
+  var state = freshState();
+  state.inventory.food = 1;
+  state.members.push(MemberSystem.createMember('char_001'));
+
+  var result = withRandom(0, function () {
+    return SalvageSystem.autoSalvage(state, [{ material: 'steel', missing: 10 }]);
+  });
+
+  assert.strictEqual(result.runsUsed, 1);
+  assert.strictEqual(result.remainingRuns, 3);
+  assert.strictEqual(result.reason, '食物不足，无法继续派遣');
+});
+
+test('one-click herb gathering assigns members and uses every remaining run', function () {
+  var state = freshState();
+  var first = MemberSystem.createMember('char_001');
+  var second = MemberSystem.createMember('char_002');
+  state.members.push(first, second);
+  var foodBefore = state.inventory.food;
+
+  var result = withRandom(0, function () {
+    return SalvageSystem.autoSalvageMaterial(state, 'herb');
+  });
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.runsUsed, 4);
+  assert.strictEqual(result.remainingRuns, 0);
+  assert.strictEqual(result.materials.herb, 20);
+  assert.strictEqual(state.inventory.herb, 20);
+  assert.strictEqual(state.inventory.food, foodBefore - 4);
+  assert.strictEqual(result.totalStaminaCost, 60);
+  assert.strictEqual(SalvageSystem.autoSalvageMaterial(state, 'herb').reason, '今日采集次数已用完');
 });
 
 test('building upgrade spends the previewed materials', function () {
@@ -260,6 +357,86 @@ test('tent only heals admitted patients at configured speed', function () {
   assert.deepStrictEqual(TreatmentSystem.getPatients(state), []);
 });
 
+test('tent upgrades increase both treatment slots and healing speed', function () {
+  var BuildingData = require('../js/data/buildings');
+  var levels = BuildingData.tent.levels;
+
+  for (var level = 2; level < levels.length; level++) {
+    assert.ok(levels[level].treatSlots > levels[level - 1].treatSlots);
+    assert.ok(levels[level].healSpeedMod > levels[level - 1].healSpeedMod);
+  }
+
+  var state = freshState();
+  state.buildings.tent.level = 2;
+  var member = MemberSystem.createMember('char_021');
+  state.members.push(member);
+  MemberSystem.applyInjury(member, 'heavy');
+  TreatmentSystem.admit(state, member.id);
+  TreatmentSystem.processNight(state);
+  assert.strictEqual(member.healProgress, 1.3);
+});
+
+test('medical tent crafts medicine from gathered materials', function () {
+  var state = freshState();
+  state.inventory.cloth = 5;
+  state.inventory.herb = 6;
+
+  var bandage = TreatmentSystem.craftMedicine(state, 'bandage');
+  var herbal = TreatmentSystem.craftMedicine(state, 'herbalMedicine');
+
+  assert.strictEqual(bandage.success, true);
+  assert.strictEqual(bandage.amount, 2);
+  assert.strictEqual(herbal.success, true);
+  assert.strictEqual(state.inventory.bandage, 2);
+  assert.strictEqual(state.inventory.herbalMedicine, 1);
+  assert.strictEqual(state.inventory.cloth, 2);
+  assert.strictEqual(state.inventory.herb, 3);
+  assert.strictEqual(TreatmentSystem.craftMedicine(state, 'medkit').success, false);
+});
+
+test('medicine advances treatment and stronger medicine heals heavy injury', function () {
+  var state = freshState();
+  state.buildings.tent.level = 2;
+  state.inventory.herbalMedicine = 1;
+  state.inventory.medkit = 1;
+  var member = MemberSystem.createMember('char_021');
+  state.members.push(member);
+  MemberSystem.applyInjury(member, 'heavy');
+  TreatmentSystem.admit(state, member.id);
+
+  var first = TreatmentSystem.useMedicine(state, member.id, 'herbalMedicine');
+  var second = TreatmentSystem.useMedicine(state, member.id, 'medkit');
+
+  assert.strictEqual(first.success, true);
+  assert.strictEqual(first.healed, false);
+  assert.strictEqual(first.progress, 1.5);
+  assert.strictEqual(second.success, true);
+  assert.strictEqual(second.healed, true);
+  assert.strictEqual(member.injury, null);
+  assert.deepStrictEqual(TreatmentSystem.getPatients(state), []);
+});
+
+test('tent automatically admits the most urgent treatable patient', function () {
+  var state = freshState();
+  var light = MemberSystem.createMember('char_001');
+  var heavy = MemberSystem.createMember('char_002');
+  var infected = MemberSystem.createMember('char_003');
+  var anotherLight = MemberSystem.createMember('char_004');
+  state.members.push(light, heavy, infected, anotherLight);
+  MemberSystem.applyInjury(light, 'light');
+  MemberSystem.applyInjury(heavy, 'heavy');
+  MemberSystem.applyInjury(infected, 'infected');
+  MemberSystem.applyInjury(anotherLight, 'light');
+
+  var admission = TreatmentSystem.autoAdmitInjured(state);
+
+  assert.strictEqual(TreatmentSystem.getCapacity(state), 3);
+  assert.deepStrictEqual(TreatmentSystem.getPatients(state), [heavy.id, light.id, anotherLight.id]);
+  assert.deepStrictEqual(admission.admitted.map(function (member) { return member.id; }), [heavy.id, light.id, anotherLight.id]);
+  assert.deepStrictEqual(admission.waiting.map(function (member) { return member.id; }), [infected.id]);
+  assert.strictEqual(TreatmentSystem.admit(state, infected.id).reason, '当前帐篷等级无法治疗感染');
+});
+
 test('tower accepts three guards and includes their combat power', function () {
   var state = freshState();
   var ids = ['char_001', 'char_002', 'char_003', 'char_004'];
@@ -270,6 +447,170 @@ test('tower accepts three guards and includes their combat power', function () {
   assert.strictEqual(DefenseSystem.assignGuard(state, ids[2]).success, true);
   assert.strictEqual(DefenseSystem.assignGuard(state, ids[3]).success, false);
   assert.ok(DefenseSystem.getDefenseTotal(state) > 150);
+});
+
+test('strong defense cannot be breached by a much weaker zombie group', function () {
+  var state = freshState();
+  state.day = 6;
+  var result = withRandom(0, function () {
+    return CombatSystem.generateNightDefense(state, 211, 80);
+  });
+
+  assert.strictEqual(result.survived, true);
+  assert.strictEqual(result.outcome, 'secure');
+  assert.strictEqual(result.breachChance, 0);
+  assert.deepStrictEqual(result.damages, []);
+});
+
+test('early hordes stay small and early breaches have bounded losses', function () {
+  var state = freshState();
+  state.day = 7;
+  state.inventory.food = 99;
+  state.inventory.wood = 99;
+  state.members.push(MemberSystem.createMember('char_001'), MemberSystem.createMember('char_002'));
+  var earlyAttack = CombatSystem.getZombieAttackPower(7, true);
+  var laterAttack = CombatSystem.getZombieAttackPower(21, true);
+  var result = withRandomSequence([0, 0.999, 0.999, 0.999], function () {
+    return CombatSystem.generateNightDefense(state, 40, earlyAttack);
+  });
+  var material = result.damages.filter(function (damage) { return damage.type === 'material'; })[0];
+  var injuries = result.damages.filter(function (damage) { return damage.type === 'injury'; });
+
+  assert.ok(earlyAttack <= 100);
+  assert.ok(laterAttack > earlyAttack);
+  assert.strictEqual(result.waveLabel, '小型尸潮');
+  assert.strictEqual(result.survived, false);
+  assert.ok(-material.detail.food <= 4);
+  assert.ok(-material.detail.wood <= 2);
+  assert.ok(injuries.length <= 1);
+});
+
+test('night threat forecast grows smoothly across the forty-five day campaign', function () {
+  var dayOne = CombatSystem.getNightThreatForecast(1);
+  var dayEight = CombatSystem.getNightThreatForecast(8);
+  var dayFifteen = CombatSystem.getNightThreatForecast(15);
+  var dayThirty = CombatSystem.getNightThreatForecast(30);
+  var dayFortyFive = CombatSystem.getNightThreatForecast(45);
+  var milestones = [dayOne, dayEight, dayFifteen, dayThirty, dayFortyFive];
+
+  assert.ok(dayEight.min < dayEight.max);
+  assert.ok(dayEight.max < 100);
+  assert.ok(dayFifteen.max < 160);
+  assert.ok(dayThirty.max < 320);
+  assert.ok(dayFortyFive.max >= 450 && dayFortyFive.max <= 520);
+  for (var i = 1; i < milestones.length; i++) {
+    assert.ok(milestones[i].min > milestones[i - 1].min);
+    assert.ok(milestones[i].max > milestones[i - 1].max);
+  }
+
+  var previous = dayOne.max;
+  for (var day = 2; day <= 45; day++) {
+    var current = CombatSystem.getNightThreatForecast(day).max;
+    assert.ok(current >= previous);
+    assert.ok(current - previous <= 20);
+    previous = current;
+  }
+});
+
+test('night threats are random and become more dangerous over time', function () {
+  var early = NightEventSystem.getThreatChances(1);
+  var later = NightEventSystem.getThreatChances(30);
+  var earlyTotal = early.calm + early.zombie + early.horde + early.raider;
+  var laterTotal = later.calm + later.zombie + later.horde + later.raider;
+
+  assert.ok(Math.abs(earlyTotal - 1) < 0.0001);
+  assert.ok(Math.abs(laterTotal - 1) < 0.0001);
+  assert.ok(early.calm > early.horde);
+  assert.strictEqual(early.raider, 0);
+  assert.ok(later.horde > early.horde);
+  assert.ok(later.raider > 0);
+  assert.strictEqual(withRandom(0.99, function () {
+    return NightEventSystem.selectNightThreat({ day: 1 }).type;
+  }), 'calm');
+  assert.strictEqual(withRandom(0, function () {
+    return NightEventSystem.selectNightThreat({ day: 1 }).isHorde;
+  }), true);
+
+  var dayTen = NightEventSystem.getThreatChances(10);
+  var raiderRoll = dayTen.horde + dayTen.raider / 2;
+  assert.strictEqual(withRandom(raiderRoll, function () {
+    return NightEventSystem.selectNightThreat({ day: 10 }).type;
+  }), 'raider');
+});
+
+test('repelled raiders yield materials and may drop equipment', function () {
+  var state = freshState();
+  state.day = 10;
+  state.inventory.steel = 0;
+  state.inventory.cloth = 0;
+  state.inventory.lightAmmo = 0;
+  var result = withRandomSequence([0.99, 0, 0, 0, 0, 0], function () {
+    return CombatSystem.generateRaiderDefense(state, 300, 70);
+  });
+
+  assert.strictEqual(result.survived, true);
+  assert.ok(result.loot.materials.steel > 0);
+  assert.ok(result.loot.materials.cloth > 0);
+  assert.ok(result.loot.equipment);
+
+  withRandom(0, function () { NightEventSystem._applyRaidLoot(state, result.loot, state.day); });
+  assert.strictEqual(state.inventory.steel, result.loot.materials.steel);
+  assert.strictEqual(state.inventory.cloth, result.loot.materials.cloth);
+  assert.strictEqual(state.equipmentBag.length, 1);
+  assert.ok(state.equipmentBag[0].instanceId.indexOf('_raid_10_') !== -1);
+});
+
+test('raider threat resolves through the night report and grants loot', function () {
+  var state = freshState();
+  state.day = 10;
+  state.inventory.steel = 0;
+  var chances = NightEventSystem.getThreatChances(state.day);
+  var raiderRoll = chances.horde + chances.raider / 2;
+  var originalSave = Storage.save;
+  var report;
+  Storage.save = function () { return true; };
+  try {
+    report = withRandomSequence([raiderRoll, 0.99, 0, 0, 0.99, 0.99], function () {
+      return NightEventSystem.processNight(state);
+    });
+  } finally {
+    Storage.save = originalSave;
+  }
+
+  assert.ok(report.events.some(function (event) { return event.type === 'raider_defense'; }));
+  assert.ok(report.log.some(function (line) { return line.indexOf('敌对势力入侵') !== -1; }));
+  assert.ok(state.inventory.steel > 0);
+});
+
+test('camp defense cannot injure members who are away on missions', function () {
+  var state = freshState();
+  var defender = MemberSystem.createMember('char_001');
+  var away = MemberSystem.createMember('char_002');
+  away.status = 'mission';
+  state.members.push(defender, away);
+  state.inventory.food = 10;
+  state.inventory.wood = 10;
+  var result = withRandomSequence([0, 0, 0, 0, 0, 0, 0], function () {
+    return CombatSystem.generateNightDefense(state, 0, 100, { isHorde: true });
+  });
+  var injuries = result.damages.filter(function (damage) { return damage.type === 'injury'; });
+
+  assert.ok(injuries.length > 0);
+  assert.ok(injuries.every(function (damage) { return damage.detail.memberId === defender.id; }));
+});
+
+test('only a secure defense can trigger the peaceful night event', function () {
+  for (var i = 0; i <= 20; i++) {
+    var event = withRandom(i / 20, function () {
+      return NightEventSystem.pickRandomEvent({ defenseSurvived: false, defenseOutcome: 'breached' });
+    });
+    assert.notStrictEqual(event.id, 'peaceful');
+  }
+
+  var strainedEvent = withRandom(0.7, function () {
+    return NightEventSystem.pickRandomEvent({ defenseSurvived: true, defenseOutcome: 'strained' });
+  });
+  assert.notStrictEqual(strainedEvent.id, 'peaceful');
 });
 
 test('canteen recipes unlock by building level and chef saves ingredients', function () {
@@ -338,11 +679,30 @@ test('cached daily missions receive newly configured gem rewards', function () {
   var missions = withRandom(0.4, function () { return MissionSystem.getAvailableMissions(state); });
   delete missions[1].rewards.gems;
   delete missions[2].rewards.gems;
+  var template = MissionSystem.getMissionById(missions[0].id);
+  var rewardKey = Object.keys(template.rewards)[0];
+  missions[0].rewards[rewardKey] = [1, 1];
 
   var restored = MissionSystem.getAvailableMissions(state);
 
+  assert.deepStrictEqual(restored[0].rewards[rewardKey], template.rewards[rewardKey]);
   assert.ok(restored[1].rewards.gems[0] > 0);
   assert.ok(restored[2].rewards.gems[0] > 0);
+});
+
+test('every mission now guarantees diamonds with rewards scaled by difficulty', function () {
+  var ids = [
+    'search_easy', 'collect_farm', 'rescue_house',
+    'explore_market', 'rescue_station', 'eliminate_block',
+    'explore_lab', 'collect_arsenal', 'eliminate_horde',
+    'explore_base', 'rescue_convoy', 'eliminate_nest'
+  ];
+  for (var i = 0; i < ids.length; i++) {
+    var mission = MissionSystem.getMissionById(ids[i]);
+    assert.ok(mission.rewards.gems && mission.rewards.gems[0] > 0, ids[i] + ' should reward diamonds');
+  }
+  assert.ok(MissionSystem.getMissionById('explore_market').rewards.gems[0] > MissionSystem.getMissionById('search_easy').rewards.gems[0]);
+  assert.ok(MissionSystem.getMissionById('explore_base').rewards.gems[0] > MissionSystem.getMissionById('explore_market').rewards.gems[0]);
 });
 
 test('mission difficulty exposes a four-star display scale', function () {
@@ -350,6 +710,136 @@ test('mission difficulty exposes a four-star display scale', function () {
   assert.strictEqual(MissionSystem.getDifficultyStars('normal'), '★★☆☆');
   assert.strictEqual(MissionSystem.getDifficultyStars('hard'), '★★★☆');
   assert.strictEqual(MissionSystem.getDifficultyStars('extreme'), '★★★★');
+});
+
+test('mission win rate gives a clear advantage to the stronger side', function () {
+  assert.strictEqual(Math.round(CombatSystem.calculateWinRate(100, 100) * 100), 70);
+  assert.strictEqual(Math.round(CombatSystem.calculateWinRate(50, 100) * 100), 20);
+  assert.ok(CombatSystem.calculateWinRate(150, 100) >= 0.92);
+  assert.ok(CombatSystem.calculateWinRate(200, 100) <= 0.97);
+});
+
+test('mission readiness combines team size supplies and member condition', function () {
+  var state = freshState();
+  var first = MemberSystem.createMember('char_001');
+  var second = MemberSystem.createMember('char_002');
+  state.members.push(first, second);
+  var mission = MissionSystem.getMissionById('explore_lab');
+  var soloSupplies = MissionSystem.getSupplyRecommendation(mission, 1);
+  var teamSupplies = MissionSystem.getSupplyRecommendation(mission, 2);
+  var soloReady = MissionSystem.getMissionReadiness(state, mission, [first], soloSupplies, null);
+  var soloUnprepared = MissionSystem.getMissionReadiness(state, mission, [first], { food: 0, medkit: 0 }, null);
+  var teamReady = MissionSystem.getMissionReadiness(state, mission, [first, second], teamSupplies, null);
+
+  assert.ok(soloReady.effectivePower > soloUnprepared.effectivePower);
+  assert.ok(teamReady.memberCountBonus > 0);
+  assert.ok(teamReady.effectivePower > soloReady.effectivePower);
+  assert.ok(teamReady.overallSuccessRate > soloReady.overallSuccessRate);
+
+  var preparedRisk = MissionSystem.getSupplyRisk(state, mission, [first.id], soloSupplies);
+  var unpreparedRisk = MissionSystem.getSupplyRisk(state, mission, [first.id], { food: 0, medkit: 0 });
+  assert.ok(preparedRisk.successRate > unpreparedRisk.successRate);
+  assert.ok(preparedRisk.lines[0].indexOf('预计成功率') !== -1);
+
+  first.stamina = 20;
+  first.morale = 20;
+  first.currentHp = Math.floor(MemberSystem.getMaxHealth(first, state) / 2);
+  var exhausted = MissionSystem.getMissionReadiness(state, mission, [first], soloSupplies, null);
+  assert.ok(exhausted.effectivePower < soloReady.effectivePower);
+  assert.ok(exhausted.battleWinRate < soloReady.battleWinRate);
+});
+
+test('mission readiness only counts firearms with available ammunition', function () {
+  var state = freshState();
+  var first = MemberSystem.createMember('char_001');
+  var second = MemberSystem.createMember('char_002');
+  var firearm = { firearm: true, ammoType: 'lightAmmo', bonus: { atk: 80 } };
+  first.equipment.weapon = firearm;
+  second.equipment.weapon = firearm;
+  var mission = MissionSystem.getMissionById('eliminate_block');
+
+  state.inventory.lightAmmo = 1;
+  var oneRound = MissionSystem.getMissionReadiness(state, mission, [first, second], { food: 2, medkit: 1 }, null);
+  state.inventory.lightAmmo = 2;
+  var twoRounds = MissionSystem.getMissionReadiness(state, mission, [first, second], { food: 2, medkit: 1 }, null);
+
+  assert.ok(twoRounds.basePower > oneRound.basePower);
+});
+
+test('mission battle logs are fully localized including legacy reports', function () {
+  assert.strictEqual(MissionSystem.getBattleResultLabel('great_victory'), '大获全胜');
+  assert.strictEqual(MissionSystem.getBattleResultLabel('narrow_defeat'), '惜败');
+  assert.strictEqual(
+    MissionSystem.localizeLogText('战斗结果：narrow_defeat。消耗1发lightAmmo。'),
+    '战斗结果：惜败。消耗1发轻型子弹。'
+  );
+  assert.strictEqual(
+    MissionSystem.getReportOutcome({
+      type: 'rescue',
+      success: false,
+      outcome: '行动未能达成目标，小队已撤回营地',
+      events: ['战斗结果：narrow_defeat。']
+    }),
+    '遭遇敌情，队伍战斗惜败，无法继续执行救援行动，已撤回营地'
+  );
+});
+
+test('failed mission report records a localized battle cause', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  member.status = 'mission';
+  state.members.push(member);
+  var active = {
+    missionId: 'failed_rescue_test',
+    offerId: 'failed_rescue_test_day_1',
+    mission: {
+      id: 'failed_rescue_test',
+      name: '测试救援行动',
+      type: 'rescue',
+      difficulty: 'normal',
+      rewards: {},
+      encounterRate: 1,
+      enemyPower: 160
+    },
+    memberIds: [member.id],
+    initialSupplies: { food: 0, medkit: 0 },
+    supplies: { food: 0, medkit: 0 },
+    conditions: { hungerPenalty: 0 },
+    eventLog: ['战斗结果：narrow_defeat。']
+  };
+  state.activeMissions.push(active);
+
+  var result = withRandomSequence([0, 0.99, 0.99, 0.99], function () {
+    return MissionSystem.resolveMission(state, active);
+  });
+  var report = state.pendingMissionReports[0];
+
+  assert.strictEqual(result.battleResult, 'narrow_defeat');
+  assert.strictEqual(report.battleResult, 'narrow_defeat');
+  assert.ok(report.outcome.indexOf('队伍战斗惜败') !== -1);
+  assert.ok(report.events.every(function (line) { return line.indexOf('narrow_defeat') === -1; }));
+});
+
+test('night report groups multiple dispatched missions in one section', function () {
+  var lines = NightEventSystem.formatMissionProgress([
+    { name: '清理废弃农场', dailyLog: ['消耗1份任务口粮。'], completed: false, remainingDays: 2 },
+    { name: '搜寻失踪人员', dailyLog: ['战斗结果：narrow_victory。'], completed: true, remainingDays: 0 }
+  ]);
+  var headings = lines.filter(function (line) { return line.indexOf('【派遣任务进展') === 0; });
+
+  assert.strictEqual(headings.length, 1);
+  assert.strictEqual(lines.some(function (line) { return line.indexOf('【任务途中') === 0; }), false);
+  assert.ok(lines.indexOf('〔1〕清理废弃农场') !== -1);
+  assert.ok(lines.indexOf('〔2〕搜寻失踪人员') !== -1);
+  assert.ok(lines.some(function (line) { return line.indexOf('险胜') !== -1; }));
+});
+
+test('night report marks expedition contacts that need a player decision', function () {
+  var lines = NightEventSystem.formatMissionProgress([
+    { name: '探索废弃超市', dailyLog: ['远程联络：发现敌对营地。'], completed: false, awaitingDecision: true, remainingDays: 1 }
+  ]);
+
+  assert.ok(lines.some(function (line) { return line.indexOf('等待营地的远程决策') !== -1; }));
 });
 
 test('mission gem rewards credit currency instead of material inventory', function () {
@@ -409,7 +899,287 @@ test('mission dispatch consumes selected supplies and advances by day', function
   assert.strictEqual(state.inventory.medkit, medkitBefore - 2);
   assert.deepStrictEqual(state.activeMissions[0].supplies, { food: 3, medkit: 2 });
   assert.strictEqual(state.activeMissions.length, 1);
-  assert.strictEqual(MissionSystem.advanceMissionDay(state, state.activeMissions[0]).completed, true);
+  var progress = withRandom(0.9, function () {
+    return MissionSystem.advanceMissionDay(state, state.activeMissions[0]);
+  });
+  assert.strictEqual(progress.completed, false);
+  assert.strictEqual(progress.awaitingDecision, true);
+  assert.strictEqual(state.pendingMissionInteractions.length, 1);
+  assert.ok(progress.dailyLog.some(function (line) { return line.indexOf('途中纪事：') === 0; }));
+  assert.ok(progress.dailyLog.some(function (line) { return line.indexOf('：“') !== -1; }));
+  assert.ok(progress.dailyLog.every(function (line) { return line.indexOf('队员：“') === -1; }));
+
+  var interaction = state.pendingMissionInteractions[0];
+  var safeChoice = interaction.choices[interaction.choices.length - 1];
+  var decision = MissionInteractionSystem.resolveChoice(state, interaction.id, safeChoice.id);
+  assert.strictEqual(decision.success, true);
+  assert.strictEqual(state.pendingMissionInteractions.length, 0);
+  var completion = withRandom(0.9, function () {
+    return MissionSystem.resumeAfterInteraction(state, interaction.activeMissionId);
+  });
+  assert.strictEqual(completion.completed, true);
+  assert.strictEqual(state.pendingMissionReports.length, 1);
+});
+
+test('solo mission stories only use the dispatched survivor as speaker', function () {
+  var state = freshState();
+  var courier = MemberSystem.createMember('char_025');
+  courier.status = 'mission';
+  state.members.push(courier);
+  var active = {
+    missionId: 'collect_farm', offerId: 'collect_farm_day_1',
+    mission: MissionSystem.getMissionById('collect_farm'),
+    memberIds: [courier.id], supplies: { food: 2, medkit: 0 },
+    initialSupplies: { food: 2, medkit: 0 }, conditions: {}, eventLog: [],
+    interactionsUsed: [], interactionRewards: {}, remainingDays: 1, daysElapsed: 1
+  };
+  state.activeMissions.push(active);
+
+  var story = MissionInteractionSystem.buildDailyStory(state, active);
+  assert.strictEqual(story.length, 2);
+  assert.ok(story[1].indexOf('外卖小哥：“') === 0);
+  assert.ok(story.every(function (line) { return line.indexOf('队员：“') === -1; }));
+
+  var interaction = MissionInteractionSystem.queueInteraction(state, active, 'abandoned_clinic');
+  assert.ok(interaction.dialogue.indexOf('外卖小哥：“') === 0);
+  assert.strictEqual(MissionSystem.localizeLogText('队员：“收到，我继续前进。”', ['外卖小哥']), '外卖小哥：“收到，我继续前进。”');
+});
+
+test('mission interactions contain substantial narrative context', function () {
+  var storyTypes = Object.keys(MissionInteractions.travelStories);
+  for (var i = 0; i < storyTypes.length; i++) {
+    var stories = MissionInteractions.travelStories[storyTypes[i]];
+    for (var j = 0; j < stories.length; j++) {
+      assert.ok(stories[j].narrative.length >= 70, storyTypes[i] + ' story is too short');
+      assert.ok(stories[j].dialogue.length >= 2, storyTypes[i] + ' story needs character dialogue');
+    }
+  }
+  for (var e = 0; e < MissionInteractions.events.length; e++) {
+    assert.ok(MissionInteractions.events[e].narrative.length >= 85, MissionInteractions.events[e].id + ' event is too short');
+    assert.ok(MissionInteractions.events[e].dialogue.length >= 50, MissionInteractions.events[e].id + ' dialogue is too short');
+  }
+});
+
+test('rescuing stranded survivors requires real expedition food', function () {
+  var state = freshState();
+  state.gems = 0;
+  var courier = MemberSystem.createMember('char_025');
+  courier.status = 'mission';
+  state.members.push(courier);
+  var active = {
+    missionId: 'collect_farm', offerId: 'collect_farm_day_1',
+    mission: MissionSystem.getMissionById('collect_farm'),
+    memberIds: [courier.id], supplies: { food: 0, medkit: 0 },
+    initialSupplies: { food: 1, medkit: 0 }, conditions: {}, eventLog: [],
+    interactionsUsed: [], interactionRewards: {}, remainingDays: 1
+  };
+  state.activeMissions.push(active);
+  var interaction = MissionInteractionSystem.queueInteraction(state, active, 'stranded_family');
+  interaction.contentVersion = 0;
+  interaction.narrative = '旧版求救描述';
+  interaction.dialogue = '队员：“旧版联络。”';
+  interaction.logLines = ['远程联络：旧版求救描述', interaction.dialogue, '队伍正在等待营地决定。'];
+  active.eventLog = interaction.logLines.slice();
+  MissionInteractionSystem.getPending(state);
+  assert.strictEqual(interaction.contentVersion, 3);
+  assert.ok(interaction.narrative.length >= 85);
+  assert.ok(interaction.dialogue.indexOf('只剩0份') !== -1);
+  assert.ok(active.eventLog[0].indexOf('旧版求救描述') === -1);
+  var helpChoice = interaction.choices[0];
+  delete helpChoice.requirements;
+
+  var availability = MissionInteractionSystem.getChoiceAvailability(state, interaction, helpChoice);
+  assert.strictEqual(availability.available, false);
+  assert.ok(availability.reason.indexOf('任务口粮 0/1') !== -1);
+  var blocked = MissionInteractionSystem.resolveChoice(state, interaction.id, 'help');
+  assert.strictEqual(blocked.success, false);
+  assert.strictEqual(blocked.blocked, true);
+  assert.strictEqual(state.gems, 0);
+  assert.strictEqual(state.pendingMissionInteractions.length, 1);
+  assert.strictEqual(active.awaitingInteractionId, interaction.id);
+
+  active.supplies.food = 1;
+  assert.strictEqual(MissionInteractionSystem.getChoiceAvailability(state, interaction, helpChoice).available, true);
+  var resolved = withRandom(0, function () {
+    return MissionInteractionSystem.resolveChoice(state, interaction.id, 'help');
+  });
+  assert.strictEqual(resolved.success, true);
+  assert.strictEqual(active.supplies.food, 0);
+  assert.ok(resolved.rewards.gems >= 2);
+});
+
+test('hostile outpost interaction can grant bonus diamonds and write the decision story', function () {
+  var state = freshState();
+  state.gems = 0;
+  var first = MemberSystem.createMember('char_003');
+  var second = MemberSystem.createMember('char_004');
+  first.status = 'mission';
+  second.status = 'mission';
+  state.members.push(first, second);
+  var active = {
+    missionId: 'explore_market', offerId: 'explore_market_day_1',
+    mission: MissionSystem.getMissionById('explore_market'),
+    memberIds: [first.id, second.id], supplies: { food: 2, medkit: 1 },
+    initialSupplies: { food: 2, medkit: 1 }, conditions: {}, eventLog: [],
+    interactionsUsed: [], interactionRewards: {}, remainingDays: 1
+  };
+  state.activeMissions.push(active);
+  var interaction = withRandom(0, function () {
+    return MissionInteractionSystem.queueInteraction(state, active, 'hostile_outpost');
+  });
+  var result = withRandom(0, function () {
+    return MissionInteractionSystem.resolveChoice(state, interaction.id, 'assault');
+  });
+
+  assert.strictEqual(result.success, true);
+  assert.ok(result.rewards.gems >= 2);
+  assert.strictEqual(state.gems, result.rewards.gems);
+  assert.strictEqual(active.interactionRewards.gems, result.rewards.gems);
+  assert.ok(active.eventLog.some(function (line) { return line.indexOf('营地抉择：歼灭武装人员') === 0; }));
+  assert.ok(active.eventLog.some(function (line) { return line.indexOf('途中收获：') === 0; }));
+});
+
+test('mission event library provides linked three-choice nodes for every mission', function () {
+  assert.ok(MissionInteractions.events.length >= 36);
+  var missions = require('../js/data/missions');
+  for (var i = 0; i < missions.length; i++) {
+    var rootId = 'root_' + missions[i].id;
+    var root = MissionInteractions.events.filter(function (event) { return event.id === rootId; })[0];
+    assert.ok(root, 'missing mission root: ' + rootId);
+    assert.strictEqual(root.root, true);
+    assert.strictEqual(root.stage, 1);
+    assert.strictEqual(root.choices.length, 3);
+    assert.ok(root.locationTags.length > 0 && root.peopleTags.length > 0 && root.contentTags.length > 0);
+    for (var c = 0; c < root.choices.length; c++) assert.ok(root.choices[c].nextEvents.length > 0);
+  }
+  for (var e = 0; e < MissionInteractions.events.length; e++) {
+    assert.ok(MissionInteractions.events[e].choices.length >= 3, MissionInteractions.events[e].id + ' needs choices');
+  }
+});
+
+test('mission event chain matches context and follows the selected branch once per day', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  member.status = 'mission';
+  state.members.push(member);
+  var mission = MissionSystem.getMissionById('collect_farm');
+  var active = {
+    missionId: mission.id, offerId: mission.id + '_day_1', mission: mission,
+    memberIds: [member.id], supplies: { food: 4, medkit: 1 }, initialSupplies: { food: 4, medkit: 1 },
+    conditions: {}, eventLog: [], interactionsUsed: [], interactionRewards: {},
+    remainingDays: 4, daysElapsed: 1
+  };
+  state.activeMissions.push(active);
+
+  var root = withRandom(0, function () { return MissionInteractionSystem.queueInteraction(state, active); });
+  assert.strictEqual(root.templateId, 'root_collect_farm');
+  assert.strictEqual(root.choices.length, 3);
+  assert.strictEqual(MissionInteractionSystem.queueInteraction(state, active), null);
+  var nextCandidates = root.choices[2].nextEvents.slice();
+  assert.strictEqual(MissionInteractionSystem.resolveChoice(state, root.id, 'chance').success, true);
+  assert.deepStrictEqual(active.eventChain.nextEventIds, nextCandidates);
+
+  active.daysElapsed = 2;
+  var followUp = withRandom(0, function () { return MissionInteractionSystem.queueInteraction(state, active); });
+  assert.ok(nextCandidates.indexOf(followUp.templateId) !== -1);
+  assert.strictEqual(followUp.parentEventId, root.templateId);
+  assert.strictEqual(followUp.stage, 2);
+});
+
+test('final mission choice returns members and queues the report immediately', function () {
+  var state = freshState();
+  state.day = 6;
+  var member = MemberSystem.createMember('char_001');
+  member.status = 'mission';
+  state.members.push(member);
+  var mission = MissionSystem.getMissionById('search_easy');
+  var active = {
+    missionId: mission.id, offerId: mission.id + '_day_6', mission: mission,
+    memberIds: [member.id], supplies: { food: 1, medkit: 0 }, initialSupplies: { food: 1, medkit: 0 },
+    conditions: {}, eventLog: [], interactionsUsed: [], interactionRewards: {},
+    remainingDays: 0, daysElapsed: 1
+  };
+  state.activeMissions.push(active);
+  var interaction = withRandom(0, function () { return MissionInteractionSystem.queueInteraction(state, active); });
+  var decision = MissionInteractionSystem.resolveChoice(state, interaction.id, 'careful');
+  assert.strictEqual(decision.shouldComplete, true);
+
+  var completion = withRandom(0.9, function () {
+    return MissionSystem.resumeAfterInteraction(state, interaction.activeMissionId);
+  });
+  assert.strictEqual(completion.completed, true);
+  assert.strictEqual(state.activeMissions.length, 0);
+  assert.notStrictEqual(member.status, 'mission');
+  assert.strictEqual(state.pendingMissionReports.length, 1);
+  assert.strictEqual(state.pendingMissionReports[0].returnDay, state.day);
+});
+
+test('four-day expedition follows one connected event node per day', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_004');
+  member.status = 'mission';
+  state.members.push(member);
+  var mission = MissionSystem.getMissionById('explore_base');
+  var active = {
+    missionId: mission.id, offerId: mission.id + '_day_1', mission: mission,
+    memberIds: [member.id], supplies: { food: 8, medkit: 2 }, initialSupplies: { food: 8, medkit: 2 },
+    conditions: {}, eventLog: [], interactionsUsed: [], interactionRewards: {},
+    remainingDays: 4, daysElapsed: 0, lastInteractionElapsedDay: 0
+  };
+  state.activeMissions.push(active);
+
+  var previous = null;
+  for (var day = 1; day <= 4; day++) {
+    active.daysElapsed = day;
+    var interaction = withRandom(0, function () {
+      return MissionInteractionSystem.queueInteraction(state, active);
+    });
+    assert.ok(interaction);
+    assert.strictEqual(interaction.stage, day);
+    assert.strictEqual(MissionInteractionSystem.queueInteraction(state, active), null);
+    if (previous) assert.ok(previous.nextEvents.indexOf(interaction.templateId) !== -1);
+    var choice = interaction.choices[day % interaction.choices.length];
+    previous = { nextEvents: choice.nextEvents.slice() };
+    assert.strictEqual(MissionInteractionSystem.resolveChoice(state, interaction.id, choice.id).success, true);
+    assert.strictEqual(active.eventChain.history.length, day);
+  }
+  assert.strictEqual(active.interactionsUsed.length, 4);
+  assert.deepStrictEqual(active.eventChain.nextEventIds, []);
+});
+
+test('completed mission queues a return report and brings unused supplies home', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  member.status = 'mission';
+  state.members.push(member);
+  state.inventory.food = 5;
+  state.inventory.medkit = 0;
+  var active = {
+    missionId: 'search_easy',
+    offerId: 'search_easy_day_1',
+    mission: MissionSystem.getMissionById('search_easy'),
+    memberIds: [member.id],
+    initialSupplies: { food: 3, medkit: 2 },
+    supplies: { food: 1, medkit: 1 },
+    conditions: { hungerDays: 0, hungerPenalty: 0 },
+    eventLog: ['队伍绕开倒塌路段，安全抵达目标区域。']
+  };
+  state.activeMissions.push(active);
+  var foodBefore = state.inventory.food;
+
+  var result = withRandom(0.9, function () {
+    return MissionSystem.resolveMission(state, active);
+  });
+  var report = state.pendingMissionReports[0];
+
+  assert.strictEqual(state.activeMissions.length, 0);
+  assert.strictEqual(state.pendingMissionReports.length, 1);
+  assert.deepStrictEqual(report.suppliesConsumed, { food: 2, medkit: 1 });
+  assert.deepStrictEqual(report.suppliesReturned, { food: 1, medkit: 1 });
+  assert.strictEqual(state.inventory.food, foodBefore + result.rewards.food + 1);
+  assert.strictEqual(state.inventory.medkit, 1);
+  assert.ok(report.events.some(function (line) { return line.indexOf('倒塌路段') !== -1; }));
+  assert.strictEqual(report.memberConditions[0].injuryLabel, '无伤');
 });
 
 test('mission hunger consumes stamina and reduces final combat power', function () {
@@ -489,6 +1259,99 @@ test('inventory aggregates stored and equipped item quantities', function () {
   assert.ok(InventorySystem.getMaterialEntries(state).some(function (item) { return item.key === 'food'; }));
 });
 
+test('team equipment editor filters, replaces and unequips gear', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  var knife = { id: 'test_knife', instanceId: 'knife_1', name: '测试短刀', type: 'weapon', bonus: { atk: 5 } };
+  var bow = { id: 'test_bow', instanceId: 'bow_1', name: '测试长弓', type: 'weapon', bonus: { atk: 8 } };
+  var vest = { id: 'arm_test_vest', instanceId: 'vest_1', name: '测试护甲', type: 'armor', bonus: { def: 6 } };
+  state.members.push(member);
+  state.equipmentBag = [knife, bow, vest];
+
+  assert.deepStrictEqual(InventorySystem.getAvailableEquipment(state, 'weapon'), [knife, bow]);
+  assert.deepStrictEqual(InventorySystem.getAvailableEquipment(state, 'armor'), [vest]);
+  assert.strictEqual(InventorySystem.equipMember(state, member.id, knife.instanceId, 'weapon').success, true);
+  assert.strictEqual(member.equipment.weapon, knife);
+  assert.strictEqual(state.equipmentBag.indexOf(knife), -1);
+
+  var replaced = InventorySystem.equipMember(state, member.id, bow.instanceId, 'weapon');
+  assert.strictEqual(replaced.success, true);
+  assert.strictEqual(replaced.previous, knife);
+  assert.strictEqual(member.equipment.weapon, bow);
+  assert.ok(state.equipmentBag.indexOf(knife) !== -1);
+
+  var unequipped = InventorySystem.unequipMember(state, member.id, 'weapon');
+  assert.strictEqual(unequipped.success, true);
+  assert.strictEqual(member.equipment.weapon, null);
+  assert.ok(state.equipmentBag.indexOf(bow) !== -1);
+});
+
+test('equipment options keep equipped gear visible with its owner', function () {
+  var state = freshState();
+  var first = MemberSystem.createMember('char_001');
+  var second = MemberSystem.createMember('char_002');
+  var knife = { id: 'test_owned_knife', instanceId: 'owned_knife_1', name: '佩戴中的短刀', type: 'weapon', bonus: { atk: 5 } };
+  var bow = { id: 'test_stored_bow', instanceId: 'stored_bow_1', name: '仓库长弓', type: 'weapon', bonus: { atk: 8 } };
+  first.equipment.weapon = knife;
+  state.members.push(first, second);
+  state.equipmentBag = [bow];
+
+  var options = InventorySystem.getEquipmentOptions(state, 'weapon');
+  assert.strictEqual(options.length, 2);
+  assert.strictEqual(options[0].location, 'storage');
+  assert.strictEqual(options[1].location, 'equipped');
+  assert.strictEqual(options[1].owner, first.name);
+  assert.strictEqual(options[1].ownerId, first.id);
+});
+
+test('equipped gear can transfer between members while replaced gear returns to storage', function () {
+  var state = freshState();
+  var source = MemberSystem.createMember('char_001');
+  var target = MemberSystem.createMember('char_002');
+  var sourceWeapon = { id: 'test_source_weapon', instanceId: 'source_weapon_1', name: '来源武器', type: 'weapon', bonus: { atk: 9 } };
+  var targetWeapon = { id: 'test_target_weapon', instanceId: 'target_weapon_1', name: '原有武器', type: 'weapon', bonus: { atk: 4 } };
+  source.equipment.weapon = sourceWeapon;
+  target.equipment.weapon = targetWeapon;
+  state.members.push(source, target);
+
+  var result = InventorySystem.equipMember(state, target.id, sourceWeapon.instanceId, 'weapon', source.id);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.sourceMember, source);
+  assert.strictEqual(source.equipment.weapon, null);
+  assert.strictEqual(target.equipment.weapon, sourceWeapon);
+  assert.ok(state.equipmentBag.indexOf(targetWeapon) !== -1);
+});
+
+test('mission members cannot change equipment', function () {
+  var state = freshState();
+  var member = MemberSystem.createMember('char_001');
+  var weapon = { id: 'test_weapon', instanceId: 'weapon_1', name: '测试武器', type: 'weapon', bonus: { atk: 5 } };
+  state.members.push(member);
+  state.equipmentBag = [weapon];
+  member.status = 'mission';
+
+  assert.strictEqual(InventorySystem.equipMember(state, member.id, weapon.instanceId, 'weapon').success, false);
+  assert.strictEqual(member.equipment.weapon, null);
+  assert.strictEqual(state.equipmentBag.length, 1);
+});
+
+test('mission member equipment stays visible but cannot be transferred', function () {
+  var state = freshState();
+  var source = MemberSystem.createMember('char_001');
+  var target = MemberSystem.createMember('char_002');
+  var weapon = { id: 'test_locked_weapon', instanceId: 'locked_weapon_1', name: '任务武器', type: 'weapon', bonus: { atk: 5 } };
+  source.equipment.weapon = weapon;
+  source.status = 'mission';
+  state.members.push(source, target);
+
+  var option = InventorySystem.getEquipmentOptions(state, 'weapon')[0];
+  assert.strictEqual(option.owner, source.name);
+  assert.strictEqual(option.locked, true);
+  assert.strictEqual(InventorySystem.equipMember(state, target.id, weapon.instanceId, 'weapon', source.id).success, false);
+  assert.strictEqual(source.equipment.weapon, weapon);
+  assert.strictEqual(target.equipment.weapon, null);
+});
+
 test('inventory hides every zero-stock material entry', function () {
   var state = freshState();
   var inventoryKeys = Object.keys(state.inventory);
@@ -513,6 +1376,11 @@ test('legacy save receives new fields without losing progress', function () {
   assert.strictEqual(migrated.buildings.dormitory.level, 2);
   assert.ok(Array.isArray(migrated.unlockedBlueprints));
   assert.ok(Array.isArray(migrated.dailyMissions));
+  assert.ok(Array.isArray(migrated.pendingMissionReports));
+  assert.ok(Array.isArray(migrated.pendingMissionInteractions));
+  assert.strictEqual(migrated.inventory.herb, 0);
+  assert.strictEqual(migrated.inventory.bandage, 0);
+  assert.strictEqual(migrated.inventory.herbalMedicine, 0);
 });
 
 test('legacy survivor profile migrates without losing equipment or status', function () {

@@ -2,7 +2,6 @@ var Renderer = require('../core/renderer');
 var Input = require('../core/input');
 var GameLoop = require('../core/game-loop');
 var UI = require('../ui/ui-manager');
-
 var StorySystem = require('../systems/story');
 
 var COLORS = Renderer.COLORS;
@@ -87,9 +86,15 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Renderer.drawRoundRect(btnX, btnY, btnW, btnH, 5, COLORS.militaryGreen, COLORS.amber);
-    var buttonText = StorySystem.isGameComplete(state)
-      ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
-      : '进入第' + state.day + '天';
+    var interactionCount = state.pendingMissionInteractions && state.pendingMissionInteractions.length || 0;
+    var reportCount = state.pendingMissionReports && state.pendingMissionReports.length || 0;
+    var buttonText = interactionCount > 0
+      ? '处理' + interactionCount + '条远征联络'
+      : reportCount > 0
+      ? '查看' + reportCount + '份返营报告'
+      : (StorySystem.isGameComplete(state)
+        ? '完成' + StorySystem.getSurvivalTargetDay() + '天生存目标'
+        : '进入第' + state.day + '天');
     Renderer.drawText(buttonText, btnX + btnW / 2, btnY + btnH / 2, {
       fontSize: 25, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
     });
@@ -102,13 +107,8 @@ function create(gameState, nightResult) {
     var btnH = 72;
 
     Input.addTouchRegion('night_continue', btnX, btnY, btnW, btnH, function () {
-      if (StorySystem.isGameComplete(state)) {
-        var VictoryScene = require('./victory-scene');
-        GameLoop.replaceScene(VictoryScene.create(state));
-      } else {
-        var CampScene = require('./camp-scene');
-        GameLoop.replaceScene(CampScene.create(state));
-      }
+      var DayStart = require('./day-start');
+      GameLoop.replaceScene(DayStart.create(state));
     });
   }
 

@@ -12,34 +12,68 @@ var TextBox = {
     var onComplete = opts.onComplete || null;
 
     var lines = [];
+    var lineSources = [];
     var currentLine = 0;
     var currentChar = 0;
     var charTimer = 0;
     var complete = false;
     var visible = false;
     var tapId = 'textbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    var scrollOffset = 0;
+    var dragStartY = 0;
+    var dragStartOffset = 0;
+    var tapStartedComplete = false;
 
     var lineHeight = 31;
     var padding = 24;
     var fontSize = 20;
 
-    Input.addTouchRegion(tapId, x, y, w, h, function() {
+    function getViewportHeight() {
+      return Math.max(lineHeight, h - padding * 2 - 44);
+    }
+
+    function getMaxScroll() {
+      return Math.max(0, lines.length * lineHeight - getViewportHeight());
+    }
+
+    function clampScroll(value) {
+      return Math.max(0, Math.min(getMaxScroll(), value));
+    }
+
+    Input.addDragRegion(tapId, x, y, w, h, function(posX, posY, phase) {
       if (!visible) return;
-      if (complete) {
-        if (onComplete) onComplete();
-      } else {
-        tb.skip();
+      if (phase === 'start') {
+        tapStartedComplete = complete;
+        if (!complete) tb.skip();
+        dragStartY = posY;
+        dragStartOffset = scrollOffset;
+      } else if (phase === 'move') {
+        scrollOffset = clampScroll(dragStartOffset + dragStartY - posY);
+      } else if (phase === 'end') {
+        scrollOffset = clampScroll(dragStartOffset + dragStartY - posY);
+        if (Math.abs(posY - dragStartY) <= 10 && tapStartedComplete && onComplete) onComplete();
       }
     });
 
     var tb = {
       setText: function(newLines) {
-        lines = newLines || [];
+        lines = [];
+        lineSources = [];
+        var sourceLines = newLines || [];
+        var maxWidth = w - padding * 2;
+        for (var i = 0; i < sourceLines.length; i++) {
+          var wrapped = Renderer.wrapText(sourceLines[i], maxWidth, { fontSize: fontSize });
+          for (var j = 0; j < wrapped.length; j++) {
+            lines.push(wrapped[j]);
+            lineSources.push(i);
+          }
+        }
         currentLine = 0;
         currentChar = 0;
         charTimer = 0;
         complete = false;
         visible = true;
+        scrollOffset = 0;
       },
 
       update: function(dt) {
@@ -61,6 +95,7 @@ var TextBox = {
             currentChar = lines[currentLine].length;
             complete = true;
           }
+          scrollOffset = clampScroll((currentLine + 1) * lineHeight - getViewportHeight());
         }
       },
 
@@ -72,11 +107,15 @@ var TextBox = {
 
         var textX = x + padding;
         var textY = y + padding + fontSize;
-        var maxWidth = w - padding * 2;
-
         var endLine = complete ? lines.length - 1 : currentLine;
-        var maxVisibleLines = Math.max(1, Math.floor((h - padding * 2 - 44) / lineHeight));
-        var startLine = Math.max(0, endLine - maxVisibleLines + 1);
+        var viewportHeight = getViewportHeight();
+        var startLine = Math.floor(scrollOffset / lineHeight);
+        var lineOffset = scrollOffset % lineHeight;
+        var ctx = Renderer.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(Renderer.s(textX), Renderer.s(y + padding), Renderer.s(w - padding * 2), Renderer.s(viewportHeight));
+        ctx.clip();
         for (var i = startLine; i <= endLine && i < lines.length; i++) {
           var displayText;
           if (i < currentLine || complete) {
@@ -85,14 +124,13 @@ var TextBox = {
             displayText = lines[i].substring(0, currentChar);
           }
 
-          var textColor = (i % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
+          var textColor = ((lineSources[i] || 0) % 2 === 0) ? Renderer.COLORS.grayLight : Renderer.COLORS.amber;
 
-          Renderer.drawText(displayText, textX, textY + (i - startLine) * lineHeight, {
+          Renderer.drawText(displayText, textX, textY - lineOffset + (i - startLine) * lineHeight, {
             fontSize: fontSize,
             color: textColor,
             align: 'left',
-            baseline: 'alphabetic',
-            maxWidth: maxWidth
+            baseline: 'alphabetic'
           });
         }
 
@@ -101,14 +139,17 @@ var TextBox = {
           if (blinkOn) {
             var cursorLine = currentLine;
             var partialText = lines[cursorLine].substring(0, currentChar);
-            Renderer.drawText('▌', textX + partialText.length * fontSize * 0.55, textY + (cursorLine - startLine) * lineHeight, {
+            Renderer.drawText('▌', textX + Renderer.measureText(partialText, { fontSize: fontSize }), textY - lineOffset + (cursorLine - startLine) * lineHeight, {
               fontSize: fontSize,
               color: Renderer.COLORS.amber,
               align: 'left',
               baseline: 'alphabetic'
             });
           }
-        } else {
+        }
+        ctx.restore();
+
+        if (complete) {
           var tapHint = (Date.now() % 1200) < 800;
           if (tapHint) {
             Renderer.drawText('▼ 点击继续', x + w - padding, y + h - 12, {
@@ -119,6 +160,13 @@ var TextBox = {
             });
           }
         }
+        var maxScroll = getMaxScroll();
+        if (maxScroll > 0) {
+          var trackHeight = viewportHeight;
+          var thumbHeight = Math.max(58, trackHeight * viewportHeight / (lines.length * lineHeight));
+          var thumbY = y + padding + scrollOffset / maxScroll * (trackHeight - thumbHeight);
+          Renderer.drawRoundRect(x + w - 10, thumbY, 4, thumbHeight, 2, Renderer.COLORS.amber, null);
+        }
       },
 
       skip: function() {
@@ -126,6 +174,7 @@ var TextBox = {
         currentLine = lines.length - 1;
         currentChar = lines[currentLine].length;
         complete = true;
+        scrollOffset = 0;
       },
 
       isComplete: function() {

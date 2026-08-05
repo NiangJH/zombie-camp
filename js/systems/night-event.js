@@ -14,6 +14,46 @@ function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+function getThreatChances(day) {
+  day = Math.max(1, day || 1);
+  var dayStage = Math.min(5, Math.floor((day - 1) / 10));
+  var horde = Math.min(0.30, 0.06 + day * 0.004 + dayStage * 0.03);
+  var raider = day < 4 ? 0 : Math.min(0.22, 0.06 + (day - 4) * 0.003 + dayStage * 0.02);
+  var zombie = Math.max(0.20, 0.34 - dayStage * 0.025);
+  var calm = Math.max(0.05, 1 - horde - raider - zombie);
+  return { calm: calm, zombie: zombie, horde: horde, raider: raider };
+}
+
+function selectNightThreat(state) {
+  var chances = getThreatChances(state.day || 1);
+  var roll = Math.random();
+  if (roll < chances.horde) return { type: 'zombie', isHorde: true, chances: chances };
+  if (roll < chances.horde + chances.raider) return { type: 'raider', isHorde: false, chances: chances };
+  if (roll < chances.horde + chances.raider + chances.zombie) {
+    return { type: 'zombie', isHorde: false, chances: chances };
+  }
+  return { type: 'calm', isHorde: false, chances: chances };
+}
+
+function formatMissionProgress(entries) {
+  if (!entries || entries.length === 0) return [];
+  var lines = ['', '【派遣任务进展 · ' + entries.length + '项】'];
+  for (var i = 0; i < entries.length; i++) {
+    if (i > 0) lines.push('');
+    lines.push('〔' + (i + 1) + '〕' + entries[i].name);
+    var dailyLog = entries[i].dailyLog || [];
+    for (var j = 0; j < dailyLog.length; j++) lines.push('· ' + MissionSystem.localizeLogText(dailyLog[j]));
+    if (entries[i].completed) {
+      lines.push('状态：小队已返营，详细物资、事件与伤情将在日出后汇报。');
+    } else if (entries[i].awaitingDecision) {
+      lines.push('状态：远征队正在等待营地的远程决策。');
+    } else {
+      lines.push('状态：任务进行中 · 剩余' + entries[i].remainingDays + '天。');
+    }
+  }
+  return lines;
+}
+
 var NightEventSystem = {
   processNight: function (state) {
     var log = [];
@@ -23,25 +63,55 @@ var NightEventSystem = {
 
     log.push('【第' + day + '天 夜间报告】');
 
-    // 1. Zombie attack
-    var isHorde = day % 7 === 0;
-    var isSuperHorde = state.endlessMode && day % 10 === 0;
-    var attackPower = CombatSystem.getZombieAttackPower(day, isHorde);
-    if (isSuperHorde) {
-      attackPower = Math.floor(attackPower * 5);
-      log.push('⚠️ 超级尸潮来袭！！！');
-    }
+    // 1. Night threat
+    var threat = selectNightThreat(state);
     var defenseTotal = DefenseSystem.getDefenseTotal(state);
-    var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower);
-
-    for (var i = 0; i < defenseResult.log.length; i++) {
-      log.push(defenseResult.log[i]);
+    var defenseContext = { defenseSurvived: true, defenseOutcome: 'secure', noThreat: threat.type === 'calm' };
+    if (threat.type === 'calm') {
+      log.push('【夜间动向：无外部威胁】哨兵没有发现接近营地的敌人。');
+      events.push({ type: 'night_threat', threat: 'calm' });
+    } else if (threat.type === 'raider') {
+      var raiderPower = CombatSystem.getRaiderAttackPower(day);
+      var raidResult = CombatSystem.generateRaiderDefense(state, defenseTotal, raiderPower);
+      for (var rl = 0; rl < raidResult.log.length; rl++) log.push(raidResult.log[rl]);
+      this._applyDamages(state, raidResult.damages);
+      this._applyRaidLoot(state, raidResult.loot, day);
+      defenseContext.defenseSurvived = raidResult.survived;
+      defenseContext.defenseOutcome = raidResult.outcome;
+      events.push({
+        type: 'raider_defense',
+        survived: raidResult.survived,
+        outcome: raidResult.outcome,
+        pressure: raidResult.pressure,
+        breachChance: raidResult.breachChance,
+        loot: raidResult.loot
+      });
+    } else {
+      var isSuperHorde = state.endlessMode && threat.isHorde && day >= 50 && Math.random() < 0.15;
+      var attackPower = CombatSystem.getZombieAttackPower(day, threat.isHorde);
+      if (isSuperHorde) {
+        attackPower = Math.floor(attackPower * 5);
+        log.push('【超级尸潮】远超常规规模的尸群正在接近！');
+      }
+      var defenseResult = CombatSystem.generateNightDefense(state, defenseTotal, attackPower, {
+        isHorde: threat.isHorde
+      });
+      for (var dl = 0; dl < defenseResult.log.length; dl++) log.push(defenseResult.log[dl]);
+      this._applyDamages(state, defenseResult.damages);
+      defenseContext.defenseSurvived = defenseResult.survived;
+      defenseContext.defenseOutcome = defenseResult.outcome;
+      events.push({
+        type: 'defense',
+        threat: threat.isHorde ? 'horde' : 'zombie',
+        survived: defenseResult.survived,
+        outcome: defenseResult.outcome,
+        pressure: defenseResult.pressure,
+        breachChance: defenseResult.breachChance
+      });
     }
-    this._applyDamages(state, defenseResult.damages);
-    events.push({ type: 'defense', survived: defenseResult.survived });
 
     // 2. Random night event
-    var nightEvent = this.pickRandomEvent();
+    var nightEvent = this.pickRandomEvent(defenseContext);
     if (nightEvent) {
       var eventMsg = nightEvent.effect(state);
       if (eventMsg) {
@@ -113,28 +183,30 @@ var NightEventSystem = {
 
     // 8. Resolve active missions
     var activeMissions = MissionSystem.getActiveMissions(state).slice();
+    var missionProgressEntries = [];
     for (var i = 0; i < activeMissions.length; i++) {
       var activeMission = activeMissions[i];
       var missionName = activeMission.mission && activeMission.mission.name || activeMission.missionId || '未知任务';
       var progress = MissionSystem.advanceMissionDay(state, activeMission);
-      log.push('【任务途中: ' + missionName + '】');
       var dailyMissionLog = progress.dailyLog || [];
-      for (var dl = 0; dl < dailyMissionLog.length; dl++) log.push(dailyMissionLog[dl]);
+      missionProgressEntries.push({
+        name: missionName,
+        dailyLog: dailyMissionLog,
+        completed: progress.completed,
+        awaitingDecision: progress.awaitingDecision,
+        remainingDays: progress.remainingDays || 0
+      });
       if (!progress.completed) {
-        log.push('任务继续进行，剩余' + progress.remainingDays + '天。');
         events.push({ type: 'mission_progress', id: activeMission.missionId, remainingDays: progress.remainingDays });
         continue;
       }
       var missionResult = progress.result;
       if (missionResult && missionResult.log) {
-        log.push('');
-        log.push('【任务完成: ' + missionName + '】');
-        for (var j = 0; j < missionResult.log.length; j++) {
-          log.push(missionResult.log[j]);
-        }
         events.push({ type: 'mission', id: activeMission.missionId, result: missionResult });
       }
     }
+    var missionProgressLog = formatMissionProgress(missionProgressEntries);
+    for (var mpl = 0; mpl < missionProgressLog.length; mpl++) log.push(missionProgressLog[mpl]);
 
     // 9. Increment day
     state.day = day + 1;
@@ -152,20 +224,55 @@ var NightEventSystem = {
     return { log: log, events: events, nightDay: day };
   },
 
-  pickRandomEvent: function () {
-    var totalWeight = 0;
+  pickRandomEvent: function (context) {
+    var availableEvents = [];
+    context = context || {};
     for (var i = 0; i < Events.length; i++) {
-      totalWeight += Events[i].weight;
+      var isCalmNight = context.noThreat === true && context.defenseOutcome === 'secure';
+      if (Events[i].requiresCalmNight && !isCalmNight) continue;
+      availableEvents.push(Events[i]);
+    }
+
+    if (availableEvents.length === 0) return null;
+    var totalWeight = 0;
+    for (var i = 0; i < availableEvents.length; i++) {
+      totalWeight += availableEvents[i].weight;
     }
     var roll = Math.random() * totalWeight;
     var cumulative = 0;
-    for (var i = 0; i < Events.length; i++) {
-      cumulative += Events[i].weight;
+    for (var i = 0; i < availableEvents.length; i++) {
+      cumulative += availableEvents[i].weight;
       if (roll < cumulative) {
-        return Events[i];
+        return availableEvents[i];
       }
     }
-    return Events[Events.length - 1];
+    return availableEvents[availableEvents.length - 1];
+  },
+
+  formatMissionProgress: function (entries) {
+    return formatMissionProgress(entries);
+  },
+
+  getThreatChances: function (day) {
+    return getThreatChances(day);
+  },
+
+  selectNightThreat: function (state) {
+    return selectNightThreat(state);
+  },
+
+  _applyRaidLoot: function (state, loot, day) {
+    if (!loot) return;
+    var materials = loot.materials || {};
+    var keys = Object.keys(materials);
+    for (var i = 0; i < keys.length; i++) {
+      if (materials[keys[i]] > 0) EconomySystem.addMaterial(state, keys[i], materials[keys[i]]);
+    }
+    if (loot.equipment) {
+      var equipment = JSON.parse(JSON.stringify(loot.equipment));
+      equipment.instanceId = equipment.id + '_raid_' + day + '_' + Math.floor(Math.random() * 100000);
+      EconomySystem.addItem(state, equipment);
+    }
   },
 
   _applyDamages: function (state, damages) {

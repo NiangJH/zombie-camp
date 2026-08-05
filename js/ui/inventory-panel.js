@@ -96,6 +96,32 @@ function drawMedkitIcon(cx, cy, color) {
   Renderer.fillRect(cx - 10, cy - 2, 20, 6, '#f1e9dc');
 }
 
+function drawHerbIcon(cx, cy, color) {
+  Renderer.drawLine([{ x: cx - 13, y: cy + 20 }, { x: cx + 12, y: cy - 19 }], color, 4);
+  Renderer.drawPolygon([
+    { x: cx - 8, y: cy + 4 }, { x: cx - 21, y: cy - 5 },
+    { x: cx - 14, y: cy - 15 }, { x: cx + 1, y: cy - 6 }
+  ], color);
+  Renderer.drawPolygon([
+    { x: cx + 1, y: cy - 5 }, { x: cx + 10, y: cy - 20 },
+    { x: cx + 22, y: cy - 13 }, { x: cx + 14, y: cy + 1 }
+  ], color);
+}
+
+function drawBandageIcon(cx, cy, color) {
+  Renderer.drawRoundRect(cx - 24, cy - 10, 48, 20, 8, color, '#f0e4cf');
+  Renderer.drawRoundRect(cx - 8, cy - 13, 16, 26, 3, '#b99f84');
+  Renderer.drawCircle(cx - 3, cy - 4, 2, '#705b49');
+  Renderer.drawCircle(cx + 4, cy + 4, 2, '#705b49');
+}
+
+function drawHerbalMedicineIcon(cx, cy, color) {
+  Renderer.drawRoundRect(cx - 15, cy - 13, 30, 32, 5, color, '#d5dfce');
+  Renderer.drawRoundRect(cx - 10, cy - 21, 20, 9, 2, '#aa9476');
+  Renderer.drawLine([{ x: cx, y: cy - 8 }, { x: cx, y: cy + 12 }], '#e8eee1', 4);
+  Renderer.drawLine([{ x: cx - 8, y: cy + 2 }, { x: cx + 8, y: cy + 2 }], '#e8eee1', 4);
+}
+
 function drawChipIcon(cx, cy, color) {
   Renderer.drawRoundRect(cx - 15, cy - 15, 30, 30, 3, color, '#c6d8d6');
   Renderer.drawRoundRect(cx - 7, cy - 7, 14, 14, 2, '#17201c');
@@ -142,6 +168,9 @@ function drawMaterialIcon(item, cx, cy) {
   else if (item.key === 'wood') drawWoodIcon(cx, cy, color);
   else if (item.key === 'steel') drawSteelIcon(cx, cy, color);
   else if (item.key === 'cloth') drawClothIcon(cx, cy, color);
+  else if (item.key === 'herb') drawHerbIcon(cx, cy, color);
+  else if (item.key === 'bandage') drawBandageIcon(cx, cy, color);
+  else if (item.key === 'herbalMedicine') drawHerbalMedicineIcon(cx, cy, color);
   else if (item.key === 'medkit') drawMedkitIcon(cx, cy, color);
   else if (item.key === 'electronics') drawChipIcon(cx, cy, color);
   else if (item.key === 'lightAmmo') drawAmmoIcon(cx, cy, color, false);
