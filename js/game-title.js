@@ -3,6 +3,7 @@ var Input = require('./core/input');
 var Storage = require('./core/storage');
 var GameLoop = require('./core/game-loop');
 var CampVisuals = require('./ui/camp-visuals');
+var BuildInfo = require('./config/build-info');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
@@ -118,6 +119,9 @@ function createTitleScene() {
 
       Renderer.drawText('PROTOTYPE 0.2 / LOCAL OUTPOST', 46, DH - 44, {
         fontSize: 16, color: COLORS.grayMid
+      });
+      Renderer.drawText('BUILD ' + BuildInfo.id, DW - 46, DH - 44, {
+        fontSize: 16, color: COLORS.grayMid, align: 'right', maxWidth: 310
       });
     },
 

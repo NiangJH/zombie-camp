@@ -28,6 +28,7 @@ var MissionInteractions = require('../js/data/mission-interactions');
 var StoryScripts = require('../js/data/story-scripts');
 var World = require('../js/data/world');
 var Events = require('../js/data/events');
+var BuildInfo = require('../js/config/build-info');
 
 var failures = 0;
 
@@ -86,6 +87,12 @@ test('viewport layout centers the fixed design on tall and wide screens', functi
   var landscape = Renderer.calculateViewportLayout(1920, 1080);
   assert.strictEqual(landscape.offsetY, 0);
   assert.ok(landscape.offsetX > 600);
+});
+
+test('build metadata exposes a visible package identifier', function () {
+  assert.ok(BuildInfo.version);
+  assert.ok(BuildInfo.id.indexOf(BuildInfo.version + '+') === 0);
+  assert.ok(BuildInfo.builtAt);
 });
 
 test('rewarded ten-pull keeps its daily entry state before ad configuration', function () {

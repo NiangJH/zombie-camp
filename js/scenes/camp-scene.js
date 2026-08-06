@@ -64,7 +64,7 @@ var GRID_GAP_Y = 14;
 
 var OPS_Y = 1080;
 var OPS_H = 94;
-var NAV_Y = 1194;
+var NAV_Y = 1218;
 var NAV_H = 100;
 var NAV_PAD_X = 24;
 var NAV_GAP = 12;
@@ -281,11 +281,11 @@ function create(gameState) {
     CampVisuals.drawCampBackdrop(state.day || 1);
   }
 
-  function renderCurrencyChip(type, value, x, y, color) {
-    Renderer.drawRoundRect(x, y, 120, 28, 4, 'rgba(27,34,31,0.96)', 'rgba(174,157,111,0.28)');
+  function renderCurrencyChip(type, label, value, x, y, color) {
+    Renderer.drawRoundRect(x, y, 130, 28, 4, 'rgba(27,34,31,0.98)', 'rgba(174,157,111,0.42)');
     CampVisuals.drawResourceIcon(type, x + 17, y + 14, 17, color);
-    Renderer.drawText(String(Math.max(0, Number(value) || 0)), x + 34, y + 4, {
-      fontSize: 18, color: COLORS.white, bold: true, maxWidth: 76
+    Renderer.drawText(label + ' ' + String(Math.max(0, Number(value) || 0)), x + 32, y + 5, {
+      fontSize: 16, color: COLORS.white, bold: true, maxWidth: 92
     });
   }
 
@@ -302,8 +302,8 @@ function create(gameState) {
       fontSize: 15, color: COLORS.amber, bold: true, maxWidth: 270
     });
 
-    renderCurrencyChip('gems', state.gems, 510, 10, '#7da6a9');
-    renderCurrencyChip('money', state.money, 510, 44, COLORS.amber);
+    renderCurrencyChip('gems', '钻石', state.gems, 500, 10, '#7da6a9');
+    renderCurrencyChip('money', '金币', state.money, 500, 44, COLORS.amber);
 
     Renderer.drawRoundRect(DW - 70, 17, 48, 48, 4, COLORS.surface, 'rgba(174,157,111,0.34)');
     CampVisuals.drawNavIcon('settings', DW - 46, 41, COLORS.grayLight);
@@ -479,7 +479,7 @@ function create(gameState) {
   }
 
   function renderNavBar() {
-    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 40, 'rgba(11,14,13,0.98)');
+    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 28, 'rgba(11,14,13,0.98)');
 
     for (var i = 0; i < NAV_BUTTONS.length; i++) {
       var btn = NAV_BUTTONS[i];

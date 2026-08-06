@@ -1627,6 +1627,16 @@ module.exports = {
 
 };
 
+__modules["js/config/build-info.js"] = function(module, exports, require) {
+module.exports = {
+  version: '1.0.4',
+  id: '1.0.4+20260806081450.f5b325d',
+  git: 'f5b325d',
+  builtAt: '20260806081450'
+};
+
+};
+
 __modules["js/scenes/save-slots-scene.js"] = function(module, exports, require) {
 var Renderer = require('../core/renderer');
 var Input = require('../core/input');
@@ -10602,7 +10612,7 @@ var GRID_GAP_Y = 14;
 
 var OPS_Y = 1080;
 var OPS_H = 94;
-var NAV_Y = 1194;
+var NAV_Y = 1218;
 var NAV_H = 100;
 var NAV_PAD_X = 24;
 var NAV_GAP = 12;
@@ -10819,11 +10829,11 @@ function create(gameState) {
     CampVisuals.drawCampBackdrop(state.day || 1);
   }
 
-  function renderCurrencyChip(type, value, x, y, color) {
-    Renderer.drawRoundRect(x, y, 120, 28, 4, 'rgba(27,34,31,0.96)', 'rgba(174,157,111,0.28)');
+  function renderCurrencyChip(type, label, value, x, y, color) {
+    Renderer.drawRoundRect(x, y, 130, 28, 4, 'rgba(27,34,31,0.98)', 'rgba(174,157,111,0.42)');
     CampVisuals.drawResourceIcon(type, x + 17, y + 14, 17, color);
-    Renderer.drawText(String(Math.max(0, Number(value) || 0)), x + 34, y + 4, {
-      fontSize: 18, color: COLORS.white, bold: true, maxWidth: 76
+    Renderer.drawText(label + ' ' + String(Math.max(0, Number(value) || 0)), x + 32, y + 5, {
+      fontSize: 16, color: COLORS.white, bold: true, maxWidth: 92
     });
   }
 
@@ -10840,8 +10850,8 @@ function create(gameState) {
       fontSize: 15, color: COLORS.amber, bold: true, maxWidth: 270
     });
 
-    renderCurrencyChip('gems', state.gems, 510, 10, '#7da6a9');
-    renderCurrencyChip('money', state.money, 510, 44, COLORS.amber);
+    renderCurrencyChip('gems', '钻石', state.gems, 500, 10, '#7da6a9');
+    renderCurrencyChip('money', '金币', state.money, 500, 44, COLORS.amber);
 
     Renderer.drawRoundRect(DW - 70, 17, 48, 48, 4, COLORS.surface, 'rgba(174,157,111,0.34)');
     CampVisuals.drawNavIcon('settings', DW - 46, 41, COLORS.grayLight);
@@ -11017,7 +11027,7 @@ function create(gameState) {
   }
 
   function renderNavBar() {
-    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 40, 'rgba(11,14,13,0.98)');
+    Renderer.fillRect(0, NAV_Y - 12, DW, NAV_H + 28, 'rgba(11,14,13,0.98)');
 
     for (var i = 0; i < NAV_BUTTONS.length; i++) {
       var btn = NAV_BUTTONS[i];
@@ -13558,6 +13568,7 @@ var Input = require('./core/input');
 var Storage = require('./core/storage');
 var GameLoop = require('./core/game-loop');
 var CampVisuals = require('./ui/camp-visuals');
+var BuildInfo = require('./config/build-info');
 
 var COLORS = Renderer.COLORS;
 var DW = Renderer.designWidth;
@@ -13674,6 +13685,9 @@ function createTitleScene() {
       Renderer.drawText('PROTOTYPE 0.2 / LOCAL OUTPOST', 46, DH - 44, {
         fontSize: 16, color: COLORS.grayMid
       });
+      Renderer.drawText('BUILD ' + BuildInfo.id, DW - 46, DH - 44, {
+        fontSize: 16, color: COLORS.grayMid, align: 'right', maxWidth: 310
+      });
     },
 
     onEnter: function () {
@@ -13711,6 +13725,9 @@ var Audio = require('./js/core/audio');
 var Storage = require('./js/core/storage');
 var GameLoop = require('./js/core/game-loop');
 var GameTitle = require('./js/game-title');
+var BuildInfo = require('./js/config/build-info');
+
+console.log('[Build] ' + BuildInfo.id + ' (' + BuildInfo.builtAt + ')');
 
 Renderer.init();
 Input.init();
