@@ -3,9 +3,9 @@ set -euo pipefail
 
 # TapTap 小游戏打包脚本
 # 用法: bash pack.sh
-# 输出: zombie-camp-v1.0.0.zip (可直接上传到 TapTap 开发者后台)
+# 输出: zombie-camp-v1.0.2.zip (可直接上传到 TapTap 开发者后台)
 
-VERSION="1.0.0"
+VERSION="1.0.2"
 OUT="zombie-camp-v${VERSION}.zip"
 FILES=(game.js game.json project.config.json js images)
 

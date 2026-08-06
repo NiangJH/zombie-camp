@@ -12,8 +12,8 @@ function toDesignCoords(x, y) {
   const info = tap.getSystemInfoSync();
   const dpr = info.pixelRatio;
   return {
-    x: (x * dpr) / ratio,
-    y: (y * dpr) / ratio,
+    x: (x * dpr - Renderer.offsetX) / ratio,
+    y: (y * dpr - Renderer.offsetY) / ratio,
   };
 }
 

@@ -1,6 +1,7 @@
 'use strict';
 
 var assert = require('assert');
+var Renderer = require('../js/core/renderer');
 var Storage = require('../js/core/storage');
 var CombatSystem = require('../js/systems/combat');
 var GachaSystem = require('../js/systems/gacha');
@@ -69,6 +70,32 @@ function withRandomSequence(values, fn) {
     Math.random = original;
   }
 }
+
+test('viewport layout centers the fixed design on tall and wide screens', function () {
+  var iqoo = Renderer.calculateViewportLayout(1440, 3168);
+  assert.strictEqual(iqoo.scale, 1.92);
+  assert.strictEqual(iqoo.offsetX, 0);
+  assert.ok(iqoo.offsetY > 300);
+  assert.ok(Math.abs(iqoo.offsetY * 2 + iqoo.contentHeight - 3168) < 0.001);
+
+  var standard = Renderer.calculateViewportLayout(750, 1334);
+  assert.strictEqual(standard.scale, 1);
+  assert.strictEqual(standard.offsetX, 0);
+  assert.strictEqual(standard.offsetY, 0);
+
+  var landscape = Renderer.calculateViewportLayout(1920, 1080);
+  assert.strictEqual(landscape.offsetY, 0);
+  assert.ok(landscape.offsetX > 600);
+});
+
+test('rewarded ten-pull keeps its daily entry state before ad configuration', function () {
+  var state = freshState();
+  AdSystem.configure('');
+  assert.strictEqual(AdSystem.isConfigured(), false);
+  assert.strictEqual(AdSystem.getRemainingCount('rewarded_ten_pull', state), 1);
+  AdSystem.recordAdView('rewarded_ten_pull', state);
+  assert.strictEqual(AdSystem.getRemainingCount('rewarded_ten_pull', state), 0);
+});
 
 test('new game uses version 2 building capacities', function () {
   var state = freshState();

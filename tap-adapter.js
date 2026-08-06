@@ -14,7 +14,10 @@
 
   function createMainCanvas() {
     var canvas = document.createElement('canvas');
-    var isMobile = /Mobi|Android/i.test(navigator.userAgent);
+    var portraitRatio = window.innerHeight / Math.max(1, window.innerWidth);
+    var isPhoneViewport = window.innerHeight > window.innerWidth &&
+      (window.innerWidth <= 600 || portraitRatio >= 1.9);
+    var isMobile = /Mobi|Android/i.test(navigator.userAgent) || isPhoneViewport;
     var w, h;
 
     if (isMobile) {

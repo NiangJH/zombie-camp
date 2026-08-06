@@ -24,6 +24,24 @@ let ctx = null;
 let screenWidth = 0;
 let screenHeight = 0;
 let scale = 1;
+let offsetX = 0;
+let offsetY = 0;
+
+function calculateViewportLayout(width, height) {
+  const viewportWidth = Math.max(1, Number(width) || DESIGN_WIDTH);
+  const viewportHeight = Math.max(1, Number(height) || DESIGN_HEIGHT);
+  const viewportScale = Math.min(
+    viewportWidth / DESIGN_WIDTH,
+    viewportHeight / DESIGN_HEIGHT
+  );
+  return {
+    scale: viewportScale,
+    offsetX: Math.max(0, (viewportWidth - DESIGN_WIDTH * viewportScale) / 2),
+    offsetY: Math.max(0, (viewportHeight - DESIGN_HEIGHT * viewportScale) / 2),
+    contentWidth: DESIGN_WIDTH * viewportScale,
+    contentHeight: DESIGN_HEIGHT * viewportScale,
+  };
+}
 
 function init() {
   canvas = tap.createCanvas();
@@ -33,7 +51,11 @@ function init() {
   canvas.width = screenWidth;
   canvas.height = screenHeight;
   ctx = canvas.getContext('2d');
-  scale = screenWidth / DESIGN_WIDTH;
+  const layout = calculateViewportLayout(screenWidth, screenHeight);
+  scale = layout.scale;
+  offsetX = layout.offsetX;
+  offsetY = layout.offsetY;
+  ctx.setTransform(1, 0, 0, 1, offsetX, offsetY);
 }
 
 function s(val) {
@@ -41,7 +63,11 @@ function s(val) {
 }
 
 function clear() {
-  ctx.clearRect(0, 0, screenWidth, screenHeight);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#080a09';
+  ctx.fillRect(0, 0, screenWidth, screenHeight);
+  ctx.restore();
 }
 
 function fillRect(x, y, w, h, color) {
@@ -208,9 +234,12 @@ module.exports = {
   get screenWidth() { return screenWidth; },
   get screenHeight() { return screenHeight; },
   get scale() { return scale; },
+  get offsetX() { return offsetX; },
+  get offsetY() { return offsetY; },
   get ctx() { return ctx; },
   get canvas() { return canvas; },
   init: init,
+  calculateViewportLayout: calculateViewportLayout,
   s: s,
   clear: clear,
   fillRect: fillRect,

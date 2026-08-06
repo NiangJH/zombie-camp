@@ -54,6 +54,24 @@ let ctx = null;
 let screenWidth = 0;
 let screenHeight = 0;
 let scale = 1;
+let offsetX = 0;
+let offsetY = 0;
+
+function calculateViewportLayout(width, height) {
+  const viewportWidth = Math.max(1, Number(width) || DESIGN_WIDTH);
+  const viewportHeight = Math.max(1, Number(height) || DESIGN_HEIGHT);
+  const viewportScale = Math.min(
+    viewportWidth / DESIGN_WIDTH,
+    viewportHeight / DESIGN_HEIGHT
+  );
+  return {
+    scale: viewportScale,
+    offsetX: Math.max(0, (viewportWidth - DESIGN_WIDTH * viewportScale) / 2),
+    offsetY: Math.max(0, (viewportHeight - DESIGN_HEIGHT * viewportScale) / 2),
+    contentWidth: DESIGN_WIDTH * viewportScale,
+    contentHeight: DESIGN_HEIGHT * viewportScale,
+  };
+}
 
 function init() {
   canvas = tap.createCanvas();
@@ -63,7 +81,11 @@ function init() {
   canvas.width = screenWidth;
   canvas.height = screenHeight;
   ctx = canvas.getContext('2d');
-  scale = screenWidth / DESIGN_WIDTH;
+  const layout = calculateViewportLayout(screenWidth, screenHeight);
+  scale = layout.scale;
+  offsetX = layout.offsetX;
+  offsetY = layout.offsetY;
+  ctx.setTransform(1, 0, 0, 1, offsetX, offsetY);
 }
 
 function s(val) {
@@ -71,7 +93,11 @@ function s(val) {
 }
 
 function clear() {
-  ctx.clearRect(0, 0, screenWidth, screenHeight);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#080a09';
+  ctx.fillRect(0, 0, screenWidth, screenHeight);
+  ctx.restore();
 }
 
 function fillRect(x, y, w, h, color) {
@@ -238,9 +264,12 @@ module.exports = {
   get screenWidth() { return screenWidth; },
   get screenHeight() { return screenHeight; },
   get scale() { return scale; },
+  get offsetX() { return offsetX; },
+  get offsetY() { return offsetY; },
   get ctx() { return ctx; },
   get canvas() { return canvas; },
   init: init,
+  calculateViewportLayout: calculateViewportLayout,
   s: s,
   clear: clear,
   fillRect: fillRect,
@@ -273,8 +302,8 @@ function toDesignCoords(x, y) {
   const info = tap.getSystemInfoSync();
   const dpr = info.pixelRatio;
   return {
-    x: (x * dpr) / ratio,
-    y: (y * dpr) / ratio,
+    x: (x * dpr - Renderer.offsetX) / ratio,
+    y: (y * dpr - Renderer.offsetY) / ratio,
   };
 }
 
@@ -10790,6 +10819,14 @@ function create(gameState) {
     CampVisuals.drawCampBackdrop(state.day || 1);
   }
 
+  function renderCurrencyChip(type, value, x, y, color) {
+    Renderer.drawRoundRect(x, y, 120, 28, 4, 'rgba(27,34,31,0.96)', 'rgba(174,157,111,0.28)');
+    CampVisuals.drawResourceIcon(type, x + 17, y + 14, 17, color);
+    Renderer.drawText(String(Math.max(0, Number(value) || 0)), x + 34, y + 4, {
+      fontSize: 18, color: COLORS.white, bold: true, maxWidth: 76
+    });
+  }
+
   function renderStatusBar() {
     Renderer.fillRect(0, 0, DW, STATUS_BAR_H, 'rgba(13,16,15,0.96)');
     Renderer.fillRect(0, STATUS_BAR_H - 2, DW, 2, 'rgba(212,164,77,0.42)');
@@ -10800,17 +10837,11 @@ function create(gameState) {
       fontSize: 27, color: COLORS.white, bold: true
     });
     Renderer.drawText('最终目标 · 坚持到第' + StorySystem.getSurvivalTargetDay() + '天', 230, 48, {
-      fontSize: 15, color: COLORS.amber, bold: true, maxWidth: 280
+      fontSize: 15, color: COLORS.amber, bold: true, maxWidth: 270
     });
 
-    CampVisuals.drawResourceIcon('gems', 548, 28, 24, '#7da6a9');
-    Renderer.drawText(state.gems || 0, 570, 17, {
-      fontSize: 21, color: COLORS.grayLight
-    });
-    CampVisuals.drawResourceIcon('money', 548, 61, 24, COLORS.amber);
-    Renderer.drawText(state.money || 0, 570, 50, {
-      fontSize: 21, color: COLORS.grayLight
-    });
+    renderCurrencyChip('gems', state.gems, 510, 10, '#7da6a9');
+    renderCurrencyChip('money', state.money, 510, 44, COLORS.amber);
 
     Renderer.drawRoundRect(DW - 70, 17, 48, 48, 4, COLORS.surface, 'rgba(174,157,111,0.34)');
     CampVisuals.drawNavIcon('settings', DW - 46, 41, COLORS.grayLight);
@@ -10932,7 +10963,12 @@ function create(gameState) {
     }
     if (key === 'radio') {
       var free = !!state.freeRecruit || GachaSystem.hasFreePull(state);
-      return { primary: free ? '免费招募可用' : '等待新信号', secondary: 'SR ' + Math.round((data.srRate || 0) * 100) + '% · SSR ' + Math.round((data.ssrRate || 0) * 100) + '%', attention: free };
+      var adPull = AdSystem.getRemainingCount('rewarded_ten_pull', state) > 0;
+      return {
+        primary: free ? '免费招募可用' : (adPull ? '广告免费十连可用' : '等待新信号'),
+        secondary: 'SR ' + Math.round((data.srRate || 0) * 100) + '% · SSR ' + Math.round((data.ssrRate || 0) * 100) + '%',
+        attention: free || adPull
+      };
     }
     if (key === 'tower') {
       var guards = DefenseSystem.getGuards(state).length;
@@ -11068,10 +11104,9 @@ function create(gameState) {
       buttons.push({ text: '派遣', callback: function () { handleMissionDispatch(); } });
     } else if (key === 'radio') {
       var hasFreeRecruit = !!state.freeRecruit || GachaSystem.hasFreePull(state);
-      var adTenPullAvailable = AdSystem.canShowAd('rewarded_ten_pull', state);
-      lines.push(!AdSystem.isConfigured()
-        ? '激励视频广告: 尚未配置广告位'
-        : (adTenPullAvailable ? '激励视频广告: 今日可领取1次免费十连' : '激励视频广告: 今日免费十连已领取'));
+      var adTenPullRemaining = AdSystem.getRemainingCount('rewarded_ten_pull', state);
+      var adTenPullAvailable = adTenPullRemaining > 0;
+      lines.push(adTenPullAvailable ? '广告免费十连: 今日剩余1次' : '广告免费十连: 今日已领取');
       buttons.push({ text: hasFreeRecruit ? '免费单抽' : '单抽(10💎)', callback: function () {
         handleGachaPull(1);
       }});
@@ -12166,6 +12201,14 @@ function create(gameState) {
   }
 
   function handleRewardedTenPull() {
+    if (!AdSystem.isConfigured()) {
+      UI.showDialog({
+        title: '广告免费十连',
+        message: '广告服务暂未就绪，请稍后再试。',
+        buttons: [{ text: '确定' }]
+      });
+      return;
+    }
     if (!AdSystem.canShowAd('rewarded_ten_pull', state)) {
       UI.showDialog({ title: '广告免费十连', message: '今日奖励已领取，明天可以再次观看。', buttons: [{ text: '确定' }] });
       return;
