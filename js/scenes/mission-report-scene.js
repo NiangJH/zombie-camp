@@ -56,14 +56,15 @@ function buildCard(report) {
 
   lines.push({ text: '途中故事与抉择', style: 'section' });
   var events = report.events || [];
-  if (events.length === 0) {
+  var groupedEvents = MissionSystem.groupMissionLogs(events, report.memberNames);
+  if (groupedEvents.story.length === 0) {
     lines.push({ text: '途中未记录异常事件', style: 'muted' });
   } else {
-    for (var e = 0; e < events.length; e++) {
-      var eventText = MissionSystem.localizeLogText(events[e], report.memberNames);
+    for (var e = 0; e < groupedEvents.story.length; e++) {
+      var eventText = groupedEvents.story[e];
       var eventStyle = 'body';
       var prefix = '· ';
-      if (eventText.indexOf('途中纪事：') === 0 || eventText.indexOf('远程联络：') === 0) {
+      if (eventText.indexOf('途中纪事：') === 0) {
         eventStyle = 'story';
         prefix = '';
       } else if (eventText.indexOf('：“') !== -1 || eventText.indexOf('。”') !== -1) {
@@ -77,6 +78,13 @@ function buildCard(report) {
         prefix = '';
       }
       addWrappedLines(lines, prefix + eventText, eventStyle);
+    }
+  }
+
+  if (groupedEvents.status.length > 0) {
+    lines.push({ text: '途中补给与状态', style: 'section' });
+    for (var statusIndex = 0; statusIndex < groupedEvents.status.length; statusIndex++) {
+      addWrappedLines(lines, '· ' + groupedEvents.status[statusIndex], 'muted');
     }
   }
 

@@ -55,14 +55,22 @@ function getDefaultState() {
     salvage: { day: 0, runs: 0 },
     merchantAvailable: false,
     merchantShop: [],
+    missionOpeningHistory: {},
+    missionEventHistory: {},
+    missionTravelHistory: {},
     gacha: {
       totalPulls: 0,
       srPity: 0,
       ssrPity: 0,
     },
+    adCounts: {
+      lastResetDay: 0,
+      rewarded_ten_pull: 0,
+    },
     story: {
       mainQuest: 'quest_001',
       completedQuests: [],
+      prologueSeen: false,
       flags: {},
     },
     stats: {
@@ -117,6 +125,8 @@ function load(slot) {
     if (!raw) return null;
     var state = migrate(JSON.parse(raw));
     state.saveSlot = normalizeSlot(slot);
+    var migratedRaw = JSON.stringify(state);
+    if (migratedRaw !== raw) tap.setStorageSync(slotKey(slot), migratedRaw);
     return state;
   } catch (e) {
     console.error('Load failed:', e);
@@ -188,9 +198,87 @@ function getSaveSlots() {
   return result;
 }
 
+function replaceMemberReference(list, oldId, newId) {
+  if (!Array.isArray(list)) return;
+  var result = [];
+  for (var i = 0; i < list.length; i++) {
+    var value = list[i] === oldId ? newId : list[i];
+    if (result.indexOf(value) === -1) result.push(value);
+  }
+  list.length = 0;
+  for (var j = 0; j < result.length; j++) list.push(result[j]);
+}
+
+function remapDuplicateReferences(state, duplicateId, primaryId) {
+  var buildings = state.buildings || {};
+  replaceMemberReference(buildings.tower && buildings.tower.guards, duplicateId, primaryId);
+  replaceMemberReference(buildings.tent && buildings.tent.patients, duplicateId, primaryId);
+  replaceMemberReference(buildings.dormitory && buildings.dormitory.residents, duplicateId, primaryId);
+  var missions = state.activeMissions || [];
+  for (var i = 0; i < missions.length; i++) {
+    replaceMemberReference(missions[i].memberIds, duplicateId, primaryId);
+  }
+}
+
+function preserveDuplicateEquipment(state, primary, duplicate) {
+  if (!primary.equipment) primary.equipment = { weapon: null, armor: null };
+  var duplicateEquipment = duplicate.equipment || {};
+  var slots = ['weapon', 'armor'];
+  for (var i = 0; i < slots.length; i++) {
+    var slot = slots[i];
+    var item = duplicateEquipment[slot];
+    if (!item) continue;
+    if (!primary.equipment[slot]) {
+      primary.equipment[slot] = item;
+    } else if (primary.equipment[slot].instanceId !== item.instanceId) {
+      state.equipmentBag.push(item);
+    }
+  }
+}
+
+function normalizeAndDedupeMembers(state) {
+  var members = state.members || [];
+  var uniqueMembers = [];
+  var ownedByCharacter = {};
+  var fragmentRewards = { N: 5, R: 10, SR: 30, SSR: 80 };
+  for (var i = 0; i < members.length; i++) {
+    var member = members[i];
+    var profile = getCharacterProfile(member.charId || member.id);
+    if (!profile) {
+      uniqueMembers.push(member);
+      continue;
+    }
+    member.charId = profile.id;
+    var primary = ownedByCharacter[profile.id];
+    if (!primary) {
+      ownedByCharacter[profile.id] = member;
+      uniqueMembers.push(member);
+      continue;
+    }
+    primary.star = Math.max(primary.star || 1, member.star || 1);
+    primary.level = Math.max(primary.level || 1, member.level || 1);
+    primary.exp = Math.max(primary.exp || 0, member.exp || 0);
+    preserveDuplicateEquipment(state, primary, member);
+    state.fragments[profile.id] = (state.fragments[profile.id] || 0) + (fragmentRewards[profile.rarity] || 5);
+    remapDuplicateReferences(state, member.id, primary.id);
+  }
+  state.members = uniqueMembers;
+}
+
 function migrate(state) {
   if (!state || typeof state !== 'object') return getDefaultState();
   mergeMissing(state, getDefaultState());
+
+  if (state.merchantAvailable && Array.isArray(state.merchantShop) && state.merchantShop.length > 0) {
+    var hasUnsoldMerchantItem = false;
+    for (var ms = 0; ms < state.merchantShop.length; ms++) {
+      if (!state.merchantShop[ms].sold) {
+        hasUnsoldMerchantItem = true;
+        break;
+      }
+    }
+    if (!hasUnsoldMerchantItem) state.merchantShop = [];
+  }
 
   var buildingKeys = ['tent', 'dormitory', 'command', 'radio', 'tower', 'canteen', 'workshop', 'wall'];
   if (!state.buildings) state.buildings = {};
@@ -201,6 +289,8 @@ function migrate(state) {
       state.buildings[key].level = 1;
     }
   }
+
+  normalizeAndDedupeMembers(state);
 
   var members = state.members || [];
   for (var j = 0; j < members.length; j++) {
@@ -264,6 +354,19 @@ function migrate(state) {
     if (!activeMissions[k].interactionRewards) activeMissions[k].interactionRewards = {};
     if (!activeMissions[k].interactionsUsed) activeMissions[k].interactionsUsed = [];
     if (typeof activeMissions[k].daysElapsed !== 'number') activeMissions[k].daysElapsed = 0;
+    var missionType = activeMissions[k].mission && activeMissions[k].mission.type;
+    var eventChain = activeMissions[k].eventChain;
+    var nextEventIds = eventChain && eventChain.nextEventIds;
+    if (missionType && Array.isArray(nextEventIds) && nextEventIds.length === 1) {
+      var nextEventId = nextEventIds[0];
+      if (nextEventId === missionType + '_pressure_2' || nextEventId === missionType + '_trace_2') {
+        eventChain.nextEventIds = [missionType + '_pressure_2', missionType + '_trace_2'];
+      } else if (nextEventId === missionType + '_threat_3' || nextEventId === missionType + '_opportunity_3') {
+        eventChain.nextEventIds = [missionType + '_threat_3', missionType + '_opportunity_3'];
+      } else if (nextEventId === missionType + '_resolution_4' || nextEventId === missionType + '_secret_4') {
+        eventChain.nextEventIds = [missionType + '_resolution_4', missionType + '_secret_4'];
+      }
+    }
   }
 
   if (!Array.isArray(state.pendingMissionInteractions)) state.pendingMissionInteractions = [];

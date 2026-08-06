@@ -38,37 +38,37 @@ module.exports = [
   {
     id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
     locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'],
-    requiredPower: 190, staminaCost: 50, rewards: { electronics: [7, 12], medkit: [4, 7], gems: [5, 9], money: [150, 240] },
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [7, 12], medkit: [4, 7], gems: [12, 18], money: [150, 240] },
     encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
   },
   {
     id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
     locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'],
-    requiredPower: 210, staminaCost: 52, rewards: { steel: [24, 38], rifleAmmo: [12, 24], gems: [5, 10], money: [140, 230] },
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [24, 38], rifleAmmo: [12, 24], gems: [13, 20], money: [140, 230] },
     encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
   },
   {
     id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
     locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'],
-    requiredPower: 230, staminaCost: 55, rewards: { steel: [20, 32], electronics: [6, 10], gems: [6, 12], money: [180, 280] },
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [20, 32], electronics: [6, 10], gems: [15, 24], money: [180, 280] },
     encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
   },
   {
     id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
     locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'],
-    requiredPower: 330, staminaCost: 65, rewards: { steel: [40, 62], electronics: [14, 24], gems: [10, 18], money: [280, 450] },
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [40, 62], electronics: [14, 24], gems: [20, 30], money: [280, 450] },
     encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
   },
   {
     id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
     locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'],
-    requiredPower: 350, staminaCost: 65, rewards: { food: [42, 65], medkit: [8, 14], gems: [10, 18], money: [300, 480] },
+    requiredPower: 350, staminaCost: 65, rewards: { food: [42, 65], medkit: [8, 14], gems: [22, 32], money: [300, 480] },
     encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
   },
   {
     id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
     locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'],
-    requiredPower: 380, staminaCost: 70, rewards: { steel: [38, 58], electronics: [18, 28], gems: [14, 24], money: [360, 560] },
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [38, 58], electronics: [18, 28], gems: [28, 40], money: [360, 560] },
     encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
   }
 ];

@@ -267,6 +267,7 @@ function getMissionOutcome(mission, result) {
 
 function localizeLogText(text, memberNames) {
   var result = MissionInteractionSystem.normalizeMemberText(text, memberNames);
+  if (result.indexOf('远程联络：') === 0) result = result.substring('远程联络：'.length);
   var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
   for (var i = 0; i < battleKeys.length; i++) {
     result = result.split(battleKeys[i]).join(BATTLE_RESULT_LABELS[battleKeys[i]]);
@@ -275,7 +276,41 @@ function localizeLogText(text, memberNames) {
   for (var j = 0; j < ammoKeys.length; j++) {
     result = result.split(ammoKeys[j]).join(AMMO_LABELS[ammoKeys[j]]);
   }
+  result = result.split('这次开场情况已经被完整记录，后续遭遇将沿着本次决定产生的线索继续发展，而不是重新抽取无关事件。').join('');
+  result = result.split('这一节点明确承接前一天的决定，队伍只会根据已经获得的线索和当前任务环境继续推进，不会跳转到无关遭遇。').join('');
+  result = result.split('，之后每天会继续汇报同一条线索。').join('。');
+  result = result.replace(/我们确认这仍是[^。]+行动的同一条线索，现在有三种后续方案；/, '现场情况有了变化；');
+  if (result === '今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。') return '';
+  if (result === '队伍正在等待营地决定。') return '';
+  if (result.indexOf('事件线索继续：') === 0 || result.indexOf('事件线索收束：') === 0) return '';
   return result;
+}
+
+function isMissionStatusLog(text) {
+  var value = String(text || '');
+  var prefixes = [
+    '队伍消耗', '队伍立即消耗', '口粮耗尽', '消耗1个医疗包',
+    '没有医疗包可用', '绕路导致行程延误', '战斗消耗',
+    '队伍因持续饥饿', '返营伤员已自动进入医疗帐篷', '医疗床位已满'
+  ];
+  for (var i = 0; i < prefixes.length; i++) {
+    if (value.indexOf(prefixes[i]) === 0) return true;
+  }
+  return value.indexOf('未得到治疗，生命-') !== -1 ||
+    value.indexOf('伤口发生感染，之后每天') !== -1 ||
+    value.indexOf('体力与士气下降，任务战力-') !== -1;
+}
+
+function groupMissionLogs(lines, memberNames) {
+  var groups = { story: [], status: [] };
+  lines = lines || [];
+  for (var i = 0; i < lines.length; i++) {
+    var localized = localizeLogText(lines[i], memberNames);
+    if (!localized) continue;
+    if (isMissionStatusLog(localized)) groups.status.push(localized);
+    else groups.story.push(localized);
+  }
+  return groups;
 }
 
 function findBattleResult(events) {
@@ -606,8 +641,6 @@ var MissionSystem = {
       }
     }
 
-    log.push('今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。');
-
     if (!activeMission.eventLog) activeMission.eventLog = [];
     for (var l = 0; l < log.length; l++) activeMission.eventLog.push(log[l]);
     return log;
@@ -742,6 +775,10 @@ var MissionSystem = {
 
   localizeLogText: function (text, memberNames) {
     return localizeLogText(text, memberNames);
+  },
+
+  groupMissionLogs: function (lines, memberNames) {
+    return groupMissionLogs(lines, memberNames);
   },
 
   getReportOutcome: function (report) {

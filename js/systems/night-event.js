@@ -42,7 +42,15 @@ function formatMissionProgress(entries) {
     if (i > 0) lines.push('');
     lines.push('〔' + (i + 1) + '〕' + entries[i].name);
     var dailyLog = entries[i].dailyLog || [];
-    for (var j = 0; j < dailyLog.length; j++) lines.push('· ' + MissionSystem.localizeLogText(dailyLog[j]));
+    var groupedLog = MissionSystem.groupMissionLogs(dailyLog);
+    if (groupedLog.story.length > 0) {
+      lines.push('【事件经过】');
+      for (var j = 0; j < groupedLog.story.length; j++) lines.push('· ' + groupedLog.story[j]);
+    }
+    if (groupedLog.status.length > 0) {
+      lines.push('【补给与状态】');
+      for (var s = 0; s < groupedLog.status.length; s++) lines.push('· ' + groupedLog.status[s]);
+    }
     if (entries[i].completed) {
       lines.push('状态：小队已返营，详细物资、事件与伤情将在日出后汇报。');
     } else if (entries[i].awaitingDecision) {
@@ -117,7 +125,10 @@ var NightEventSystem = {
       if (eventMsg) {
         log.push('');
         log.push('【随机事件: ' + nightEvent.name + '】');
-        log.push(eventMsg);
+        var eventLines = String(eventMsg).split('\n');
+        for (var el = 0; el < eventLines.length; el++) {
+          if (eventLines[el]) log.push(eventLines[el]);
+        }
         events.push({ type: 'random', id: nightEvent.id, message: eventMsg });
       }
     }

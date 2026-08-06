@@ -39,11 +39,11 @@ function create(gameState) {
     Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
     Renderer.fillRect(0, 0, DW, 4, COLORS.amber);
 
-    Renderer.drawText('🎉 通关！', DW / 2, 250, {
+    Renderer.drawText('广播完成', DW / 2, 250, {
       fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
     });
 
-    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
+    Renderer.drawText('七号营地坚守45天，黑雨真相已经越过封锁线。', DW / 2, 370, {
       fontSize: 28, color: COLORS.white, align: 'center',
     });
 
@@ -57,20 +57,20 @@ function create(gameState) {
       fontSize: 26, color: COLORS.grayLight, align: 'center',
     });
 
-    Renderer.drawText('--- 无尽模式已解锁 ---', DW / 2, 660, {
+    Renderer.drawText('留守模式已解锁', DW / 2, 660, {
       fontSize: 30, color: COLORS.bloodRed, align: 'center', bold: true,
     });
-    Renderer.drawText('丧尸会越来越强，看你能撑多久！', DW / 2, 720, {
+    Renderer.drawText('摆渡人会继续接应幸存者，白塔也不会停止追踪。', DW / 2, 720, {
       fontSize: 24, color: COLORS.grayLight, align: 'center',
     });
-    Renderer.drawText('每10天一次超级尸潮', DW / 2, 760, {
+    Renderer.drawText('每10天可能出现一次超级尸潮', DW / 2, 760, {
       fontSize: 22, color: COLORS.grayMid, align: 'center',
     });
 
     var btnW = 400;
     var btnX = (DW - btnW) / 2;
     Renderer.drawRoundRect(btnX, 900, btnW, 80, 12, COLORS.militaryGreen, null);
-    Renderer.drawText('继续挑战', DW / 2, 940, {
+    Renderer.drawText('继续守夜', DW / 2, 940, {
       fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
     });
   }

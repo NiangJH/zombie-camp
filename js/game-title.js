@@ -46,8 +46,8 @@ function createTitleScene() {
 
       Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 92 : 0), btnW, btnH, function () {
         var gameState = Storage.getDefaultState();
-        var CampScene = require('./scenes/camp-scene');
-        GameLoop.replaceScene(CampScene.create(gameState));
+        var PrologueScene = require('./scenes/prologue-scene');
+        GameLoop.replaceScene(PrologueScene.create(gameState));
       });
 
       if (hasSave) {
@@ -81,7 +81,7 @@ function createTitleScene() {
       Renderer.drawText('黎明之前', 46, 182, {
         fontSize: 38, color: COLORS.danger, bold: true
       });
-      Renderer.drawText('黑雨后的第七处幸存者营地', 48, 245, {
+      Renderer.drawText('一座营地 · 四十五天 · 一次说出真相的机会', 48, 245, {
         fontSize: 23, color: COLORS.grayLight
       });
 

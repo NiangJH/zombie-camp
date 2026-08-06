@@ -503,68 +503,68 @@ module.exports = {
 __modules["js/data/traits.js"] = function(module, exports, require) {
 module.exports = {
   accurate_shot: {
-    id: 'accurate_shot', name: '精准射手',
-    desc: '善于校准呼吸与弹道，射击战力提高12%',
+    id: 'accurate_shot', name: '弹壳呼吸',
+    desc: '枪响前会把呼吸压进弹壳落地的间隔，射击战力提高12%',
     effects: { shootingAccuracyPercent: 12 }
   },
   decisive: {
-    id: 'decisive', name: '果断处置',
-    desc: '面对突发状况迅速决断，任务战力提高10%',
+    id: 'decisive', name: '三秒决断',
+    desc: '允许自己犹豫三秒，随后承担选择的全部后果，任务战力提高10%',
     effects: { missionPowerPercent: 10 }
   },
   cold_blooded: {
-    id: 'cold_blooded', name: '冷血判断',
-    desc: '危机中压制情绪，士气损失降低35%',
+    id: 'cold_blooded', name: '冷面止损',
+    desc: '危机中把情绪推迟到所有人安全以后，士气损失降低35%',
     effects: { moraleLossReduction: 35 }
   },
   silent_step: {
-    id: 'silent_step', name: '无声行者',
-    desc: '善于隐藏队伍踪迹，任务遭遇概率降低8%',
+    id: 'silent_step', name: '藏声',
+    desc: '知道哪块玻璃会响，也知道什么时候连呼吸都该放轻，任务遭遇概率降低8%',
     effects: { encounterReduction: 8 }
   },
   steady_hands: {
-    id: 'steady_hands', name: '稳定双手',
-    desc: '高压环境下依然操作精准，治疗速度提高10%',
+    id: 'steady_hands', name: '无颤区',
+    desc: '双手一旦进入工作范围，恐惧就被隔在指尖之外，治疗速度提高10%',
     effects: { healSpeedPercent: 10 }
   },
   resourceful: {
-    id: 'resourceful', name: '变废为宝',
-    desc: '能从废料中找出可用部件，材料回收提高12%',
+    id: 'resourceful', name: '废墟拆解',
+    desc: '看见的不是废料，而是尚未分离的零件，材料回收提高12%',
     effects: { salvageYieldPercent: 12 }
   },
   sentry_instinct: {
-    id: 'sentry_instinct', name: '防线直觉',
-    desc: '能快速识别防线薄弱点，驻防战力提高10%',
+    id: 'sentry_instinct', name: '听墙',
+    desc: '从木板受力和铁丝震动里听出防线缺口，驻防战力提高10%',
     effects: { guardPowerPercent: 10 }
   },
   ration_planner: {
-    id: 'ration_planner', name: '精打细算',
-    desc: '合理规划食材用量，烹饪材料消耗降低10%',
+    id: 'ration_planner', name: '秤勺',
+    desc: '每一勺都让有限食材落到真正需要的人碗里，烹饪材料消耗降低10%',
     effects: { cookingCostReduction: 10 }
   },
   scavenger_eye: {
-    id: 'scavenger_eye', name: '搜寻嗅觉',
-    desc: '总能发现被忽略的物资，任务奖励提高8%',
+    id: 'scavenger_eye', name: '余光拾荒',
+    desc: '撤离时仍会记住墙缝里最后一件可用物资，任务奖励提高8%',
     effects: { missionRewardPercent: 8 }
   },
   hardiness: {
-    id: 'hardiness', name: '耐力过人',
-    desc: '擅长控制行动节奏，体力消耗降低8%',
+    id: 'hardiness', name: '长路呼吸',
+    desc: '把最难走的一段路拆成一次次呼吸，体力消耗降低8%',
     effects: { staminaCostReduction: 8 }
   },
   iron_will: {
-    id: 'iron_will', name: '钢铁意志',
-    desc: '绝境中依然维持斗志，士气不会低于40',
+    id: 'iron_will', name: '锚定',
+    desc: '用一件必须完成的事把自己钉在崩溃之前，士气不会低于40',
     effects: { moraleFloor: 40 }
   },
   warm_heart: {
-    id: 'warm_heart', name: '稳定人心',
-    desc: '善于缓解营地压力，用餐额外恢复2点士气',
+    id: 'warm_heart', name: '留灯',
+    desc: '总替晚归的人留一盏灯和一句没问出口的话，用餐额外恢复2点士气',
     effects: { mealMoraleBonus: 2 }
   },
   battle_hardened: {
-    id: 'battle_hardened', name: '久经战阵',
-    desc: '实战经验形成条件反射，个人战力提高8%',
+    id: 'battle_hardened', name: '旧伤记忆',
+    desc: '身体记得上一次险些致命的错误，个人战力提高8%',
     effects: { combatPowerPercent: 8 }
   }
 };
@@ -577,199 +577,232 @@ var TraitCatalog = require('./traits');
 var characters = [
   // ===== SSR (5) =====
   {
-    id: 'char_001', name: '赵铁柱', rarity: 'SSR', specialty: 'warrior', age: 38,
-    desc: '沉默寡言的退役特种兵。末日前夜刚退伍回乡，妻女已成丧尸。他发誓不再失去任何人。',
+    id: 'char_001', name: '沈砺', rarity: 'SSR', specialty: 'warrior', age: 39,
+    desc: '前消防特勤队长。封桥那夜，他服从命令撤走救援绳，桥另一端还有十二个人；如今每次撤离，他都坚持最后一个离开。',
     baseStats: { atk: 55, def: 45, hp: 180 }
   },
   {
-    id: 'char_002', name: '林薇安', rarity: 'SSR', specialty: 'doctor', age: 34,
-    desc: '冷静到近乎冷酷的外科主任。病毒爆发时正在手术台上，亲手终结了变异的患者。理性是她最后的武器。',
+    id: 'char_002', name: '顾闻溪', rarity: 'SSR', specialty: 'doctor', age: 35,
+    desc: '市一院创伤外科主任。停电后她借应急灯完成三台手术，却只能从六名伤员中选择三人；她把关心藏进剂量和医嘱，从不许自己说“尽力了”。',
     baseStats: { atk: 20, def: 35, hp: 140 }
   },
   {
-    id: 'char_003', name: '老王', rarity: 'SSR', specialty: 'artisan', age: 52,
-    desc: '乐天派的退休军械师，口头禅是"这还不简单"。用一把扳手从丧尸堆里修出一辆卡车逃生。',
+    id: 'char_003', name: '周其岳', rarity: 'SSR', specialty: 'artisan', age: 53,
+    desc: '退役军械工程师。黑雨当晚，他把报废消防车修成逃生车，自己却错过了家人的最后一通电话；笑话是他留给活人的维修工具。',
     baseStats: { atk: 30, def: 40, hp: 160 }
   },
   {
-    id: 'char_004', name: '幽灵', rarity: 'SSR', specialty: 'shooter', age: 29,
-    desc: '没人知道他的真名和过去。独来独往，只在夜晚出现。据说黑雨降临前就已在猎杀什么东西了。',
+    id: 'char_004', name: '祁渡', rarity: 'SSR', specialty: 'shooter', age: 30,
+    desc: '曾替白塔处理“异常广播”的行动员。他知道哪些频率能牵动尸群，也知道三号营地为何从地图上消失；加入七号，是为了偿还一条没敢违抗的命令。',
     baseStats: { atk: 65, def: 25, hp: 120 }
   },
   {
-    id: 'char_005', name: '陈局长', rarity: 'SSR', specialty: 'leader', age: 48,
-    desc: '前副市长，强势而有担当。灾变时组织撤离救了三百人，却没能救下自己的家人。靠秩序撑过每一天。',
+    id: 'char_005', name: '罗秉衡', rarity: 'SSR', specialty: 'leader', age: 49,
+    desc: '前区应急办主任。两千人因他的撤离表活了下来，另一些名字被他亲手划掉；他仍相信秩序能救人，只是不再相信制定秩序的人天然正确。',
     baseStats: { atk: 25, def: 50, hp: 170 }
   },
 
   // ===== SR (7) =====
   {
-    id: 'char_006', name: '小护士阿楠', rarity: 'SR', specialty: 'doctor', age: 24,
-    desc: '温柔但倔强的急诊护士。灾变当天背着受伤的陌生老人跑了三条街，从不放弃任何伤员。',
+    id: 'char_006', name: '许栀', rarity: 'SR', specialty: 'doctor', age: 25,
+    desc: '急诊护士。她会记住每个伤员怕疼时握住哪根手指，却不肯谈自己背着陌生老人走过三公里后失去的那位弟弟。',
     baseStats: { atk: 18, def: 28, hp: 110 }
   },
   {
-    id: 'char_007', name: '猎人张三', rarity: 'SR', specialty: 'scout', age: 35,
-    desc: '沉稳的山区猎人，话少但从不说废话。靠一把柴刀和直觉在深山独自生存了两周。',
+    id: 'char_007', name: '韩松野', rarity: 'SR', specialty: 'scout', age: 36,
+    desc: '自然保护区巡护员。比起承诺，他更信泥里的鞋印和折断的草茎；曾因等待确认错过救人时机，此后每次侦察都会给自己设一条决断线。',
     baseStats: { atk: 35, def: 22, hp: 100 }
   },
   {
-    id: 'char_008', name: '铁匠老李', rarity: 'SR', specialty: 'artisan', age: 45,
-    desc: '暴脾气的祖传铁匠，对手艺有极致执念。嫌弃所有工业流水线产品，坚持手工锻造。',
+    id: 'char_008', name: '蒋铸', rarity: 'SR', specialty: 'artisan', age: 46,
+    desc: '锻造厂老师傅。嘴上嫌每件废料“不成器”，手里却从不丢掉一块还能用的钢；他修东西慢，因为见过一颗偷工减料的铆钉害死整班工友。',
     baseStats: { atk: 28, def: 35, hp: 120 }
   },
   {
-    id: 'char_009', name: '大厨刘哥', rarity: 'SR', specialty: 'chef', age: 40,
-    desc: '豁达幽默的前五星酒店主厨。"末日也不能亏待胃。"他坚信一顿好饭能救人心。',
+    id: 'char_009', name: '唐至味', rarity: 'SR', specialty: 'chef', age: 41,
+    desc: '酒店宴会主厨。物资越少，他越认真摆盘，因为母亲失智后只会在闻到葱油时叫出他的名字；他相信味觉能把人从恐惧里短暂领回来。',
     baseStats: { atk: 15, def: 25, hp: 110 }
   },
   {
-    id: 'char_010', name: '女警赵颖', rarity: 'SR', specialty: 'warrior', age: 28,
-    desc: '正义感极强的前特警。灾变中失去了整个小队，独自杀出重围，眼神里再没有笑意。',
+    id: 'char_010', name: '岳岚', rarity: 'SR', specialty: 'warrior', age: 29,
+    desc: '特警突击手。她在队友感染后执行了清场命令，从此厌恶“必要牺牲”这四个字；危险来时，她仍会站到最前面，只是要求每道命令都说清代价。',
     baseStats: { atk: 40, def: 30, hp: 115 }
   },
   {
-    id: 'char_011', name: '技师小周', rarity: 'SR', specialty: 'artisan', age: 27,
-    desc: '社恐但天才的电子工程师。能用废旧零件拼出任何电子设备，跟人说话却会脸红。',
+    id: 'char_011', name: '周弥', rarity: 'SR', specialty: 'artisan', age: 27,
+    desc: '通信设备工程师。面对人群会把句子说碎，面对电路却能听出一枚电容的杂音；黑雨前她参与维护白塔中继网，记得系统里不该存在的零号频段。',
     baseStats: { atk: 22, def: 28, hp: 105 }
   },
   {
-    id: 'char_012', name: '幸运星小美', rarity: 'SR', specialty: 'lucky', age: 22,
-    desc: '没心没肺的乐天派大学生。丧尸追她时踩到井盖摔下去了，她觉得末日也挺刺激的。',
+    id: 'char_012', name: '苏见晴', rarity: 'SR', specialty: 'lucky', age: 22,
+    desc: '地质系学生。她总能从塌墙、积水和裂缝里找到生路，却坚持那只是观察，不是好运；书包里装着一瓶黑雨样本和一张没寄出的休学申请。',
     baseStats: { atk: 20, def: 20, hp: 95 }
   },
 
   // ===== R (8) =====
   {
-    id: 'char_013', name: '快递员小杨', rarity: 'R', specialty: 'scout', age: 26,
-    desc: '闲不住的前快递员，熟悉城市每条巷子。末日第一天还在想着把最后一单送完。',
+    id: 'char_013', name: '杨越川', rarity: 'R', specialty: 'scout', age: 27,
+    desc: '同城配送员。城市在他脑中不是地图，而是门禁坏掉的小区、能翻过去的院墙和愿意留后门的店主；他仍保留着最后一单无人签收的药。',
     baseStats: { atk: 20, def: 18, hp: 85 }
   },
   {
-    id: 'char_014', name: '退伍兵刘强', rarity: 'R', specialty: 'warrior', age: 32,
-    desc: '退伍后当了三年保镖，沉默可靠。不爱说大话，但每次都站在最危险的位置。',
+    id: 'char_014', name: '刘峥', rarity: 'R', specialty: 'warrior', age: 33,
+    desc: '退伍后做商场安保。说话前总要停半拍，不是迟钝，而是在确认自己能做到；他答应护送的第一家人没能抵达避难点，这让每句承诺都变得很重。',
     baseStats: { atk: 25, def: 20, hp: 90 }
   },
   {
-    id: 'char_015', name: '兽医孙芳', rarity: 'R', specialty: 'doctor', age: 30,
-    desc: '心软的动物医生，看到受伤的人比看到丧尸还难受。"能治狗就能治人，大概吧。"',
+    id: 'char_015', name: '孙芳菲', rarity: 'R', specialty: 'doctor', age: 31,
+    desc: '社区兽医。她能冷静处理撕裂伤，却会为每个没能救下的生命保留一块写名字的纱布；她常说人与动物不同，疼的时候却都只想有人在旁边。',
     baseStats: { atk: 15, def: 18, hp: 80 }
   },
   {
-    id: 'char_016', name: '烧烤摊老陈', rarity: 'R', specialty: 'chef', age: 42,
-    desc: '江湖气十足的夜市摊主，讲义气。用烧烤签子捅死过三只丧尸，事后还嫌弄脏了签子。',
+    id: 'char_016', name: '陈满仓', rarity: 'R', specialty: 'chef', age: 43,
+    desc: '夜市烧烤摊主。越害怕越爱讲笑话，收摊时却会反复数空凳子；他把最后一罐孜然看得比酒珍贵，因为那是旧日烟火气最直接的证据。',
     baseStats: { atk: 18, def: 16, hp: 75 }
   },
   {
-    id: 'char_017', name: '保安大哥', rarity: 'R', specialty: 'warrior', age: 36,
-    desc: '尽职尽责的老实人，灾变时锁好了小区每一扇门才撤离。做事慢但从不偷懒。',
+    id: 'char_017', name: '杜守义', rarity: 'R', specialty: 'warrior', age: 37,
+    desc: '住宅区门岗。撤离前他逐栋敲门，最后才发现自己的妻子已经从另一道门出去找他；他仍每天检查两遍门锁，像是在弥补那次错身。',
     baseStats: { atk: 22, def: 22, hp: 88 }
   },
   {
-    id: 'char_018', name: '电工小马', rarity: 'R', specialty: 'artisan', age: 31,
-    desc: '话痨型技术宅，修东西时停不下来地念叨。虽然烦人，但他接的线从没出过事故。',
+    id: 'char_018', name: '马照临', rarity: 'R', specialty: 'artisan', age: 32,
+    desc: '物业电工。修线路时会把每一步念出声，别人以为他话多，其实那是师父教他的防错清单；师父死在一次无人复核的合闸事故里。',
     baseStats: { atk: 16, def: 17, hp: 78 }
   },
   {
-    id: 'char_019', name: '药剂师何姐', rarity: 'R', specialty: 'doctor', age: 37,
-    desc: '严谨到强迫症的前药房主管。清点药品时谁都不许打扰她，但关键时刻总能找到救命药。',
+    id: 'char_019', name: '何静宜', rarity: 'R', specialty: 'doctor', age: 38,
+    desc: '医院药房主管。她用铅笔记录每一片药的去向，因为灾变首夜有人拿走退烧药换酒；她看似不近人情，却会把自己的止痛份额藏进伤员药袋。',
     baseStats: { atk: 15, def: 15, hp: 72 }
   },
   {
-    id: 'char_020', name: '猎手阿贵', rarity: 'R', specialty: 'shooter', age: 33,
-    desc: '粗犷豪爽的乡下猎户，好酒量。"以前打野猪，现在打丧尸，没啥区别。"',
+    id: 'char_020', name: '张进山', rarity: 'R', specialty: 'shooter', age: 34,
+    desc: '护林队猎手。嘴上把感染者叫“会走的靶”，每次扣扳机前却仍确认对方胸前有没有姓名牌；他粗声大气，是为了不让同伴听见自己的呼吸。',
     baseStats: { atk: 24, def: 16, hp: 82 }
   },
 
   // ===== N (10) =====
   {
-    id: 'char_021', name: '路人甲', rarity: 'N', specialty: 'warrior', age: 28,
-    desc: '连名字都懒得说的普通人。"活着就行，别的以后再说。"',
+    id: 'char_021', name: '陈默生', rarity: 'N', specialty: 'warrior', age: 28,
+    desc: '写字楼临时工。过去没人记得他的工位，灾变后他反而记住了每个同行者的名字；不爱出头，却总在需要搬动伤员时先伸手。',
     baseStats: { atk: 12, def: 10, hp: 60 }
   },
   {
-    id: 'char_022', name: '流浪汉老赵', rarity: 'N', specialty: 'scout', age: 50,
-    desc: '在桥洞住了十年的流浪者，反而最先适应末日。"有啥好怕的，我一直活在末日里。"',
+    id: 'char_022', name: '赵栖桥', rarity: 'N', specialty: 'scout', age: 51,
+    desc: '在高架桥下生活多年，熟悉城市被体面生活忽略的缝隙。他不喜欢别人叫自己可怜人，也不接受没有回报的施舍。',
     baseStats: { atk: 10, def: 12, hp: 65 }
   },
   {
-    id: 'char_023', name: '小学生豆豆', rarity: 'N', specialty: 'lucky', age: 11,
-    desc: '父母下落不明的勇敢小孩。眼尖手快，总能在废墟里翻出被大人忽略的好东西。',
+    id: 'char_023', name: '林豆豆', rarity: 'N', specialty: 'lucky', age: 11,
+    desc: '小学五年级学生。她把父母的失踪说成“迟到”，每天在守夜簿背面画一张寻人地图；大人不敢看的狭小角落，她总能发现东西。',
     baseStats: { atk: 8, def: 8, hp: 50 }
   },
   {
-    id: 'char_024', name: '超市收银员', rarity: 'N', specialty: 'chef', age: 25,
-    desc: '胆小但细心的姑娘，记得每种食品的保质期。末日里她的记忆力比任何检测仪都好使。',
+    id: 'char_024', name: '乔麦', rarity: 'N', specialty: 'chef', age: 26,
+    desc: '超市理货员。听见玻璃碎裂会发抖，却能在黑暗里背出整排食品的日期和位置；她不擅长安慰人，只会默默把更完整的那份递过去。',
     baseStats: { atk: 9, def: 10, hp: 55 }
   },
   {
-    id: 'char_025', name: '外卖小哥', rarity: 'N', specialty: 'scout', age: 23,
-    desc: '跑单跑出了超强方向感，骑电动车甩掉过一群丧尸。"这单超时了，但人还在。"',
+    id: 'char_025', name: '高驰', rarity: 'N', specialty: 'scout', age: 24,
+    desc: '外卖骑手。方向感来自无数次超时申诉，耐力来自不敢停下的人生；他的保温箱里留着一张未完成订单，收货地址正是三号营地。',
     baseStats: { atk: 11, def: 9, hp: 58 }
   },
   {
-    id: 'char_026', name: '大学生小林', rarity: 'N', specialty: 'artisan', age: 21,
-    desc: '理想主义的工科生，坚信科学能拯救世界。动手能力差但学东西极快，给他时间就行。',
+    id: 'char_026', name: '林砚秋', rarity: 'N', specialty: 'artisan', age: 21,
+    desc: '自动化专业学生。理论写满三本笔记，第一次接线仍烧坏了保险；他会为错误脸红，也会拆开重做，直到纸上的公式在现实里亮起灯。',
     baseStats: { atk: 10, def: 10, hp: 55 }
   },
   {
-    id: 'char_027', name: '广场舞大妈', rarity: 'N', specialty: 'leader', age: 55,
-    desc: '嗓门震天的社区风云人物。管不了丧尸但管得了人，营地秩序被她安排得明明白白。',
+    id: 'char_027', name: '吴桂兰', rarity: 'N', specialty: 'leader', age: 56,
+    desc: '社区志愿者。她能用三句话排好领水队伍，也会趁没人时对着失联通讯录逐个拨号；嗓门大，是因为她相信混乱里必须有人让大家听见。',
     baseStats: { atk: 8, def: 12, hp: 62 }
   },
   {
-    id: 'char_028', name: '网吧少年', rarity: 'N', specialty: 'shooter', age: 17,
-    desc: '两千小时FPS游戏经验的辍学少年。第一次摸真枪手抖得厉害，但瞄准直觉惊人。',
+    id: 'char_028', name: '裴烁', rarity: 'N', specialty: 'shooter', age: 17,
+    desc: '辍学的网吧少年。瞄准时能迅速计算角度，枪声响后却会手抖；他总拿游戏术语掩饰恐惧，因为承认害怕意味着承认自己还是个孩子。',
     baseStats: { atk: 14, def: 8, hp: 52 }
   },
   {
-    id: 'char_029', name: '健身教练', rarity: 'N', specialty: 'warrior', age: 30,
-    desc: '自恋的肌肉男，末日前还在发健身自拍。体能过硬但怕血，正在努力克服。',
+    id: 'char_029', name: '程野', rarity: 'N', specialty: 'warrior', age: 30,
+    desc: '健身房教练。能背人跑过两条街，却会在见血后脸色发白；他不再拍照展示力量，而是每天教体弱的人怎样少受一次伤。',
     baseStats: { atk: 15, def: 12, hp: 63 }
   },
   {
-    id: 'char_030', name: '退休老中医', rarity: 'N', specialty: 'doctor', age: 65,
-    desc: '固执的老头，坚持用草药治病。跑得慢脾气倔，但他配的止血散确实管用。',
+    id: 'char_030', name: '陆怀仁', rarity: 'N', specialty: 'doctor', age: 66,
+    desc: '退休中医。嘴上说新设备靠不住，配药前却会请年轻人复核剂量；他固执的是经验必须经得起结果，而不是旧方法天然正确。',
     baseStats: { atk: 8, def: 10, hp: 55 }
   }
 ];
 
-var PROFILE_VERSION = 4;
+var PROFILE_VERSION = 5;
 var PROFILE_ROWS = [
-  ['char_001', '克制坚定，保护欲极强', '最后防线', '驻防时战力提高20%', { guardPowerPercent: 20 }, [58, 52, 190], ['male', '#b97855', '#28221f', 'buzz', '#3f4a42', '#c9513d', 'square', 'stern', 'scar']],
-  ['char_002', '冷静理性，凡事结果优先', '战地手术', '营地治疗速度提高35%', { healSpeedPercent: 35 }, [32, 44, 175], ['female', '#e2ad88', '#342c2a', 'long', '#d8d5ca', '#6f9870', 'v', 'calm', 'mask']],
-  ['char_003', '乐观健谈，对机械近乎偏执', '废土工程师', '执行材料回收时产量提高35%', { salvageYieldPercent: 35 }, [40, 50, 185], ['male', '#c98b63', '#5c5148', 'bald', '#6b5846', '#d4a44d', 'round', 'warm', 'goggles']],
-  ['char_004', '疏离警觉，只相信自己的判断', '夜行猎手', '个人战力提高16%', { combatPowerPercent: 16 }, [68, 30, 145], ['male', '#9f694d', '#191817', 'hood', '#252b2b', '#8fa3a1', 'long', 'wary', 'eyepatch']],
-  ['char_005', '强势自律，把秩序看得高于一切', '重建秩序', '士气不会低于45', { moraleFloor: 45 }, [38, 58, 190], ['male', '#b77d5e', '#34302b', 'side', '#4c5550', '#d4a44d', 'square', 'stern', 'scarf']],
+  ['char_001', '寡言克制，遇险先数出口再数人', '最后撤离', '驻防时战力提高20%', { guardPowerPercent: 20 }, [58, 52, 190], ['male', '#b97855', '#28221f', 'buzz', '#3f4a42', '#c9513d', 'square', 'stern', 'scar']],
+  ['char_002', '精确冷静，把关心藏进医嘱和剂量', '无灯手术', '营地治疗速度提高35%', { healSpeedPercent: 35 }, [32, 44, 175], ['female', '#e2ad88', '#342c2a', 'long', '#d8d5ca', '#6f9870', 'v', 'calm', 'mask']],
+  ['char_003', '笑声很多，真正难过时反而沉默', '废城机巧', '执行材料回收时产量提高35%', { salvageYieldPercent: 35 }, [40, 50, 185], ['male', '#c98b63', '#5c5148', 'bald', '#6b5846', '#d4a44d', 'round', 'warm', 'goggles']],
+  ['char_004', '疏离敏锐，习惯先怀疑命令的来源', '静默校准', '个人战力提高16%', { combatPowerPercent: 16 }, [68, 30, 145], ['male', '#9f694d', '#191817', 'hood', '#252b2b', '#8fa3a1', 'long', 'wary', 'eyepatch']],
+  ['char_005', '强势自律，愿意承担秩序带来的怨恨', '十二人之外', '士气不会低于45', { moraleFloor: 45 }, [38, 58, 190], ['male', '#b77d5e', '#34302b', 'side', '#4c5550', '#d4a44d', 'square', 'stern', 'scarf']],
 
-  ['char_006', '温柔倔强，无法放弃任何伤员', '急救本能', '营地治疗速度提高20%', { healSpeedPercent: 20 }, [26, 36, 145], ['female', '#e3b18d', '#30251f', 'twintail', '#d9d8cf', '#c9513d', 'v', 'warm', 'bandage']],
-  ['char_007', '沉默谨慎，习惯先观察再行动', '山野追踪', '任务遭遇危险概率降低12%', { encounterReduction: 12 }, [45, 32, 130], ['male', '#ae7651', '#2a251f', 'cap', '#4c5c45', '#b78b52', 'long', 'wary', 'scarf']],
-  ['char_008', '脾气暴躁，对手艺绝不妥协', '精炼回收', '执行材料回收时产量提高20%', { salvageYieldPercent: 20 }, [38, 44, 150], ['male', '#b87b56', '#302721', 'crop', '#5c4a3e', '#d4a44d', 'square', 'stern', 'goggles']],
-  ['char_009', '豁达幽默，认为热饭能稳住人心', '慰藉料理', '全员用餐额外恢复3点士气', { mealMoraleBonus: 3 }, [28, 38, 145], ['male', '#c98f67', '#3a3029', 'cap', '#6d5c42', '#d4a44d', 'round', 'cheerful', 'apron']],
-  ['char_010', '正义感强，危险时永远站在前排', '战术警戒', '驻防时战力提高12%', { guardPowerPercent: 12 }, [52, 40, 145], ['female', '#d7a17d', '#272321', 'pony', '#34433f', '#c9513d', 'square', 'stern', 'scar']],
-  ['char_011', '社交拘谨，面对设备时异常自信', '精密拆解', '执行材料回收时产量提高20%', { salvageYieldPercent: 20 }, [36, 34, 125], ['male', '#d2a17f', '#24211f', 'messy', '#394749', '#6f9191', 'long', 'calm', 'glasses']],
-  ['char_012', '大胆乐观，总能把坏事变成机会', '逆境好运', '任务奖励提高15%', { missionRewardPercent: 15 }, [35, 28, 120], ['female', '#e7b68f', '#5a3929', 'long', '#66524c', '#d4a44d', 'v', 'cheerful', 'headset']],
+  ['char_006', '温柔倔强，记得每个伤员怕疼的方式', '握住这里', '营地治疗速度提高20%', { healSpeedPercent: 20 }, [26, 36, 145], ['female', '#e3b18d', '#30251f', 'twintail', '#d9d8cf', '#c9513d', 'v', 'warm', 'bandage']],
+  ['char_007', '沉默谨慎，会为观察设下决断期限', '折枝寻迹', '任务遭遇危险概率降低12%', { encounterReduction: 12 }, [45, 32, 130], ['male', '#ae7651', '#2a251f', 'cap', '#4c5c45', '#b78b52', 'long', 'wary', 'scarf']],
+  ['char_008', '脾气急躁，对承重与连接近乎苛刻', '不废一寸钢', '执行材料回收时产量提高20%', { salvageYieldPercent: 20 }, [38, 44, 150], ['male', '#b87b56', '#302721', 'crop', '#5c4a3e', '#d4a44d', 'square', 'stern', 'goggles']],
+  ['char_009', '温厚幽默，习惯用一顿饭替人说话', '记忆的味道', '全员用餐额外恢复3点士气', { mealMoraleBonus: 3 }, [28, 38, 145], ['male', '#c98f67', '#3a3029', 'cap', '#6d5c42', '#d4a44d', 'round', 'cheerful', 'apron']],
+  ['char_010', '正直锐利，服从行动但追问每份代价', '第一道门', '驻防时战力提高12%', { guardPowerPercent: 12 }, [52, 40, 145], ['female', '#d7a17d', '#272321', 'pony', '#34433f', '#c9513d', 'square', 'stern', 'scar']],
+  ['char_011', '面对人群拘谨，面对设备思路清晰', '听见杂波', '执行材料回收时产量提高20%', { salvageYieldPercent: 20 }, [36, 34, 125], ['male', '#d2a17f', '#24211f', 'messy', '#394749', '#6f9191', 'long', 'calm', 'glasses']],
+  ['char_012', '明亮大胆，用观察解释自己的好运', '裂缝寻光', '任务奖励提高15%', { missionRewardPercent: 15 }, [35, 28, 120], ['female', '#e7b68f', '#5a3929', 'long', '#66524c', '#d4a44d', 'v', 'cheerful', 'headset']],
 
-  ['char_013', '闲不下来，路线记忆极好', '熟路快行', '体力消耗降低10%', { staminaCostReduction: 10 }, [31, 24, 105], ['male', '#c78b67', '#302824', 'cap', '#4b5650', '#d4a44d', 'oval', 'alert', 'headset']],
-  ['char_014', '沉稳可靠，从不夸大承诺', '标准警戒', '驻防时战力提高8%', { guardPowerPercent: 8 }, [38, 30, 120], ['male', '#b77855', '#26221e', 'buzz', '#414a43', '#8b8170', 'square', 'calm', 'scar']],
-  ['char_015', '心软细致，对伤痛格外敏感', '兽医经验', '营地治疗速度提高12%', { healSpeedPercent: 12 }, [25, 30, 110], ['female', '#d9a47f', '#46342c', 'braid', '#cbc7b9', '#6f9870', 'oval', 'warm', 'glasses']],
-  ['char_016', '讲义气，越混乱越能活跃气氛', '烟火气', '全员用餐额外恢复2点士气', { mealMoraleBonus: 2 }, [29, 26, 112], ['male', '#ad704c', '#29221e', 'crop', '#604a3c', '#c9513d', 'round', 'cheerful', 'apron']],
-  ['char_017', '尽职保守，习惯把风险挡在门外', '守门人', '驻防时战力提高6%', { guardPowerPercent: 6 }, [34, 38, 130], ['male', '#c18965', '#31302b', 'crop', '#3f4642', '#d4a44d', 'square', 'calm', 'cap']],
-  ['char_018', '话多手快，拆东西比解释更擅长', '线路回收', '执行材料回收时产量提高12%', { salvageYieldPercent: 12 }, [28, 29, 105], ['male', '#c98f6c', '#3d3129', 'messy', '#3f5150', '#6f9191', 'oval', 'alert', 'goggles']],
-  ['char_019', '严谨克制，对药品数量极度敏感', '剂量管理', '营地治疗速度提高10%', { healSpeedPercent: 10 }, [23, 27, 100], ['female', '#d6a07c', '#312722', 'bob', '#d4d0c3', '#c9513d', 'v', 'stern', 'glasses']],
-  ['char_020', '粗犷直接，面对猎物毫不迟疑', '猎物直觉', '个人战力提高8%', { combatPowerPercent: 8 }, [39, 25, 108], ['male', '#9f6548', '#29231f', 'cap', '#4e493c', '#b78b52', 'square', 'wary', 'scarf']],
+  ['char_013', '急性子，记路靠的是人和生活痕迹', '最后一单', '体力消耗降低10%', { staminaCostReduction: 10 }, [31, 24, 105], ['male', '#c78b67', '#302824', 'cap', '#4b5650', '#d4a44d', 'oval', 'alert', 'headset']],
+  ['char_014', '沉稳可靠，不说自己做不到的承诺', '半拍承诺', '驻防时战力提高8%', { guardPowerPercent: 8 }, [38, 30, 120], ['male', '#b77855', '#26221e', 'buzz', '#414a43', '#8b8170', 'square', 'calm', 'scar']],
+  ['char_015', '细腻心软，面对伤口时反而镇定', '生命无别', '营地治疗速度提高12%', { healSpeedPercent: 12 }, [25, 30, 110], ['female', '#d9a47f', '#46342c', 'braid', '#cbc7b9', '#6f9870', 'oval', 'warm', 'glasses']],
+  ['char_016', '仗义健谈，害怕时会讲更多笑话', '一撮孜然', '全员用餐额外恢复2点士气', { mealMoraleBonus: 2 }, [29, 26, 112], ['male', '#ad704c', '#29221e', 'crop', '#604a3c', '#c9513d', 'round', 'cheerful', 'apron']],
+  ['char_017', '尽职谨慎，关门前必定再数一遍人', '两遍门锁', '驻防时战力提高6%', { guardPowerPercent: 6 }, [34, 38, 130], ['male', '#c18965', '#31302b', 'crop', '#3f4642', '#d4a44d', 'square', 'calm', 'cap']],
+  ['char_018', '话多手快，用复述步骤抵抗失误', '带电复核', '执行材料回收时产量提高12%', { salvageYieldPercent: 12 }, [28, 29, 105], ['male', '#c98f6c', '#3d3129', 'messy', '#3f5150', '#6f9191', 'oval', 'alert', 'goggles']],
+  ['char_019', '严谨克制，宁愿被误解也不浪费药', '铅笔账本', '营地治疗速度提高10%', { healSpeedPercent: 10 }, [23, 27, 100], ['female', '#d6a07c', '#312722', 'bob', '#d4d0c3', '#c9513d', 'v', 'stern', 'glasses']],
+  ['char_020', '粗声寡言，每次开枪前仍确认目标身份', '山风停处', '个人战力提高8%', { combatPowerPercent: 8 }, [39, 25, 108], ['male', '#9f6548', '#29231f', 'cap', '#4e493c', '#b78b52', 'square', 'wary', 'scarf']],
 
-  ['char_021', '现实随和，只想踏实活下去', '求生反应', '个人战力提高3%', { combatPowerPercent: 3 }, [22, 18, 82], ['male', '#c78a64', '#342b26', 'short', '#494c46', '#8b8170', 'oval', 'wary', 'bandage']],
-  ['char_022', '看似消沉，实际极懂城市缝隙', '桥下生存', '任务遭遇危险概率降低5%', { encounterReduction: 5 }, [18, 24, 95], ['male', '#9c674b', '#50483f', 'messy', '#544c43', '#8b8170', 'long', 'calm', 'hood']],
-  ['char_023', '勇敢好奇，总能看到被忽略的东西', '小小发现家', '任务奖励提高8%', { missionRewardPercent: 8 }, [14, 15, 72], ['male', '#e0ad83', '#33271f', 'cap', '#596153', '#d4a44d', 'round', 'cheerful', 'bandage']],
-  ['char_024', '胆小细心，对库存变化非常敏锐', '保质期记忆', '全员用餐额外恢复1点士气', { mealMoraleBonus: 1 }, [16, 20, 80], ['female', '#dfac86', '#3c2d27', 'twintail', '#55615b', '#c9513d', 'round', 'wary', 'scarf']],
-  ['char_025', '急性子，方向感和耐力都很可靠', '跑单体能', '体力消耗降低8%', { staminaCostReduction: 8 }, [24, 17, 85], ['male', '#c98a63', '#25211f', 'helmet', '#47594f', '#d4a44d', 'oval', 'alert', 'headset']],
-  ['char_026', '理想主义，愿意反复试错学习', '快速学习', '执行材料回收时产量提高8%', { salvageYieldPercent: 8 }, [18, 18, 82], ['male', '#d8a47f', '#332a24', 'messy', '#465359', '#6f9191', 'long', 'calm', 'glasses']],
-  ['char_027', '热心强势，天然喜欢组织所有人', '社区主心骨', '士气不会低于30', { moraleFloor: 30 }, [17, 25, 92], ['female', '#bf815f', '#4b4038', 'bun', '#665349', '#d4a44d', 'square', 'stern', 'scarf']],
-  ['char_028', '嘴硬胆小，但对射击有惊人直觉', '屏息瞄准', '个人战力提高5%', { combatPowerPercent: 5 }, [29, 14, 76], ['male', '#d3a17d', '#27231f', 'hood', '#383f45', '#6f9191', 'long', 'wary', 'headset']],
-  ['char_029', '自信外向，体能好但仍在适应血腥', '耐力训练', '体力消耗降低5%', { staminaCostReduction: 5 }, [30, 22, 100], ['male', '#a96f50', '#241f1c', 'buzz', '#4d5147', '#c9513d', 'square', 'cheerful', 'bandage']],
-  ['char_030', '固执慢热，相信经验胜过新设备', '草药止血', '营地治疗速度提高8%', { healSpeedPercent: 8 }, [15, 23, 88], ['male', '#b77e5d', '#70675e', 'bald', '#5d5749', '#6f9870', 'long', 'calm', 'glasses']]
+  ['char_021', '安静随和，习惯先记住身边人的名字', '无名者伸手', '个人战力提高3%', { combatPowerPercent: 3 }, [22, 18, 82], ['male', '#c78a64', '#342b26', 'short', '#494c46', '#8b8170', 'oval', 'wary', 'bandage']],
+  ['char_022', '自尊敏锐，熟悉城市被忽略的缝隙', '桥影地图', '任务遭遇危险概率降低5%', { encounterReduction: 5 }, [18, 24, 95], ['male', '#9c674b', '#50483f', 'messy', '#544c43', '#8b8170', 'long', 'calm', 'hood']],
+  ['char_023', '勇敢好奇，把失踪理解成暂时迟到', '地图背面', '任务奖励提高8%', { missionRewardPercent: 8 }, [14, 15, 72], ['male', '#e0ad83', '#33271f', 'cap', '#596153', '#d4a44d', 'round', 'cheerful', 'bandage']],
+  ['char_024', '胆怯细心，不会安慰人却会让出好东西', '日期成列', '全员用餐额外恢复1点士气', { mealMoraleBonus: 1 }, [16, 20, 80], ['female', '#dfac86', '#3c2d27', 'twintail', '#55615b', '#c9513d', 'round', 'wary', 'scarf']],
+  ['char_025', '急性子，靠持续移动压住心里的慌乱', '不熄火路线', '体力消耗降低8%', { staminaCostReduction: 8 }, [24, 17, 85], ['male', '#c98a63', '#25211f', 'helmet', '#47594f', '#d4a44d', 'oval', 'alert', 'headset']],
+  ['char_026', '理想认真，犯错后会拆开重做直到成功', '纸上亮灯', '执行材料回收时产量提高8%', { salvageYieldPercent: 8 }, [18, 18, 82], ['male', '#d8a47f', '#332a24', 'messy', '#465359', '#6f9191', 'long', 'calm', 'glasses']],
+  ['char_027', '热心强势，习惯让混乱中的人先排成队', '让人听见', '士气不会低于30', { moraleFloor: 30 }, [17, 25, 92], ['female', '#bf815f', '#4b4038', 'bun', '#665349', '#d4a44d', 'square', 'stern', 'scarf']],
+  ['char_028', '嘴硬敏感，用游戏术语遮掩真实恐惧', '准星以后', '个人战力提高5%', { combatPowerPercent: 5 }, [29, 14, 76], ['male', '#d3a17d', '#27231f', 'hood', '#383f45', '#6f9191', 'long', 'wary', 'headset']],
+  ['char_029', '外向要强，正在学习承认自己也会害怕', '背负练习', '体力消耗降低5%', { staminaCostReduction: 5 }, [30, 22, 100], ['male', '#a96f50', '#241f1c', 'buzz', '#4d5147', '#c9513d', 'square', 'cheerful', 'bandage']],
+  ['char_030', '固执谨慎，相信经验也必须接受复核', '旧方新证', '营地治疗速度提高8%', { healSpeedPercent: 8 }, [15, 23, 88], ['male', '#b77e5d', '#70675e', 'bald', '#5d5749', '#6f9870', 'long', 'calm', 'glasses']]
 ];
+
+var VOICE_ROWS = {
+  char_001: ['短句，先报人数与退路', '先报人数。退路在哪？', '把代价说清，我来收尾。', '标记出口，回程不走同一条线。', '门关之前，再数一遍人。'],
+  char_002: ['用精确数据代替安慰', '先报伤情，不要说“还好”。', '能救的人一个也不放弃，药量由我决定。', '每隔十分钟回报一次体征。', '疼就说，忍耐不会让伤口愈合。'],
+  char_003: ['用玩笑卸掉压力，谈机器时极认真', '动静不小，至少说明这堆废铁还有脾气。', '给我一刻钟，坏路也能拆出一条活路。', '别踢那根线，我刚说服它继续工作。', '能修的先别扔，人的记性没有零件可靠。'],
+  char_004: ['音量很低，永远先核对来源', '别信呼号，先对暗码。', '我会扣下第一枪，直到看清目标。', '屋顶有反光，我们已经被看见了。', '今晚换频，那个杂音在学我们的节奏。'],
+  char_005: ['措辞正式，把责任说在命令前面', '我确认接令，也确认后果由我承担。', '先定规则，再谈例外。', '队形不变，掉队的人由最后一组带回。', '秩序不是让人闭嘴，是让每个人知道下一步。'],
+  char_006: ['语气温和，要求却不容商量', '把手按在这里，看着我呼吸。', '先救最危险的，不按谁喊得最大声。', '伤员走中间，我来盯他们的脸色。', '今天谁换了药，来我这里报名字。'],
+  char_007: ['观察细密，每句话都有时间边界', '新折痕不到半天，附近有人。', '再看三分钟；没有新迹象就撤。', '草叶倒向不对，前面那条路有人走过。', '风会盖住脚步，也会把我们的气味送出去。'],
+  char_008: ['语速快，对结构问题毫不客气', '这不是门，是一堆等着砸人的废钢。', '撑十分钟够了，十一分钟谁也别信它。', '靠右走，左边那根梁已经在说遗言。', '谁又拿我的铆钉垫桌脚了？'],
+  char_009: ['用食物和旧日味道谈论希望', '先别争，饿着肚子的人听不进道理。', '这口粮能分，但得让每个人知道分给了谁。', '闻到焦味别慌，是我留的路标。', '今晚的汤淡，至少还是热的。'],
+  char_010: ['像宣读笔录，关键处会追问', '身份、人数、武器，一项项回答。', '命令我执行，但撤离顺序必须现在说清。', '前方封锁，我去开第一道门。', '站岗不是摆样子，眼睛离开缺口就换人。'],
+  char_011: ['对人结巴，对信号流畅', '那、那个……先别说话，底噪里还有一层编码。', '让我把频谱拆开，它不会比人更会撒谎。', '信号在移动，或者发信的人正在被移动。', '别碰旋钮，我刚找到它呼吸的间隔。'],
+  char_012: ['明快大胆，总把发现讲成可验证的线索', '好消息：这里有人来过。坏消息：脚印还很新。', '运气只能帮一次，第二次得靠准备。', '我去看那道光，你们盯住我的回程标记。', '裂缝里会透光，前提是先承认墙已经裂了。'],
+  char_013: ['说话急，方向感来自生活细节', '这条街我送过单，后门比地图上的近。', '别跟路牌走，跟晾衣绳和油烟口走。', '过两个红棚子右转，那里以前能穿巷。', '最后一单没送到，这次我不让人等。'],
+  char_014: ['寡言，承诺总留有现实余地', '我能守半小时，更多不敢答应。', '做得到的我点头，做不到的现在就说。', '我走最后，谁慢了喊一声。', '门轴上过油了，今晚不会替我们报警。'],
+  char_015: ['对生命一视同仁，解释伤情很细', '伤口边缘发热，先处理，别等它恶化。', '药不多，但该用的时候省下来就是浪费。', '脚印里有血，伤者走不了太快。', '活物怕疼的样子都一样。'],
+  char_016: ['越害怕越爱讲笑话，认真时突然安静', '听这动静，客人不少，可惜今天没备桌。', '我先把火引开，你们端主菜——我是说物资。', '别笑，这撮孜然真能盖住血腥味。', '能吃热饭的人，明天才有力气继续怕。'],
+  char_017: ['像交接班记录，事事复核两遍', '人数我点过了，再点一遍就出发。', '锁一道不算锁，退路一道也不算退路。', '前门闭合，侧门留人，口令不变。', '少一个人都不叫关门。'],
+  char_018: ['靠复述步骤保持镇定', '先断电，再验线，然后才轮到手。', '我说一遍，你们复述一遍，错在这里比慢更贵。', '红线别踩，蓝线也别踩——干脆跟我脚印走。', '设备没坏，它只是被错误使用太久了。'],
+  char_019: ['语气冷硬，所有判断都落在账本上', '伤者三人，药只够两人完整疗程。', '先保住能恶化的伤，情绪不能替代剂量。', '沿途用药全部记账，回去我要核对。', '我不是舍不得药，我是怕明天没有药。'],
+  char_020: ['粗声慢语，开枪前必问身份', '站住，报名字。再往前一步我才举枪。', '看清是人还是尸，再谈快不快。', '山里迷路看风，城里迷路看谁在撒谎。', '枪口放低，营地里不该靠恐惧认路。'],
+  char_021: ['话少，称呼别人时一定带名字', '我记得这个声音，上次不是从这个方向来的。', '你们定，我把需要搬的人带回来。', '路不熟，但我记住了每个人走过的位置。', '名字写进簿子，就不算没人知道。'],
+  char_022: ['克制敏感，擅长指出城市盲区', '桥下有人住过，灰还没凉透。', '正门给有钥匙的人走，我们走没人看的地方。', '排水渠通向后街，只是得低着头。', '城市从不只有地图上那一层。'],
+  char_023: ['把危险说成探险，但从不丢下别人', '我找到新箭头了，不是我们画的！', '可以去看，但要先系好回来的绳子。', '地图背面还有路，只是大人以前没画。', '迟到的人也会回来，我们得留盏灯。'],
+  char_024: ['声音很轻，用具体物品表达关心', '罐头日期还行，这盒留给伤员吧。', '我、我可以少拿一点，但别让他们空着手。', '包装纸是新的，附近可能还有人。', '我把最好的一份放在最上面了。'],
+  char_025: ['句子像发动机一样不停顿', '路线有三条最短那条堵了第二条会响第三条跟我走。', '别停，停下来脑子就会把坏事都想一遍。', '我先绕一圈，回来之前别挪标记。', '车不熄火，人就还有下一站。'],
+  char_026: ['认真解释原理，犯错时直接承认', '图纸上能通，现场还得重新量。', '刚才那次是我算错了；拆开重做。', '这盏灯亮起前，谁都别碰裸线。', '纸上的光不算光，点亮了才算。'],
+  char_027: ['嗓门洪亮，把混乱快速排成秩序', '听我说！伤员左边，能走的右边，别挤！', '一个个来，谁都不会因为喊得小声被漏掉。', '前后各一排，中间留给抬担架的。', '有名字就报名字，没名字也先领水。'],
+  char_028: ['满口战术术语，关键时刻会露出少年气', '前面是高危区……不是，我不是怕，我在报点。', '我能打中，但第一枪之后你们得提醒我呼吸。', '视野清空，目标还没刷新——还没出现。', '今天命中率不错，手只抖了两次。'],
+  char_029: ['故作轻松，行动上总主动承担重量', '这点东西我一个人背，别跟我抢表现。', '我能扛，但见血了记得提醒我看别处。', '重的给我，跑得慢的跟在我影子里。', '力气不是摆出来的，是有人走不动时用的。'],
+  char_030: ['慢条斯理，旧经验后面总跟一句复核', '先看舌色——算了，先量体温，两个都要。', '老办法可用，但剂量让年轻人再核一遍。', '草药认错一味，救命方就会变催命方。', '经验不是免检牌，活下来才算对。']
+};
 
 var profiles = {};
 for (var p = 0; p < PROFILE_ROWS.length; p++) {
@@ -781,6 +814,10 @@ for (var p = 0; p < PROFILE_ROWS.length; p++) {
     appearance: {
       gender: row[6][0], skin: row[6][1], hair: row[6][2], hairStyle: row[6][3],
       outfit: row[6][4], accent: row[6][5], face: row[6][6], expression: row[6][7], accessory: row[6][8]
+    },
+    voice: {
+      style: VOICE_ROWS[row[0]][0], contact: VOICE_ROWS[row[0]][1],
+      decision: VOICE_ROWS[row[0]][2], travel: VOICE_ROWS[row[0]][3], camp: VOICE_ROWS[row[0]][4]
     }
   };
 }
@@ -845,6 +882,7 @@ for (var i = 0; i < characters.length; i++) {
   characters[i].trait = characters[i].traits[0];
   characters[i].baseStats = profile.baseStats;
   characters[i].appearance = profile.appearance;
+  characters[i].voice = profile.voice;
 }
 
 module.exports = characters;
@@ -909,14 +947,22 @@ function getDefaultState() {
     salvage: { day: 0, runs: 0 },
     merchantAvailable: false,
     merchantShop: [],
+    missionOpeningHistory: {},
+    missionEventHistory: {},
+    missionTravelHistory: {},
     gacha: {
       totalPulls: 0,
       srPity: 0,
       ssrPity: 0,
     },
+    adCounts: {
+      lastResetDay: 0,
+      rewarded_ten_pull: 0,
+    },
     story: {
       mainQuest: 'quest_001',
       completedQuests: [],
+      prologueSeen: false,
       flags: {},
     },
     stats: {
@@ -971,6 +1017,8 @@ function load(slot) {
     if (!raw) return null;
     var state = migrate(JSON.parse(raw));
     state.saveSlot = normalizeSlot(slot);
+    var migratedRaw = JSON.stringify(state);
+    if (migratedRaw !== raw) tap.setStorageSync(slotKey(slot), migratedRaw);
     return state;
   } catch (e) {
     console.error('Load failed:', e);
@@ -1042,9 +1090,87 @@ function getSaveSlots() {
   return result;
 }
 
+function replaceMemberReference(list, oldId, newId) {
+  if (!Array.isArray(list)) return;
+  var result = [];
+  for (var i = 0; i < list.length; i++) {
+    var value = list[i] === oldId ? newId : list[i];
+    if (result.indexOf(value) === -1) result.push(value);
+  }
+  list.length = 0;
+  for (var j = 0; j < result.length; j++) list.push(result[j]);
+}
+
+function remapDuplicateReferences(state, duplicateId, primaryId) {
+  var buildings = state.buildings || {};
+  replaceMemberReference(buildings.tower && buildings.tower.guards, duplicateId, primaryId);
+  replaceMemberReference(buildings.tent && buildings.tent.patients, duplicateId, primaryId);
+  replaceMemberReference(buildings.dormitory && buildings.dormitory.residents, duplicateId, primaryId);
+  var missions = state.activeMissions || [];
+  for (var i = 0; i < missions.length; i++) {
+    replaceMemberReference(missions[i].memberIds, duplicateId, primaryId);
+  }
+}
+
+function preserveDuplicateEquipment(state, primary, duplicate) {
+  if (!primary.equipment) primary.equipment = { weapon: null, armor: null };
+  var duplicateEquipment = duplicate.equipment || {};
+  var slots = ['weapon', 'armor'];
+  for (var i = 0; i < slots.length; i++) {
+    var slot = slots[i];
+    var item = duplicateEquipment[slot];
+    if (!item) continue;
+    if (!primary.equipment[slot]) {
+      primary.equipment[slot] = item;
+    } else if (primary.equipment[slot].instanceId !== item.instanceId) {
+      state.equipmentBag.push(item);
+    }
+  }
+}
+
+function normalizeAndDedupeMembers(state) {
+  var members = state.members || [];
+  var uniqueMembers = [];
+  var ownedByCharacter = {};
+  var fragmentRewards = { N: 5, R: 10, SR: 30, SSR: 80 };
+  for (var i = 0; i < members.length; i++) {
+    var member = members[i];
+    var profile = getCharacterProfile(member.charId || member.id);
+    if (!profile) {
+      uniqueMembers.push(member);
+      continue;
+    }
+    member.charId = profile.id;
+    var primary = ownedByCharacter[profile.id];
+    if (!primary) {
+      ownedByCharacter[profile.id] = member;
+      uniqueMembers.push(member);
+      continue;
+    }
+    primary.star = Math.max(primary.star || 1, member.star || 1);
+    primary.level = Math.max(primary.level || 1, member.level || 1);
+    primary.exp = Math.max(primary.exp || 0, member.exp || 0);
+    preserveDuplicateEquipment(state, primary, member);
+    state.fragments[profile.id] = (state.fragments[profile.id] || 0) + (fragmentRewards[profile.rarity] || 5);
+    remapDuplicateReferences(state, member.id, primary.id);
+  }
+  state.members = uniqueMembers;
+}
+
 function migrate(state) {
   if (!state || typeof state !== 'object') return getDefaultState();
   mergeMissing(state, getDefaultState());
+
+  if (state.merchantAvailable && Array.isArray(state.merchantShop) && state.merchantShop.length > 0) {
+    var hasUnsoldMerchantItem = false;
+    for (var ms = 0; ms < state.merchantShop.length; ms++) {
+      if (!state.merchantShop[ms].sold) {
+        hasUnsoldMerchantItem = true;
+        break;
+      }
+    }
+    if (!hasUnsoldMerchantItem) state.merchantShop = [];
+  }
 
   var buildingKeys = ['tent', 'dormitory', 'command', 'radio', 'tower', 'canteen', 'workshop', 'wall'];
   if (!state.buildings) state.buildings = {};
@@ -1055,6 +1181,8 @@ function migrate(state) {
       state.buildings[key].level = 1;
     }
   }
+
+  normalizeAndDedupeMembers(state);
 
   var members = state.members || [];
   for (var j = 0; j < members.length; j++) {
@@ -1118,6 +1246,19 @@ function migrate(state) {
     if (!activeMissions[k].interactionRewards) activeMissions[k].interactionRewards = {};
     if (!activeMissions[k].interactionsUsed) activeMissions[k].interactionsUsed = [];
     if (typeof activeMissions[k].daysElapsed !== 'number') activeMissions[k].daysElapsed = 0;
+    var missionType = activeMissions[k].mission && activeMissions[k].mission.type;
+    var eventChain = activeMissions[k].eventChain;
+    var nextEventIds = eventChain && eventChain.nextEventIds;
+    if (missionType && Array.isArray(nextEventIds) && nextEventIds.length === 1) {
+      var nextEventId = nextEventIds[0];
+      if (nextEventId === missionType + '_pressure_2' || nextEventId === missionType + '_trace_2') {
+        eventChain.nextEventIds = [missionType + '_pressure_2', missionType + '_trace_2'];
+      } else if (nextEventId === missionType + '_threat_3' || nextEventId === missionType + '_opportunity_3') {
+        eventChain.nextEventIds = [missionType + '_threat_3', missionType + '_opportunity_3'];
+      } else if (nextEventId === missionType + '_resolution_4' || nextEventId === missionType + '_secret_4') {
+        eventChain.nextEventIds = [missionType + '_resolution_4', missionType + '_secret_4'];
+      }
+    }
   }
 
   if (!Array.isArray(state.pendingMissionInteractions)) state.pendingMissionInteractions = [];
@@ -1658,165 +1799,122 @@ module.exports = {
 __modules["js/data/story-scripts.js"] = function(module, exports, require) {
 module.exports = [
   {
-    id: 'quest_001', day: 1, title: '序章：末日降临',
-    triggerType: 'day', triggerValue: 1,
+    id: 'quest_001', day: 1, title: '第一幕：守夜簿', triggerType: 'day', triggerValue: 1,
     narrative: [
-      '病毒爆发后的第14天...',
-      '你带着两名幸存者在废墟中找到了一块空地。',
-      '"我们需要建立一个营地，才能在这个末日中活下去。"',
-      '你看了看周围的断壁残垣，决定就地扎营。'
+      '黄昏前，发电机第一次稳定运转。泵站屋顶的旧钟慢了七分钟，院外却已经出现感染者拖行的影子。',
+      '你把“食物、床位、退路”写在守夜簿首页，没有写希望。希望太轻，压不住风。',
+      '电台里传来短促呼吸声。对方没有报名字，只问：“七号营地，还有人吗？”',
+      '你按下发射键：“有人。今晚之后也会有。”'
     ],
-    rewards: { money: 50 },
-    unlocks: {},
-    nextQuest: 'quest_002'
+    rewards: { money: 50 }, unlocks: {}, nextQuest: 'quest_002'
   },
   {
-    id: 'quest_002', day: 3, title: '发现废弃电台',
-    triggerType: 'day', triggerValue: 3,
+    id: 'quest_002', day: 3, title: '零号频段', triggerType: 'day', triggerValue: 3,
     narrative: [
-      '搜索附近区域时，你发现了一台废弃的军用电台。',
-      '"如果能修好它，也许能联系到其他幸存者..."',
-      '你决定把它搬回营地。'
+      '凌晨三点十七分，废弃电台在没有供电的情况下亮了七秒。频段显示为零，扬声器里依次响起“一、三、七”。',
+      '周围登记过的避难点里，一号和三号早已失联。只有七号仍在回答。',
+      '噪音深处有人敲击金属：三短、两长、三短。那不是求救码，更像是在确认你是否听见。',
+      '你把频率抄进守夜簿。纸页上，前任留下的墨迹正好圈住同一行。'
     ],
-    rewards: { gems: 10 },
-    unlocks: { building: 'radio' },
-    nextQuest: 'quest_003'
+    rewards: { gems: 10 }, unlocks: { building: 'radio' }, nextQuest: 'quest_003'
   },
   {
-    id: 'quest_003', day: 5, title: '第一次尸潮',
-    triggerType: 'day', triggerValue: 5,
+    id: 'quest_003', day: 5, title: '会转头的尸群', triggerType: 'day', triggerValue: 5,
     narrative: [
-      '入夜后，远处传来密集的脚步声和嘶吼。',
-      '"不好！是尸潮！大量丧尸正在逼近！"',
-      '你意识到营地的防御远远不够。',
-      '"我们必须修建哨塔，才能在尸潮中活下来。"'
+      '夜风把电台测试音送过围墙。远处原本散乱的感染者同时停步，像一片被线牵住的草，朝营地方向转过头。',
+      '它们不是看见了灯，也不是闻见了血。它们在听。',
+      '第一只感染者撞上铁门时，旧钟恰好走到整点。你下令熄灭广播、加固哨塔，并把这个规律记在纸上。',
+      '白塔从未在公告里提过感染者会回应频率。'
     ],
-    rewards: { money: 100, wood: 20 },
-    unlocks: { building: 'tower' },
-    nextQuest: 'quest_004'
+    rewards: { money: 100, wood: 20 }, unlocks: { building: 'tower' }, nextQuest: 'quest_004'
   },
   {
-    id: 'quest_004', day: 7, title: '武器蓝图',
-    triggerType: 'day', triggerValue: 7,
+    id: 'quest_004', day: 7, title: '灰塔图纸', triggerType: 'day', triggerValue: 7,
     narrative: [
-      '一名幸存者在废弃工厂里找到了一份武器改造蓝图。',
-      '"有了这个，我们就能制造更强的武器了！"',
-      '你立刻决定建造工坊来研发装备。',
-      '末日之中，拥有更好的武器意味着更多生存的希望。'
+      '回收队带回一只烧变形的工具箱。夹层里藏着泵站改造图，右下角盖着“黑雨应急工程”的灰色印章。',
+      '图纸把维修间标作军械维护区，把水井标作样本冷却口。七号营地从来不只是一座避难所。',
+      '你没有把猜测写进公告，只让工坊照图修复。有人需要真相，更多人今晚只需要一把不会折断的武器。'
     ],
-    rewards: { steel: 15, gems: 5 },
-    unlocks: { building: 'workshop' },
-    nextQuest: 'quest_005'
+    rewards: { steel: 15, gems: 8 }, unlocks: { building: 'workshop' }, nextQuest: 'quest_005'
   },
   {
-    id: 'quest_005', day: 10, title: '军事基地线索',
-    triggerType: 'day', triggerValue: 10,
+    id: 'quest_005', day: 10, title: '白塔呼叫', triggerType: 'day', triggerValue: 10,
     narrative: [
-      '电台偶然接收到一段微弱的军方信号。',
-      '"这里是...区域指挥部...在城市北部..."',
-      '信号中提到了一个军事基地的坐标。',
-      '"也许那里还有物资和幸存者，我们应该派人去侦察。"',
-      '你决定开放特殊探索任务。'
+      '白塔第一次主动呼叫七号营地。播音员的声音干净得不像来自封锁区：“请维持秩序，四十五日将开放统一撤离窗口。”',
+      '同一段话每隔十分钟重复，停顿和呼吸分毫不差。那是一盘录音。',
+      '录音结束前混进半句话：“不要交出守夜簿——”信号随即被切断。',
+      '你决定派人寻找白塔中继站，也寻找那个被截断的声音。'
     ],
-    rewards: { money: 200, medkit: 3 },
-    unlocks: { feature: 'special_missions' },
-    nextQuest: 'quest_006'
+    rewards: { money: 200, medkit: 3 }, unlocks: { feature: 'special_missions' }, nextQuest: 'quest_006'
   },
   {
-    id: 'quest_006', day: 15, title: '尸潮升级',
-    triggerType: 'day', triggerValue: 15,
+    id: 'quest_006', day: 15, title: '雨水不会腐烂', triggerType: 'day', triggerValue: 15,
     narrative: [
-      '最近几天，丧尸数量明显增多，而且出现了变异个体。',
-      '"这些变异丧尸比普通的强壮太多了..."',
-      '你决定修筑围墙来加强营地的整体防御。',
-      '"没有围墙，下一次尸潮我们可能撑不住。"'
+      '医疗帐篷保存的黑雨样本没有蒸发，也没有滋生霉菌。玻璃瓶底沉着银灰色微粒，靠近电台时会轻轻振动。',
+      '旧城区的尸群开始绕开积水，却追随特定频率迁移。黑雨没有制造感染，它改变了感染者接收指令的方式。',
+      '围墙外传来三次撞击。不是尸群，是有人把装有同样样本的铁盒丢在门口。盒盖内侧写着：白塔在牧尸。'
     ],
-    rewards: { wood: 30, steel: 20 },
-    unlocks: { building: 'wall' },
-    nextQuest: 'quest_007'
+    rewards: { wood: 30, steel: 20 }, unlocks: { building: 'wall' }, nextQuest: 'quest_007'
   },
   {
-    id: 'quest_007', day: 20, title: '电台修复',
-    triggerType: 'day', triggerValue: 20,
+    id: 'quest_007', day: 20, title: '被删掉的三号营地', triggerType: 'day', triggerValue: 20,
     narrative: [
-      '经过多天的努力，营地的电台终于修复完成。',
-      '"信号稳定了！我们可以向外界发送求救信号了！"',
-      '你拿起话筒，深吸一口气。',
-      '"这里是末日营地，请求支援，如有人收到请回复..."',
-      'SOS信号开始向四面八方扩散。'
+      '零号频段再次出现。三号营地的守夜人报出姓名、人数和坐标，请求七号替他们保存一份名单。',
+      '“白塔说我们已经撤离。”那人笑了一声，咳嗽压住后半句，“可我们还在这里。”',
+      '信号尽头响起密集撞门声。他逐个念完二十七个名字，最后没有念自己。',
+      '你把名单抄进守夜簿。从这一页开始，七号营地不再只为自己等待第四十五天。'
     ],
-    rewards: { gems: 20 },
-    unlocks: { feature: 'sos_signal' },
-    nextQuest: 'quest_008'
+    rewards: { gems: 24 }, unlocks: { feature: 'sos_signal' }, nextQuest: 'quest_008'
   },
   {
-    id: 'quest_008', day: 25, title: '收到回应',
-    triggerType: 'day', triggerValue: 25,
+    id: 'quest_008', day: 25, title: '撤离名单', triggerType: 'day', triggerValue: 25,
     narrative: [
-      '电台突然响起刺耳的噪音，随后传来一个声音。',
-      '"收到你们的信号...我们是安全区救援队..."',
-      '"预计20天后可以派直升机接应，你们需要准备降落场。"',
-      '营地里欢呼声一片，但你知道接下来的日子不会轻松。'
+      '白塔发来加密名单：七号营地可撤离十二人，条件是交出黑雨样本、守夜簿和全部中继频率。',
+      '营地里没有人欢呼。十二这个数字像一把刀，先把每个人从别人身边切开。',
+      '你没有公布名单顺序，只公布了条件。晚餐后，有人悄悄把自己的名字从登记板上擦掉，又有人重新写了回去。',
+      '你回复白塔：“七号有多少人，名单就该有多少人。”对面沉默了七秒。'
     ],
-    rewards: { money: 300, gems: 10 },
-    unlocks: { feature: 'landing_zone' },
-    nextQuest: 'quest_009'
+    rewards: { money: 300, gems: 18 }, unlocks: { feature: 'landing_zone' }, nextQuest: 'quest_009'
   },
   {
-    id: 'quest_009', day: 30, title: '变异首领',
-    triggerType: 'day', triggerValue: 30,
+    id: 'quest_009', day: 30, title: '牧尸人', triggerType: 'day', triggerValue: 30,
     narrative: [
-      '一个前所未见的巨型变异丧尸出现在营地附近。',
-      '它的身高超过三米，皮肤覆盖着坚硬的甲壳。',
-      '"这是...变异首领！我们的战斗力必须达到500以上才有机会！"',
-      '你下令全营进入最高战备状态。'
+      '侦察哨发现一辆改装广播车。它沿城北缓慢行驶，用低频脉冲牵引数百只感染者，车身印着白塔应急标志。',
+      '尸群不是自然聚集。有人把它们从重要设施旁移开，也有人把它们赶向不在撤离名单上的营地。',
+      '广播车转向七号。车里的人没有开枪，只在公共频道说：“别逼我们为了更多人牺牲更多人。”',
+      '这不是疯子的威胁，而是一套执行过许多次的算法。'
     ],
-    rewards: { steel: 30, medkit: 5, gems: 15 },
-    unlocks: { feature: 'boss_battle' },
-    nextQuest: 'quest_010'
+    rewards: { steel: 30, medkit: 5, gems: 20 }, unlocks: { feature: 'boss_battle' }, nextQuest: 'quest_010'
   },
   {
-    id: 'quest_010', day: 40, title: '病毒起源',
-    triggerType: 'day', triggerValue: 40,
+    id: 'quest_010', day: 40, title: '黑雨协议', triggerType: 'day', triggerValue: 40,
     narrative: [
-      '侦察队在军事基地废墟中找到了一份绝密档案。',
-      '"项目代号「创世纪」...生化武器实验...意外泄露..."',
-      '原来这场末日灾难是人为造成的。',
-      '"档案里还提到了一种实验性血清，也许能制造解药。"',
-      '你把文件小心收好，这也许是拯救世界的关键。'
+      '军事基地的黑匣子终于解密。感染爆发早于黑雨三天；白塔投放微粒，是为了用频率控制尸群，为核心城区争取撤离时间。',
+      '协议有效了七小时。此后微粒开始放大感染者的听觉反应，封锁区变成一座可以被广播驱赶的牢笼。',
+      '档案末页写着清理方案：第四十五日，回收样本，关闭民用频段，焚毁失控区域。七号营地就在失控区域中心。',
+      '救援窗口从来不是来接所有人的。它是来收走证据的。'
     ],
-    rewards: { gems: 25 },
-    unlocks: { feature: 'virus_clue' },
-    nextQuest: 'quest_011'
+    rewards: { gems: 35 }, unlocks: { feature: 'virus_clue' }, nextQuest: 'quest_011'
   },
   {
-    id: 'quest_011', day: 43, title: '最终准备',
-    triggerType: 'day', triggerValue: 43,
+    id: 'quest_011', day: 43, title: '最后一次广播', triggerType: 'day', triggerValue: 43,
     narrative: [
-      '"距离直升机到达还有2天，我们必须做好最后的准备。"',
-      '你检查了营地的每一处防御工事。',
-      '所有武器都经过了保养和强化。',
-      '"丧尸的数量越来越多，它们好像感知到了什么..."',
-      '你握紧了手中的武器，为最后的战斗做好了准备。'
+      '你把三号营地名单、黑匣子记录和守夜簿摊在桌上。只要七号占住中继塔九十秒，整条江岸都能收到真相。',
+      '代价同样清楚：广播会引来尸群，也会让白塔知道样本仍在七号。',
+      '有人检查枪膛，有人把孩子送进地下室，有人把晚餐分得比平时更满。没有人问能不能不做。',
+      '守夜簿翻到空白页。你写下：第四十三天，开始准备让全城听见。'
     ],
-    rewards: { money: 500, steel: 30, medkit: 10 },
-    unlocks: {},
-    nextQuest: 'quest_012'
+    rewards: { money: 500, steel: 30, medkit: 10 }, unlocks: {}, nextQuest: 'quest_012'
   },
   {
-    id: 'quest_012', day: 45, title: '终章：最后的防线',
-    triggerType: 'day', triggerValue: 45,
+    id: 'quest_012', day: 45, title: '终章：黎明之前', triggerType: 'day', triggerValue: 45,
     narrative: [
-      '天空中传来直升机的轰鸣声。',
-      '"它来了！救援直升机来了！但是——"',
-      '地平线上涌来了前所未有的丧尸大军，铺天盖地。',
-      '"所有人进入战斗位置！我们只需要撑过最后10波攻击！"',
-      '你站在围墙上，看着远方的火光和直升机的探照灯。',
-      '"活下去，我们一定能活下去！"'
+      '中继塔亮起时，城北的尸群同时转向。白塔要求七号立即停播，摆渡人的车队则在封锁线外点亮了三盏车灯。',
+      '九十秒里，营地播出了黑雨档案，也念出了所有失联营地的名字。最后一个名字落下，天边第一次露出灰白色的光。',
+      '白塔没有回答。城市各处却陆续亮起手电、火把和短促的电台回报码。七号不再是地图上的孤点。',
+      '你合上守夜簿。门外仍有尸群，围墙仍会损坏，但从这一夜起，活着的人知道敌人是谁，也知道彼此仍在。'
     ],
-    rewards: { gems: 100 },
-    unlocks: { feature: 'final_battle' },
-    nextQuest: null
+    rewards: { gems: 100 }, unlocks: { feature: 'final_battle' }, nextQuest: null
   }
 ];
 
@@ -2143,6 +2241,44 @@ var StarSystem = {
       remaining: gameState.fragments[charId],
       unlock: this.getUnlock(member.star, member)
     };
+  },
+
+  upgradeAll: function (gameState, members) {
+    members = members || [];
+    var memberResults = [];
+    var totalUpgrades = 0;
+    var totalSpent = 0;
+    for (var i = 0; i < members.length; i++) {
+      if (!this.canUpgrade(gameState, members[i])) continue;
+      var entry = {
+        memberId: members[i].id,
+        name: members[i].name,
+        previousStar: normalizeStar(members[i]),
+        star: normalizeStar(members[i]),
+        upgrades: 0,
+        spent: 0,
+        unlocks: []
+      };
+      while (this.canUpgrade(gameState, members[i])) {
+        var result = this.upgrade(gameState, members[i]);
+        if (!result.success) break;
+        entry.star = result.star;
+        entry.upgrades++;
+        entry.spent += result.spent;
+        if (result.unlock) entry.unlocks.push(result.unlock);
+        totalUpgrades++;
+        totalSpent += result.spent;
+      }
+      if (entry.upgrades > 0) memberResults.push(entry);
+    }
+    return {
+      success: totalUpgrades > 0,
+      reason: totalUpgrades > 0 ? '' : '当前没有可以升星的角色',
+      memberCount: memberResults.length,
+      upgrades: totalUpgrades,
+      spent: totalSpent,
+      members: memberResults
+    };
   }
 };
 
@@ -2367,6 +2503,19 @@ var MemberSystem = {
 
   getCharacterData: function (charId) {
     return findCharacter(charId);
+  },
+
+  getVoiceLine: function (member, key) {
+    var profile = member && findCharacter(member.charId || member.id);
+    var voice = profile && profile.voice || member && member.voice;
+    if (voice && voice[key]) return voice[key];
+    var fallback = {
+      contact: '营地，收到请回答。',
+      decision: '把情况说清，我们再做决定。',
+      travel: '保持队形，记住返程路线。',
+      camp: '今晚也要有人把灯守住。'
+    };
+    return fallback[key] || '';
   },
 
   getTrait: function (member) {
@@ -3455,6 +3604,14 @@ var data = {
       {
         narrative: '{unit}跟着褪色路牌进入旧仓储区。装卸平台上散着新鲜罐头包装，说明不久前还有人来过；铁门后的撞击声时断时续，远征人员只能压低脚步，在陌生拾荒者回来前完成搜索。',
         dialogue: ['{leader}：“先查保质期和封口，别把一背包废品带回营地。”', '{partner}：“西侧通道还能走，我会盯住入口。”']
+      },
+      {
+        narrative: '清晨的雾压在低矮店铺之间，{unit}沿排水沟找到一串被雨水冲淡的搬运痕迹。痕迹经过药房后门，又在一辆侧翻货车旁突然中断；车厢里仍有封装物资，驾驶室的收音机却刚被人取走电池。',
+        dialogue: ['{leader}：“物资能带走，先找清楚拿走电池的人去了哪里。”', '{partner}：“巷口有鞋印，我守车，你查到转角就回来。”']
+      },
+      {
+        narrative: '{unit}在目标区域发现一处用床单遮住的临时货栈。木箱按重量重新做过记号，地上还留着两种不同尺寸的车辙；仓主可能刚撤离，也可能躲在高处等拾荒者替他打开有问题的箱子。',
+        dialogue: ['{partner}：“最外面的箱子太干净，像是故意留给人碰的。”', '{leader}：“先查绳结和地面，真正值钱的东西不会放在第一眼看见的地方。”']
       }
     ],
     rescue: [
@@ -3465,6 +3622,14 @@ var data = {
       {
         narrative: '天色压低后，远处窗口再次闪过约定好的灯光。{unit}避开停满废车的主路，从相连店铺后门接近目标；沿途留下的粉笔箭头表明受困者仍在尝试自救，也让撤离方向逐渐清晰。',
         dialogue: ['{leader}：“我们已经接近。先确认人数和伤势，再决定怎么撤。”', '{partner}：“后巷能通向河堤，带上行动不便的人也能走。”']
+      },
+      {
+        narrative: '无线电里的求救声突然中断，{unit}只能根据最后出现的汽笛声寻找目标。废弃公交站后方留有一副担架和半瓶温水，血滴一路通向地下通道；那里能避开街面尸群，也可能已经被别的幸存者封锁。',
+        dialogue: ['{partner}：“水还是温的，他们离开不到一刻钟。”', '{leader}：“沿血迹走，但每个岔口都留下回程标记，伤员经不起第二次迷路。”']
+      },
+      {
+        narrative: '{unit}抵达目标建筑时，受困者正用镜片向对面楼顶传递信号。另一端也有人回应，却始终不肯报出身份；楼下感染者被闪光吸引得越来越密，救援对象必须在两条互不信任的路线之间尽快选择。',
+        dialogue: ['{leader}：“告诉他们七号营地的撤离规则，不要求他们立刻相信。”', '{partner}：“对面楼的人在数我们的队员，我会盯住那扇窗。”']
       }
     ],
     explore: [
@@ -3475,6 +3640,14 @@ var data = {
       {
         narrative: '旧城区主路被连环相撞的车辆彻底截断。{unit}从消防梯登上楼顶，借水塔和远处烟柱重新校准方向，又发现一条穿过学校操场的隐蔽路线；操场铁门上挂着刚换不久的锁。',
         dialogue: ['{leader}：“以水塔为基准修正地图，把那扇新锁也标成未知威胁。”', '{partner}：“路线记下了，回程能快半小时，但我们不能从原路暴露营地。”']
+      },
+      {
+        narrative: '{unit}沿着断续电缆进入一片地图未标注的维修区。几盏应急灯仍按顺序亮灭，配电箱上有人写下每天的电压变化；记录今天早晨才更新，维护者却没有留下任何生活物资或睡过的痕迹。',
+        dialogue: ['{partner}：“有人只来维护设备，不在这里过夜。”', '{leader}：“把亮灯顺序记下来，它可能不是照明，而是在给谁传路标。”']
+      },
+      {
+        narrative: '雨后积水映出远处楼顶一面短暂升起的白旗。{unit}绕过正门，从相邻厂房的连廊接近，却发现白旗只是绑在定时装置上；楼内脚印有进无出，墙上还新画了一条通向地下的箭头。',
+        dialogue: ['{leader}：“旗子在替某个人吸引注意，地下才是他不想让人看见的地方。”', '{partner}：“入口能开，我先确认里面有没有第二套机关。”']
       }
     ],
     eliminate: [
@@ -3485,6 +3658,14 @@ var data = {
       {
         narrative: '{unit}在外围发现成片拖行痕迹，干涸血迹一直延伸到半塌的公交总站。零散感染者正被里面的声响吸引过去，威胁数量还在增长；好消息是预定撤离路线尚未被堵死。',
         dialogue: ['{partner}：“现在动手还能分批处理，再晚一点就会聚成尸群。”', '{leader}：“按撤离线推进，不追击落单目标；活着完成任务比多杀几个重要。”']
+      },
+      {
+        narrative: '目标区外围散着一圈被割断的警报线，说明有人比{unit}更早准备过清剿。几具感染者倒在狭窄火力口内，致命伤方向却来自两处不同屋顶；布置者可能内讧，也可能故意留下半套陷阱等别人接手。',
+        dialogue: ['{leader}：“别站进别人画好的射界，先把两侧屋顶都查清。”', '{partner}：“警报线还能接回去，撤离时可以替我们拖住后面。”']
+      },
+      {
+        narrative: '{unit}接近目标后，原本聚在广场的感染者突然分成两股，分别追向不同频率的蜂鸣声。声源藏在排水井和废弃广告牌里，线路都很新；有人正在测试尸群反应，也把整个清剿区域变成了随时会改变方向的陷阱。',
+        dialogue: ['{partner}：“两个声源不同步，关掉一个会把另一股全引过来。”', '{leader}：“先找控制者。只处理尸群，我们永远跟在他的按钮后面。”']
       }
     ]
   },
@@ -3567,18 +3748,54 @@ var data = {
 };
 
 var MISSION_ROOTS = [
-  { missionId: 'search_easy', type: 'collect', title: '街区里的新鲜车辙', locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'], scene: '搜索街区边缘时，队伍在积灰路面上发现两道刚留下的手推车车辙。轨迹绕过便利店，最后消失在一栋封死侧门的五金铺后巷；窗内货架仍有木料和罐头，屋顶却挂着陌生拾荒者用来示警的红布。' },
-  { missionId: 'collect_farm', type: 'collect', title: '农场水塔下的灯光', locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'], scene: '队伍抵达废弃农场时，灌溉渠里还有缓慢流动的水，仓房门口散着新剥的玉米叶。水塔下每隔几十秒就闪过一次手电光，谷仓内也传来压低的交谈声；目标物资近在眼前，但这里显然已有另一批搜寻者。' },
-  { missionId: 'rescue_house', type: 'rescue', title: '居民楼里的三次敲击', locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'], scene: '求救频率把队伍引到一栋倾斜的居民楼。四层窗户按约定闪了三次灯，楼道里却堆满被拖动过的家具；门后有人努力压住哭声，地下车库同时传来撞击卷帘门的闷响，留给救援的时间正在缩短。' },
-  { missionId: 'explore_market', type: 'explore', title: '超市冷库的备用电源', locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'], scene: '废弃超市的自动门早已碎裂，冷库方向却传来低沉的发电机声。货架间有人用荧光粉标出一条路线，终点旁写着“别开二号门”；队伍既需要完成区域勘察，也必须判断这些标记来自善意提醒还是诱饵。' },
-  { missionId: 'rescue_station', type: 'rescue', title: '车站广播里的暗号', locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'], scene: '车站广播每隔五分钟就重复一段残缺报站词，其中夹着求救者约定的暗号。候车大厅被行李和护栏分成数个盲区，站台尽头还停着一列车门敞开的旧列车；幸存者可能藏在控制室，也可能已经被迫转移。' },
-  { missionId: 'eliminate_block', type: 'eliminate', title: '商业街的诱饵铃声', locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'], scene: '商业街深处不断响起商店迎客铃，零散感染者因此向同一个十字路口聚集。队伍在二楼橱窗后发现拉动铃绳的简易机关，附近屋顶还有新鲜脚印；有人正在用尸群封锁街区，清剿行动可能会撞上布置机关的人。' },
-  { missionId: 'explore_lab', type: 'explore', title: '实验室的第二套门禁', locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'], scene: '地下实验室主门已经断电，墙内却传出第二套门禁系统工作的轻响。观察窗后散着防护服和翻倒的样本箱，一条用记号笔写下的撤离编号延伸到通风井；队伍必须判断编号是在引导幸存者，还是记录感染扩散顺序。' },
-  { missionId: 'collect_arsenal', type: 'collect', title: '军械库外的伪装信标', locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'], scene: '军事仓库外围的旧信标仍在发送识别码，但编码属于已经撤销的部队。铁丝网上新剪开的缺口只够一人通过，里面的弹药箱被分批搬向装甲车库；无论信标来自散兵还是武装团伙，目标物资都正在减少。' },
-  { missionId: 'eliminate_horde', type: 'eliminate', title: '尸群背后的移动声源', locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'], scene: '游荡尸群没有像往常一样分散，而是持续追随远处规律移动的金属撞击声。队伍在高坡上看见一辆改装货车正拖着铁链缓慢前行，驾驶者似乎想把尸群引向别处；清剿计划必须先处理这个不断变化的声源。' },
-  { missionId: 'explore_base', type: 'explore', title: '基地塔台的黑匣子信号', locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'], scene: '军事基地塔台每隔一小时会短暂发出黑匣子定位信号，随后所有频段同时沉默。跑道上布满被人为拖动的障碍车，维修库方向还有柴油机排烟；这里可能保存着撤离记录，也可能仍由残存部队控制。' },
-  { missionId: 'rescue_convoy', type: 'rescue', title: '车队断开的尾车', locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'], scene: '幸存者车队通过立交桥后失去了最后一辆车。无线电里只能听见司机断续报告刹车故障，背景还有孩子和伤员的声音；主车队不敢停下，护送队必须决定如何在不暴露整条撤离路线的情况下接回尾车。' },
-  { missionId: 'eliminate_nest', type: 'eliminate', title: '巢穴外围的活体标记', locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'], scene: '感染巢穴外围的墙面上钉着几枚带编号的金属牌，编号旁还有刚采集过的组织切口。远处厂房里传出发电机和拖动物体的声音，说明除了感染者，还有人长期观察这里；摧毁巢穴前必须弄清对方是否会干扰行动。' }
+  { missionId: 'search_easy', type: 'collect', title: '街区里的新鲜车辙', locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'], scene: '搜索街区边缘时，队伍在积灰路面上发现两道刚留下的手推车车辙。轨迹绕过便利店，最后消失在一栋封死侧门的五金铺后巷；窗内货架仍有木料和罐头，屋顶却挂着陌生拾荒者用来示警的红布。', alternatives: [
+    { key: 'shutter', title: '卷帘门后的敲击', scene: '五金铺的卷帘门从里面锁着，每隔一阵便传出两轻一重的敲击。门缝下没有血迹，旁边堆放的木板却刚被人重新分类；队伍可以回应敲击，也可以先从隔壁楼梯绕到屋顶确认里面究竟是幸存者还是诱饵。' },
+    { key: 'freezer', title: '仍有余温的便利店', scene: '街角便利店的冷柜早已停电，压缩机外壳却残留着温度。收银台后散着今天才拆开的食品包装，仓库门上还夹着一根细线；附近有人使用过发电机，并在离开前故意留下了触碰警报。' }
+  ] },
+  { missionId: 'collect_farm', type: 'collect', title: '农场水塔下的灯光', locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'], scene: '队伍抵达废弃农场时，灌溉渠里还有缓慢流动的水，仓房门口散着新剥的玉米叶。水塔下每隔几十秒就闪过一次手电光，谷仓内也传来压低的交谈声；目标物资近在眼前，但这里显然已有另一批搜寻者。', alternatives: [
+    { key: 'scarecrow', title: '稻草人胸口的收音机', scene: '农田中央的稻草人胸前绑着一台旧收音机，循环播放拖拉机工作的声音，把零散感染者引向干涸池塘。田埂上留有刚踩出的靴印，说明布置机关的人仍在附近，粮仓也可能处于他的监视范围。' },
+    { key: 'greenhouse', title: '温室后方的炊烟', scene: '废弃温室后方升起一缕很淡的炊烟，塑料棚内成排蔬菜被重新浇过水。仓房外没有尸群，门把上却涂着新鲜动物血；有人在这里恢复生产，也可能用看似安全的农场吸引缺粮队伍靠近。' }
+  ] },
+  { missionId: 'rescue_house', type: 'rescue', title: '居民楼里的三次敲击', locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'], scene: '求救频率把队伍引到一栋倾斜的居民楼。四层窗户按约定闪了三次灯，楼道里却堆满被拖动过的家具；门后有人努力压住哭声，地下车库同时传来撞击卷帘门的闷响，留给救援的时间正在缩短。', alternatives: [
+    { key: 'intercom', title: '电梯对讲机里的呼吸', scene: '居民楼电梯停在七层，轿厢对讲机却仍有微弱电流。一个孩子压低声音报告屋内人数，话到一半便被成年人捂住麦克风；与此同时，楼梯间的防火门正在被什么东西从下方反复撞击。' },
+    { key: 'rooftop', title: '屋顶晾起的白床单', scene: '目标楼顶晾着一张写有伤员数量的白床单，风向每变一次，数字后方就会露出另一行被遮住的字。受困者似乎不敢公开说明威胁来源；相邻楼顶还有镜片反光，救援行动可能正被第三方观察。' }
+  ] },
+  { missionId: 'explore_market', type: 'explore', title: '超市冷库的备用电源', locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'], scene: '废弃超市的自动门早已碎裂，冷库方向却传来低沉的发电机声。货架间有人用荧光粉标出一条路线，终点旁写着“别开二号门”；队伍既需要完成区域勘察，也必须判断这些标记来自善意提醒还是诱饵。', alternatives: [
+    { key: 'receipt', title: '收银机吐出的新小票', scene: '超市入口的收银机突然吐出一张带有今天时间的小票，商品栏全是坐标数字。电源线穿过货架通向监控室，沿途摄像头都被转向同一条通道；有人正借这套系统向外传递位置，或者引导闯入者深入。' },
+    { key: 'footprints', title: '冷库门前的赤脚印', scene: '冷库门前凝着一层薄霜，上面留有一串成年人的赤脚印，进去后却没有出来的痕迹。门旁温度记录显示内部曾短暂升温，排风口还夹着一角地图；队伍必须确认冷库里保存的是食物、活人还是感染样本。' }
+  ] },
+  { missionId: 'rescue_station', type: 'rescue', title: '车站广播里的暗号', locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'], scene: '车站广播每隔五分钟就重复一段残缺报站词，其中夹着求救者约定的暗号。候车大厅被行李和护栏分成数个盲区，站台尽头还停着一列车门敞开的旧列车；幸存者可能藏在控制室，也可能已经被迫转移。', alternatives: [
+    { key: 'luggage', title: '行李传送带上的药瓶', scene: '停运多日的行李传送带忽然转动，把一只贴着伤员姓名的药瓶送到大厅。传送带来自封闭安检区，里面有人用不同颜色行李标记安全路线；感染者也正被机器声从站台另一端吸引过来。' },
+    { key: 'tunnel', title: '维修隧道里的求救灯', scene: '车站主厅没有活人回应，轨道旁的维修隧道却亮起三次检修灯。门禁记录显示不久前有一群人进入，其中一张卡属于车站保安；隧道能绕过站台尸群，但狭窄空间一旦堵死便没有第二条退路。' }
+  ] },
+  { missionId: 'eliminate_block', type: 'eliminate', title: '商业街的诱饵铃声', locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'], scene: '商业街深处不断响起商店迎客铃，零散感染者因此向同一个十字路口聚集。队伍在二楼橱窗后发现拉动铃绳的简易机关，附近屋顶还有新鲜脚印；有人正在用尸群封锁街区，清剿行动可能会撞上布置机关的人。', alternatives: [
+    { key: 'cutbells', title: '被依次剪断的警报线', scene: '队伍进入商业街时，沿路店铺的警报线正在从远到近逐根断开，像有人提前替他们清出通道。最后一根线连接着目标区中央的汽油桶，屋顶上还有新摆放的沙袋；未知协助者显然希望清剿开始，却没有说明代价。' },
+    { key: 'spotter', title: '药房屋顶的观察手', scene: '目标街区的感染者被几声短促口哨牵着移动，声源来自药房屋顶。一个戴防毒面具的人正记录尸群转向时间，发现队伍后没有逃跑，只把一盒弹药放在栏杆边；这可能是合作邀请，也可能是在测量小队反应。' }
+  ] },
+  { missionId: 'explore_lab', type: 'explore', title: '实验室的第二套门禁', locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'], scene: '地下实验室主门已经断电，墙内却传出第二套门禁系统工作的轻响。观察窗后散着防护服和翻倒的样本箱，一条用记号笔写下的撤离编号延伸到通风井；队伍必须判断编号是在引导幸存者，还是记录感染扩散顺序。', alternatives: [
+    { key: 'sterilize', title: '无人启动的消毒程序', scene: '实验室外廊忽然亮起紫外灯，自动语音要求所有人员在九十秒内进入隔离间。控制台显示程序由内部手动启动，但监控画面只有几件被风吹动的防护服；启动者可能躲在盲区，也可能已经不再是人。' },
+    { key: 'lift', title: '样本电梯送来的空箱', scene: '墙内的样本电梯自行上升，送出一只封条完整却重量为零的冷藏箱。箱底刻着下一次运送时间，正好是十分钟后；地下仍有设备运行，也有人按照固定节奏清空重要样本。' }
+  ] },
+  { missionId: 'collect_arsenal', type: 'collect', title: '军械库外的伪装信标', locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'], scene: '军事仓库外围的旧信标仍在发送识别码，但编码属于已经撤销的部队。铁丝网上新剪开的缺口只够一人通过，里面的弹药箱被分批搬向装甲车库；无论信标来自散兵还是武装团伙，目标物资都正在减少。', alternatives: [
+    { key: 'inventory', title: '少了七箱的军械清单', scene: '军械库值班室里压着一张刚被修改的库存表，七箱步枪弹药被划掉，领取栏却没有签名。地面拖痕分别通向靶场和地下车库，两边都传来金属碰撞；搬运者可能分兵，也可能故意制造错误路线。' },
+    { key: 'range', title: '靶场尽头的一盏灯', scene: '废弃靶场尽头亮着一盏遮光灯，每次明灭都伴随远处库门开启的声音。弹壳集中在同一个射击位，落尘却显示最近至少有三个人经过；仍占据军械库的人训练有素，并且知道如何隐藏真实人数。' }
+  ] },
+  { missionId: 'eliminate_horde', type: 'eliminate', title: '尸群背后的移动声源', locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'], scene: '游荡尸群没有像往常一样分散，而是持续追随远处规律移动的金属撞击声。队伍在高坡上看见一辆改装货车正拖着铁链缓慢前行，驾驶者似乎想把尸群引向别处；清剿计划必须先处理这个不断变化的声源。', alternatives: [
+    { key: 'toll', title: '收费站循环播放的车流声', scene: '高速收费站的扬声器不断播放灾变前的车流录音，数百只感染者挤在车道之间缓慢移动。控制室窗帘偶尔晃动，线路还接着一台便携电源；有人维持这段录音，并在等尸群聚到特定位置。' },
+    { key: 'flare', title: '隔离带外的红色信号弹', scene: '清剿区域外连续升起两枚红色信号弹，尸群随爆响向隔离带缺口转移。发射点留有倒地伤员和一张画到一半的引导图，第三枚信号弹仍装在发射器里；队伍必须决定是否接手这个未完成的计划。' }
+  ] },
+  { missionId: 'explore_base', type: 'explore', title: '基地塔台的黑匣子信号', locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'], scene: '军事基地塔台每隔一小时会短暂发出黑匣子定位信号，随后所有频段同时沉默。跑道上布满被人为拖动的障碍车，维修库方向还有柴油机排烟；这里可能保存着撤离记录，也可能仍由残存部队控制。', alternatives: [
+    { key: 'beacon', title: '逆序亮起的跑道灯', scene: '基地跑道灯从尽头向塔台逆序亮起，与飞机降落方向完全相反。灯光尽头停着一辆开门的维修车，车载电台保持发射状态；这串灯可能在引导地面人员，也可能是塔台留给外来者的测试。' },
+    { key: 'barracks', title: '营房里更新到今天的日志', scene: '营房桌上的值勤日志一直写到今天早晨，最后一页记录着塔台每次异常发射的时间。床铺没有人睡过，储物柜却少了三套防护装备；记录者仍在基地行动，并刻意避开所有常规休息区域。' }
+  ] },
+  { missionId: 'rescue_convoy', type: 'rescue', title: '车队断开的尾车', locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'], scene: '幸存者车队通过立交桥后失去了最后一辆车。无线电里只能听见司机断续报告刹车故障，背景还有孩子和伤员的声音；主车队不敢停下，护送队必须决定如何在不暴露整条撤离路线的情况下接回尾车。', alternatives: [
+    { key: 'coolant', title: '护栏边断续的冷却液', scene: '队伍沿护栏找到一条断断续续的绿色冷却液痕迹，途中夹着用绷带系成的方向标。痕迹最后离开公路进入废弃服务区，那里停着数辆同型号货车；失联尾车可能主动躲藏，也可能被迫混入其中。' },
+    { key: 'phone', title: '应急电话里的儿童报数', scene: '公路应急电话突然接通，一个孩子不断重复车内人数和远处路牌，却不知道车辆停在哪里。通话背景每隔半分钟响起同样的金属摩擦声；队伍可以根据声音定位，也必须赶在车体进一步滑移前找到他们。' }
+  ] },
+  { missionId: 'eliminate_nest', type: 'eliminate', title: '巢穴外围的活体标记', locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'], scene: '感染巢穴外围的墙面上钉着几枚带编号的金属牌，编号旁还有刚采集过的组织切口。远处厂房里传出发电机和拖动物体的声音，说明除了感染者，还有人长期观察这里；摧毁巢穴前必须弄清对方是否会干扰行动。', alternatives: [
+    { key: 'vent', title: '巢穴上方温热的排风口', scene: '巢穴上方一处废弃排风口仍在向外送出温热气流，滤网上粘着新鲜组织碎片。电缆通向旁边封闭厂房，那里有人定时记录温度；这套设备可能在抑制巢穴扩张，也可能正为内部变化提供条件。' },
+    { key: 'drums', title: '编号燃料桶组成的边界', scene: '目标区域外围摆着一圈装有燃料的编号铁桶，间距足以形成连续火墙，却有两桶被故意抽空。地面脚印从空桶位置通向巢穴深处；布置者既准备摧毁这里，也预留了一条只供自己使用的通道。' }
+  ] }
 ];
 
 var TYPE_PROFILES = {
@@ -3590,7 +3807,7 @@ var TYPE_PROFILES = {
   },
   rescue: {
     direct: ['立即突破救援', '高风险 · 优先救出目标', '在威胁合围前强行打开通道，依靠队伍战力迅速接近受困者。'],
-    careful: ['建立分段撤离通道', '低风险 · 降低后续遭遇', '标记安全房间和退路，逐段清理后再带受困者移动。'],
+    careful: ['建立分段撤离通道', '低风险 · 撤离路线更稳定', '标记安全房间和退路，逐段清理后再带受困者移动。'],
     chance: ['先与受困者核对情况', '中风险 · 获得人物情报', '通过无线电确认人数、伤势和目击内容，再利用现场信息调整方案。'],
     reward: { medkit: [1, 2], cloth: [2, 5], gems: [1, 3] }
   },
@@ -3646,17 +3863,11 @@ var STAGE_DEFINITIONS = {
 function getNextEvents(type, stage, strategy) {
   if (stage >= 4) return [];
   if (stage === 1) {
-    if (strategy === 'direct') return [type + '_pressure_2'];
-    if (strategy === 'careful') return [type + '_trace_2'];
     return [type + '_pressure_2', type + '_trace_2'];
   }
   if (stage === 2) {
-    if (strategy === 'direct') return [type + '_threat_3'];
-    if (strategy === 'careful') return [type + '_opportunity_3'];
     return [type + '_threat_3', type + '_opportunity_3'];
   }
-  if (strategy === 'direct') return [type + '_resolution_4'];
-  if (strategy === 'careful') return [type + '_secret_4'];
   return [type + '_resolution_4', type + '_secret_4'];
 }
 
@@ -3667,10 +3878,7 @@ function createChoices(type, stage) {
       id: 'direct', label: profile.direct[0], risk: profile.direct[1], desc: profile.direct[2],
       nextEvents: getNextEvents(type, stage, 'direct'),
       effect: {
-        handler: 'combat', enemyPower: 42 + stage * 22, rewards: profile.reward, powerBonus: 0.04,
-        outcomeTitle: '强行动方案执行完毕',
-        winText: '队伍按照营地指令抢占关键位置，在威胁形成合围前完成行动。现场优势已经转化为后续推进条件。',
-        failText: '正面行动遭到顽强阻击，队伍在受伤风险扩大前撤出接触区。后续路线仍然存在，但状态已经受到影响。'
+        handler: 'combat', enemyPower: 42 + stage * 22, rewards: profile.reward, powerBonus: 0.04
       }
     },
     {
@@ -3679,7 +3887,7 @@ function createChoices(type, stage) {
       effect: {
         handler: 'prepare', powerBonus: 0.07, encounterReduction: 0.05,
         outcomeTitle: '侦察方案取得进展',
-        resultText: '队伍没有贸然扩大接触，而是完成路线、声源和人员活动记录。新的情报降低了后续遭遇风险，也打开了另一条事件分支。'
+        resultText: '队伍没有贸然扩大接触，而是完成路线、声源和人员活动记录。新的情报降低了风险，也让队伍发现了另一条可行路线。'
       }
     },
     {
@@ -3688,7 +3896,7 @@ function createChoices(type, stage) {
       effect: {
         handler: 'search', injuryRisk: 0.10 + stage * 0.02, rewards: profile.reward, powerBonus: 0.03,
         outcomeTitle: '现场机会得到利用',
-        resultText: '队伍利用现场人物、设备和残留线索取得额外进展。收获伴随着一定暴露风险，但也让下一阶段拥有不止一个可选方向。'
+        resultText: '队伍利用现场人物、设备和残留线索取得额外进展。收获伴随着一定暴露风险，同时确认了两条可以继续推进的路线。'
       }
     }
   ];
@@ -3696,7 +3904,7 @@ function createChoices(type, stage) {
 
 function buildRootEvent(definition) {
   return {
-    id: 'root_' + definition.missionId,
+    id: 'root_' + definition.missionId + (definition.variantKey ? '_' + definition.variantKey : ''),
     chainId: definition.missionId,
     stage: 1,
     root: true,
@@ -3708,8 +3916,8 @@ function buildRootEvent(definition) {
     contentTags: definition.contentTags,
     weight: 3,
     title: definition.title,
-    narrative: definition.scene + '这次开场情况已经被完整记录，后续遭遇将沿着本次决定产生的线索继续发展，而不是重新抽取无关事件。',
-    dialogue: '{leader}：“这里是{mission}小队。现场与简报高度吻合，但存在新的人员和环境变量；我们有三种推进方式，请营地决定第一步，之后每天会继续汇报同一条线索。”',
+    narrative: definition.scene,
+    dialogue: '{leader}：“营地，{leaderAssessment}{leaderApproach}下一步由营地确认：直接推进、查明路线，或利用现场条件。”',
     choices: createChoices(definition.type, 1)
   };
 }
@@ -3727,8 +3935,8 @@ function buildStageEvent(type, definition) {
     types: [type],
     weight: 2,
     title: definition.title,
-    narrative: definition.scene + '这一节点明确承接前一天的决定，队伍只会根据已经获得的线索和当前任务环境继续推进，不会跳转到无关遭遇。',
-    dialogue: '{leader}：“营地，前次决定已经改变现场。我们确认这仍是{mission}行动的同一条线索，现在有三种后续方案；请结合剩余口粮{food}份、医疗包{medkit}个下达指令。”',
+    narrative: definition.scene,
+    dialogue: '{leader}：“营地，现场条件发生变化。现有口粮{food}份、医疗包{medkit}个。{leaderApproach}下一步可以正面推进、继续排查，或利用当前机会。”',
     choices: createChoices(type, definition.stage)
   };
 }
@@ -3747,7 +3955,21 @@ for (var legacyIndex = 0; legacyIndex < data.events.length; legacyIndex++) {
 }
 
 for (var rootIndex = 0; rootIndex < MISSION_ROOTS.length; rootIndex++) {
-  data.events.push(buildRootEvent(MISSION_ROOTS[rootIndex]));
+  var rootDefinition = MISSION_ROOTS[rootIndex];
+  data.events.push(buildRootEvent(rootDefinition));
+  var alternatives = rootDefinition.alternatives || [];
+  for (var alternativeIndex = 0; alternativeIndex < alternatives.length; alternativeIndex++) {
+    data.events.push(buildRootEvent({
+      missionId: rootDefinition.missionId,
+      type: rootDefinition.type,
+      title: alternatives[alternativeIndex].title,
+      scene: alternatives[alternativeIndex].scene,
+      variantKey: alternatives[alternativeIndex].key,
+      locationTags: rootDefinition.locationTags,
+      peopleTags: rootDefinition.peopleTags,
+      contentTags: rootDefinition.contentTags
+    }));
+  }
 }
 var stageTypes = Object.keys(STAGE_DEFINITIONS);
 for (var typeIndex = 0; typeIndex < stageTypes.length; typeIndex++) {
@@ -3772,11 +3994,55 @@ var MATERIAL_NAMES = {
   herb: '草药', electronics: '电子元件', lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹',
   money: '金币', gems: '钻石'
 };
-var BATTLE_RESULT_NAMES = {
-  great_victory: '大获全胜', narrow_victory: '险胜',
-  narrow_defeat: '惜败', crushing_defeat: '惨败'
+var CONTENT_VERSION = 8;
+
+var MISSION_ASSESSMENTS = {
+  collect: '目标物资周围出现新的人员活动，抢先回收和隐蔽搜索各有代价。',
+  rescue: '受困者附近出现简报外的威胁，救援速度和撤离安全无法同时保证。',
+  explore: '目标区域出现未记录的活动痕迹，继续深入前必须判断它来自幸存者还是陷阱。',
+  eliminate: '目标威胁的分布已经改变，贸然开火可能让包围线提前收紧。'
 };
-var CONTENT_VERSION = 3;
+
+var SPECIALTY_APPROACHES = {
+  warrior: '我先稳住正面，确保队伍不会被突然切开。',
+  doctor: '我先确认伤员与撤离窗口，不能把人从一个险地带进另一个险地。',
+  artisan: '我先检查结构和可利用设备，现场留下的东西可能比枪声更有用。',
+  scout: '我先确认视野、足迹和退路，再判断哪条路线没有暴露。',
+  chef: '我会盯住补给消耗，不能让一次冒进拖垮后半程。',
+  leader: '我先统一队形和撤离顺序，避免决定下达后现场仍各自行动。',
+  shooter: '我会先确认目标和射界，不让第一枪暴露撤离线。',
+  lucky: '我先查清那些不合常理的细节，现场或许还有第三种解法。'
+};
+
+var BATTLE_STORY = {
+  collect: {
+    titleWin: '物资争夺已经平息', titleLose: '队伍撤出物资点',
+    contact: '守在物资点另一侧的人影立刻还击，货架和铁皮箱被打得接连作响。',
+    objective: '趁对方抬不起头，小队分出人手控制装卸口，把目标物资拖到预定撤离线上。'
+  },
+  rescue: {
+    titleWin: '救援通道已经打开', titleLose: '救援通道被迫放弃',
+    contact: '通道里的感染者被脚步声惊动，后方的陌生火力也开始向救援路线逼近。',
+    objective: '小队用短促敲击提醒受困者伏低，再交替掩护，把最狭窄的一段出口强行打开。'
+  },
+  explore: {
+    titleWin: '核心区域得到控制', titleLose: '侦察队脱离核心区',
+    contact: '暗处的观察者率先暴露位置，随即与被声响引来的感染者一起堵住深入路线。',
+    objective: '小队压住两侧入口，迅速越过开阔地，把关键门禁和撤离坐标控制在视野内。'
+  },
+  eliminate: {
+    titleWin: '目标威胁已被压制', titleLose: '清剿行动暂时中止',
+    contact: '诱饵声响起后，目标从街巷和掩体后同时涌出，原本安静的区域瞬间变成近距离交火区。',
+    objective: '小队边打边收紧包围线，封住威胁回流的缺口，不让目标重新散进周围建筑。'
+  }
+};
+
+var BATTLE_STAGE_BEATS = [
+  '先绕着外围确认风向、声源和撤离口，随后贴着掩体接近第一处警戒点。',
+  '沿前次留下的标记返回现场，避开已经暴露的入口，从侧面切入对方尚未封死的通道。',
+  '根据连续几次联络得到的线索调整队形，把对方可能增援的方向也纳入火力范围。',
+  '把此前确认的路线、掩体和敌情全部压进最后一次推进，队伍不再给目标转移的时间。'
+];
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -3809,13 +4075,21 @@ function getMembers(gameState, activeMission) {
 function getContext(activeMission, members) {
   var mission = activeMission.mission || {};
   var leaderName = members[0] ? members[0].name : '队长';
+  var leader = members[0] || null;
+  var partner = members[1] || leader;
   return {
     leader: leaderName,
-    partner: members[1] ? members[1].name : leaderName,
+    partner: partner ? partner.name : leaderName,
     unit: members.length <= 1 ? leaderName : '小队',
     food: Math.max(0, activeMission.supplies && activeMission.supplies.food || 0),
     medkit: Math.max(0, activeMission.supplies && activeMission.supplies.medkit || 0),
-    mission: mission.name || '远征任务'
+    mission: mission.name || '远征任务',
+    leaderAssessment: MISSION_ASSESSMENTS[mission.type] || MISSION_ASSESSMENTS.explore,
+    leaderApproach: SPECIALTY_APPROACHES[leader && leader.specialty] || '我先确认队形和撤离线，再执行营地决定。',
+    leaderContact: MemberSystem.getVoiceLine(leader, 'contact'),
+    leaderDecision: MemberSystem.getVoiceLine(leader, 'decision'),
+    leaderTravel: MemberSystem.getVoiceLine(leader, 'travel'),
+    partnerDecision: MemberSystem.getVoiceLine(partner, 'decision')
   };
 }
 
@@ -3913,6 +4187,22 @@ function selectBestEvent(events, mission) {
   return candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : null;
 }
 
+function selectTravelStory(gameState, activeMission, mission, stories) {
+  if (stories.length <= 1) return stories[0];
+  if (!gameState.missionTravelHistory) gameState.missionTravelHistory = {};
+  var historyKey = mission.id || mission.type || 'explore';
+  var lastIndex = gameState.missionTravelHistory[historyKey];
+  var candidates = [];
+  for (var i = 0; i < stories.length; i++) {
+    if (i !== lastIndex) candidates.push(i);
+  }
+  if (candidates.length === 0) candidates.push(0);
+  var selectedIndex = candidates[Math.floor(Math.random() * candidates.length)];
+  gameState.missionTravelHistory[historyKey] = selectedIndex;
+  activeMission.lastTravelStoryIndex = selectedIndex;
+  return stories[selectedIndex];
+}
+
 function upgradeInteractionContent(gameState, interaction) {
   if (!interaction || (interaction.contentVersion || 0) >= CONTENT_VERSION) return interaction;
   var template = findEventTemplate(interaction.templateId);
@@ -3927,14 +4217,15 @@ function upgradeInteractionContent(gameState, interaction) {
   interaction.memberNames = members.map(function (member) { return member.name; });
   interaction.choices = clone(template.choices);
   interaction.logLines = [
-    '远程联络：' + interaction.narrative,
-    interaction.dialogue,
-    '队伍正在等待营地决定。'
+    interaction.narrative,
+    interaction.dialogue
   ];
   var eventLog = activeMission.eventLog || [];
-  for (var i = 0; i < previousLogLines.length && i < interaction.logLines.length; i++) {
+  for (var i = previousLogLines.length - 1; i >= 0; i--) {
     var logIndex = eventLog.indexOf(previousLogLines[i]);
-    if (logIndex !== -1) eventLog[logIndex] = interaction.logLines[i];
+    if (logIndex === -1) continue;
+    if (i < interaction.logLines.length) eventLog[logIndex] = interaction.logLines[i];
+    else eventLog.splice(logIndex, 1);
   }
   interaction.contentVersion = CONTENT_VERSION;
   return interaction;
@@ -4020,6 +4311,65 @@ function applyLightInjury(gameState, members) {
   return member;
 }
 
+function getMemberWeaponAction(gameState, member) {
+  if (!member) return '队伍利用废弃车辆和墙角交替掩护，逐步缩短接触距离。';
+  var weapon = member.equipment && member.equipment.weapon;
+  if (!weapon) return member.name + '贴着掩体向前移动，等目标进入近处才突然发起攻击。';
+  if (weapon.firearm) {
+    var ammo = gameState.inventory && gameState.inventory[weapon.ammoType] || 0;
+    if (ammo > 0) return member.name + '架起' + weapon.name + '进行短点射，先压住最危险的火力方向。';
+    return member.name + '发现' + weapon.name + '已经没有可用弹药，立即压低枪口，改用掩体和近身动作继续推进。';
+  }
+  if (weapon.name.indexOf('弓') !== -1 || weapon.name.indexOf('弩') !== -1) {
+    return member.name + '用' + weapon.name + '先处理外围目标，尽量不让声响惊动更远处的威胁。';
+  }
+  return member.name + '握紧' + weapon.name + '守住近身距离，借障碍物逐个截住扑来的目标。';
+}
+
+function getTeamCoverAction(members) {
+  if (members.length <= 1) return '没有队友接应，他只能每推进一段就重新确认退路，始终把撤离方向留在身后。';
+  var text = members[1].name + '负责观察侧翼，在第一轮接触后立刻补上暴露的缺口。';
+  if (members.length === 3) {
+    text += members[2].name + '守在队尾，负责警戒撤离线并接应前方。';
+  } else if (members.length === 4) {
+    text += members[2].name + '守住撤离线，' + members[3].name + '在前后位置之间传递物资和信号。';
+  } else if (members.length > 4) {
+    text += '其余' + (members.length - 2) + '人分为前方接应和后方警戒两组，轮流搬运物资并守住撤离线。';
+  }
+  return text;
+}
+
+function getBattleEnding(battleResult, injured) {
+  if (battleResult === 'great_victory') {
+    return '第一轮压制奏效后，对方的抵抗很快失去组织。小队没有追击逃散目标，而是按原定路线完成收尾，确认周围再无动静后才发回安全信号。';
+  }
+  if (battleResult === 'narrow_victory') {
+    return '对方一度从侧面逼近撤离线，小队被迫退回第二处掩体。队员稳住阵脚后集中力量打穿缺口，最终守住目标区域，但几乎耗尽了预留的周旋空间。';
+  }
+  if (battleResult === 'narrow_defeat') {
+    return '小队曾推进到目标附近，但侧翼不断出现新的威胁，撤离线也开始被压缩。' +
+      (injured ? injured.name + '在转移掩体时受伤，' : '') +
+      '队伍只得放弃眼前目标，互相掩护着退回先前确认的安全路线。';
+  }
+  return '第一轮接触后，威胁数量和火力远超侦察结果，队形很快被切断。' +
+    (injured ? injured.name + '在混乱中受伤，' : '') +
+    '队伍连续放弃两处掩体才重新会合，最后借建筑阴影脱离现场，没有余力带走任何缴获。';
+}
+
+function buildBattleNarrative(gameState, activeMission, members, interaction, choice, battleResult, injured) {
+  var mission = activeMission.mission || {};
+  var story = BATTLE_STORY[mission.type] || BATTLE_STORY.explore;
+  var stage = Math.max(1, Math.min(4, interaction && interaction.stage || activeMission.daysElapsed || 1));
+  var sceneName = interaction && interaction.title || mission.name || '任务现场';
+  var choiceLabel = choice && choice.label || '正面推进';
+  var leaderName = members[0] ? members[0].name : '远征队员';
+  var opening = leaderName + '收到“' + choiceLabel + '”的指令，在“' + sceneName + '”外围重新划定集合点。' +
+    leaderName + '：“' + MemberSystem.getVoiceLine(members[0], 'decision') + '”' + BATTLE_STAGE_BEATS[stage - 1];
+  var action = getMemberWeaponAction(gameState, members[0]) + getTeamCoverAction(members);
+  var ending = getBattleEnding(battleResult, injured);
+  return opening + story.contact + action + story.objective + ending;
+}
+
 function applyAvoid(gameState, activeMission, members, effect) {
   var foodCost = Math.max(0, effect.foodCost || 0);
   var used = useExpeditionFood(activeMission, foodCost);
@@ -4081,7 +4431,7 @@ function applySearch(gameState, activeMission, members, effect) {
   return { title: effect.outcomeTitle || '搜索行动完成', text: text, rewards: rewards };
 }
 
-function applyCombat(gameState, activeMission, members, effect) {
+function applyCombat(gameState, activeMission, members, effect, interaction, choice) {
   var teamPower = MemberSystem.getTeamMissionPower(members, gameState);
   var enemyPower = Math.floor((effect.enemyPower || 60) * (1 + Math.max(0, (gameState.day || 1) - 1) * 0.025));
   var winRate = CombatSystem.calculateWinRate(teamPower, enemyPower);
@@ -4092,19 +4442,20 @@ function applyCombat(gameState, activeMission, members, effect) {
   if (won) {
     conditions.choicePowerBonus = (conditions.choicePowerBonus || 0) + (effect.powerBonus || 0);
     var rewards = addRewards(gameState, activeMission, effect.rewards);
+    var winStory = BATTLE_STORY[activeMission.mission && activeMission.mission.type] || BATTLE_STORY.explore;
     return {
-      title: effect.outcomeTitle || '武装据点已被清除',
-      text: (effect.winText || '队伍利用换岗空隙切断瞭望台视野，成功完成正面行动。') + '战力' + teamPower + '对抗敌方' + enemyPower + '，结果为' + BATTLE_RESULT_NAMES[battleResult] + '。',
+      title: winStory.titleWin,
+      text: buildBattleNarrative(gameState, activeMission, members, interaction, choice, battleResult, null),
       rewards: rewards,
       battleResult: battleResult
     };
   }
   conditions.hungerPenalty = Math.min(0.55, (conditions.hungerPenalty || 0) + 0.08);
   var injured = applyLightInjury(gameState, members);
+  var loseStory = BATTLE_STORY[activeMission.mission && activeMission.mission.type] || BATTLE_STORY.explore;
   return {
-    title: effect.outcomeTitle || '突袭未能取得优势',
-    text: (effect.failText || '敌方比观察时更警觉，队伍未能取得预期优势。') + '队伍以战力' + teamPower + '对抗敌方' + enemyPower + '，交火结果为' + BATTLE_RESULT_NAMES[battleResult] + '。' +
-      (injured ? injured.name + '在掩护撤退时受了轻伤，' : '') + '小队只能放弃缴获，借桥墩脱离火力范围；这次失利会拖累后续任务状态。',
+    title: loseStory.titleLose,
+    text: buildBattleNarrative(gameState, activeMission, members, interaction, choice, battleResult, injured),
     rewards: {},
     battleResult: battleResult
   };
@@ -4122,13 +4473,13 @@ var MissionInteractionSystem = {
   buildDailyStory: function (gameState, activeMission) {
     var mission = activeMission.mission || {};
     var stories = InteractionData.travelStories[mission.type] || InteractionData.travelStories.explore;
-    var elapsed = Math.max(1, activeMission.daysElapsed || 1);
-    var story = stories[(elapsed - 1) % stories.length];
+    var story = selectTravelStory(gameState, activeMission, mission, stories);
     var members = getMembers(gameState, activeMission);
     var context = getContext(activeMission, members);
     var lines = ['途中纪事：' + formatText(story.narrative, context)];
     var dialogue = formatStoryDialogue(story.dialogue, context, members.length);
     for (var i = 0; i < dialogue.length; i++) lines.push(dialogue[i]);
+    if (members.length > 0) lines.push(members[0].name + '：“' + context.leaderTravel + '”');
     return lines;
   },
 
@@ -4155,8 +4506,37 @@ var MissionInteractionSystem = {
       eligible.push(event);
     }
     if (eligible.length === 0) return null;
+    if (!requestedId && !chain && eligible.length > 1) {
+      if (!gameState.missionOpeningHistory) gameState.missionOpeningHistory = {};
+      var previousOpening = gameState.missionOpeningHistory[mission.id];
+      if (previousOpening) {
+        var unusedOpenings = eligible.filter(function (event) {
+          return event.id !== previousOpening;
+        });
+        if (unusedOpenings.length > 0) eligible = unusedOpenings;
+      }
+    }
+    var eventHistoryKey = null;
+    if (!requestedId && chain && eligible.length > 1) {
+      if (!gameState.missionEventHistory) gameState.missionEventHistory = {};
+      eventHistoryKey = mission.id + '_stage_' + (eligible[0].stage || 0);
+      var previousEvent = gameState.missionEventHistory[eventHistoryKey];
+      if (previousEvent) {
+        var unusedEvents = eligible.filter(function (event) {
+          return event.id !== previousEvent;
+        });
+        if (unusedEvents.length > 0) eligible = unusedEvents;
+      }
+    }
     var selected = requestedId ? eligible[0] : selectBestEvent(eligible, mission);
     if (!selected) return null;
+    if (!requestedId && !chain && selected.root) {
+      if (!gameState.missionOpeningHistory) gameState.missionOpeningHistory = {};
+      gameState.missionOpeningHistory[mission.id] = selected.id;
+    }
+    if (!requestedId && eventHistoryKey) {
+      gameState.missionEventHistory[eventHistoryKey] = selected.id;
+    }
     var members = getMembers(gameState, activeMission);
     var context = getContext(activeMission, members);
     var activeMissionId = activeMission.offerId || activeMission.missionId;
@@ -4192,9 +4572,8 @@ var MissionInteractionSystem = {
       activeMission.eventChain.currentEventId = selected.id;
     }
     var logLines = [
-      '远程联络：' + interaction.narrative,
-      interaction.dialogue,
-      '队伍正在等待营地决定。'
+      interaction.narrative,
+      interaction.dialogue
     ];
     interaction.logLines = logLines;
     appendEventLog(activeMission, logLines);
@@ -4252,7 +4631,7 @@ var MissionInteractionSystem = {
     var members = getMembers(gameState, activeMission);
     var handler = EFFECT_HANDLERS[choice.effect && choice.effect.handler];
     if (!handler) return { success: false, reason: '该互动效果尚未接入' };
-    var outcome = handler(gameState, activeMission, members, choice.effect || {});
+    var outcome = handler(gameState, activeMission, members, choice.effect || {}, interaction, choice);
     var nextEvents = clone(choice.nextEvents || []);
     if (!activeMission.eventChain) {
       activeMission.eventChain = { chainId: interaction.chainId || interaction.templateId, history: [] };
@@ -4269,8 +4648,7 @@ var MissionInteractionSystem = {
     queue.splice(index, 1);
     var decisionLines = [
       '营地抉择：' + choice.label + '。',
-      outcome.text,
-      nextEvents.length > 0 ? '事件线索继续：下一次联络将承接本次决定。' : '事件线索收束：该分支已经完成。'
+      outcome.text
     ];
     if (Object.keys(outcome.rewards || {}).length > 0) decisionLines.push('途中收获：' + formatRewards(outcome.rewards) + '。');
     appendEventLog(activeMission, decisionLines);
@@ -4334,37 +4712,37 @@ module.exports = [
   {
     id: 'explore_lab', type: 'explore', name: '深入地下实验室', difficulty: 'hard', durationDays: 3,
     locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'],
-    requiredPower: 190, staminaCost: 50, rewards: { electronics: [7, 12], medkit: [4, 7], gems: [5, 9], money: [150, 240] },
+    requiredPower: 190, staminaCost: 50, rewards: { electronics: [7, 12], medkit: [4, 7], gems: [12, 18], money: [150, 240] },
     encounterRate: 0.72, enemyPower: 175, desc: '探索危险的地下设施'
   },
   {
     id: 'collect_arsenal', type: 'collect', name: '突入军事仓库', difficulty: 'hard', durationDays: 3,
     locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'],
-    requiredPower: 210, staminaCost: 52, rewards: { steel: [24, 38], rifleAmmo: [12, 24], gems: [5, 10], money: [140, 230] },
+    requiredPower: 210, staminaCost: 52, rewards: { steel: [24, 38], rifleAmmo: [12, 24], gems: [13, 20], money: [140, 230] },
     encounterRate: 0.75, enemyPower: 190, desc: '夺取钢材和弹药'
   },
   {
     id: 'eliminate_horde', type: 'eliminate', name: '歼灭游荡尸群', difficulty: 'hard', durationDays: 3,
     locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'],
-    requiredPower: 230, staminaCost: 55, rewards: { steel: [20, 32], electronics: [6, 10], gems: [6, 12], money: [180, 280] },
+    requiredPower: 230, staminaCost: 55, rewards: { steel: [20, 32], electronics: [6, 10], gems: [15, 24], money: [180, 280] },
     encounterRate: 0.88, enemyPower: 215, desc: '主动清除营地周边威胁'
   },
   {
     id: 'explore_base', type: 'explore', name: '军事基地远征', difficulty: 'extreme', durationDays: 4,
     locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'],
-    requiredPower: 330, staminaCost: 65, rewards: { steel: [40, 62], electronics: [14, 24], gems: [10, 18], money: [280, 450] },
+    requiredPower: 330, staminaCost: 65, rewards: { steel: [40, 62], electronics: [14, 24], gems: [20, 30], money: [280, 450] },
     encounterRate: 0.90, enemyPower: 310, desc: '高风险的远距离探索'
   },
   {
     id: 'rescue_convoy', type: 'rescue', name: '护送幸存者车队', difficulty: 'extreme', durationDays: 4,
     locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'],
-    requiredPower: 350, staminaCost: 65, rewards: { food: [42, 65], medkit: [8, 14], gems: [10, 18], money: [300, 480] },
+    requiredPower: 350, staminaCost: 65, rewards: { food: [42, 65], medkit: [8, 14], gems: [22, 32], money: [300, 480] },
     encounterRate: 0.86, enemyPower: 325, specialReward: 'free_recruit', desc: '护送车队安全抵达营地'
   },
   {
     id: 'eliminate_nest', type: 'eliminate', name: '摧毁感染巢穴', difficulty: 'extreme', durationDays: 4,
     locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'],
-    requiredPower: 380, staminaCost: 70, rewards: { steel: [38, 58], electronics: [18, 28], gems: [14, 24], money: [360, 560] },
+    requiredPower: 380, staminaCost: 70, rewards: { steel: [38, 58], electronics: [18, 28], gems: [28, 40], money: [360, 560] },
     encounterRate: 0.95, enemyPower: 360, desc: '摧毁大规模感染源'
   }
 ];
@@ -4641,6 +5019,7 @@ function getMissionOutcome(mission, result) {
 
 function localizeLogText(text, memberNames) {
   var result = MissionInteractionSystem.normalizeMemberText(text, memberNames);
+  if (result.indexOf('远程联络：') === 0) result = result.substring('远程联络：'.length);
   var battleKeys = Object.keys(BATTLE_RESULT_LABELS);
   for (var i = 0; i < battleKeys.length; i++) {
     result = result.split(battleKeys[i]).join(BATTLE_RESULT_LABELS[battleKeys[i]]);
@@ -4649,7 +5028,41 @@ function localizeLogText(text, memberNames) {
   for (var j = 0; j < ammoKeys.length; j++) {
     result = result.split(ammoKeys[j]).join(AMMO_LABELS[ammoKeys[j]]);
   }
+  result = result.split('这次开场情况已经被完整记录，后续遭遇将沿着本次决定产生的线索继续发展，而不是重新抽取无关事件。').join('');
+  result = result.split('这一节点明确承接前一天的决定，队伍只会根据已经获得的线索和当前任务环境继续推进，不会跳转到无关遭遇。').join('');
+  result = result.split('，之后每天会继续汇报同一条线索。').join('。');
+  result = result.replace(/我们确认这仍是[^。]+行动的同一条线索，现在有三种后续方案；/, '现场情况有了变化；');
+  if (result === '今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。') return '';
+  if (result === '队伍正在等待营地决定。') return '';
+  if (result.indexOf('事件线索继续：') === 0 || result.indexOf('事件线索收束：') === 0) return '';
   return result;
+}
+
+function isMissionStatusLog(text) {
+  var value = String(text || '');
+  var prefixes = [
+    '队伍消耗', '队伍立即消耗', '口粮耗尽', '消耗1个医疗包',
+    '没有医疗包可用', '绕路导致行程延误', '战斗消耗',
+    '队伍因持续饥饿', '返营伤员已自动进入医疗帐篷', '医疗床位已满'
+  ];
+  for (var i = 0; i < prefixes.length; i++) {
+    if (value.indexOf(prefixes[i]) === 0) return true;
+  }
+  return value.indexOf('未得到治疗，生命-') !== -1 ||
+    value.indexOf('伤口发生感染，之后每天') !== -1 ||
+    value.indexOf('体力与士气下降，任务战力-') !== -1;
+}
+
+function groupMissionLogs(lines, memberNames) {
+  var groups = { story: [], status: [] };
+  lines = lines || [];
+  for (var i = 0; i < lines.length; i++) {
+    var localized = localizeLogText(lines[i], memberNames);
+    if (!localized) continue;
+    if (isMissionStatusLog(localized)) groups.status.push(localized);
+    else groups.story.push(localized);
+  }
+  return groups;
 }
 
 function findBattleResult(events) {
@@ -4980,8 +5393,6 @@ var MissionSystem = {
       }
     }
 
-    log.push('今日现场变化将作为同一条事件线索汇报，等待营地选择后再继续推进。');
-
     if (!activeMission.eventLog) activeMission.eventLog = [];
     for (var l = 0; l < log.length; l++) activeMission.eventLog.push(log[l]);
     return log;
@@ -5116,6 +5527,10 @@ var MissionSystem = {
 
   localizeLogText: function (text, memberNames) {
     return localizeLogText(text, memberNames);
+  },
+
+  groupMissionLogs: function (lines, memberNames) {
+    return groupMissionLogs(lines, memberNames);
   },
 
   getReportOutcome: function (report) {
@@ -5441,14 +5856,15 @@ function buildCard(report) {
 
   lines.push({ text: '途中故事与抉择', style: 'section' });
   var events = report.events || [];
-  if (events.length === 0) {
+  var groupedEvents = MissionSystem.groupMissionLogs(events, report.memberNames);
+  if (groupedEvents.story.length === 0) {
     lines.push({ text: '途中未记录异常事件', style: 'muted' });
   } else {
-    for (var e = 0; e < events.length; e++) {
-      var eventText = MissionSystem.localizeLogText(events[e], report.memberNames);
+    for (var e = 0; e < groupedEvents.story.length; e++) {
+      var eventText = groupedEvents.story[e];
       var eventStyle = 'body';
       var prefix = '· ';
-      if (eventText.indexOf('途中纪事：') === 0 || eventText.indexOf('远程联络：') === 0) {
+      if (eventText.indexOf('途中纪事：') === 0) {
         eventStyle = 'story';
         prefix = '';
       } else if (eventText.indexOf('：“') !== -1 || eventText.indexOf('。”') !== -1) {
@@ -5462,6 +5878,13 @@ function buildCard(report) {
         prefix = '';
       }
       addWrappedLines(lines, prefix + eventText, eventStyle);
+    }
+  }
+
+  if (groupedEvents.status.length > 0) {
+    lines.push({ text: '途中补给与状态', style: 'section' });
+    for (var statusIndex = 0; statusIndex < groupedEvents.status.length; statusIndex++) {
+      addWrappedLines(lines, '· ' + groupedEvents.status[statusIndex], 'muted');
     }
   }
 
@@ -5913,6 +6336,7 @@ module.exports = SocialSystem;
 __modules["js/systems/defense.js"] = function(module, exports, require) {
 var BuildingData = require('../data/buildings');
 var MemberSystem = require('./member');
+var AMMO_NAMES = { lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹' };
 
 function getMember(gameState, memberId) {
   var members = gameState.members || [];
@@ -5996,7 +6420,7 @@ var DefenseSystem = {
       var weapon = member.equipment && member.equipment.weapon;
       if (weapon && weapon.firearm && weapon.ammoType && gameState.inventory && gameState.inventory[weapon.ammoType] > 0) {
         gameState.inventory[weapon.ammoType]--;
-        logs.push(member.name + '站岗消耗1发' + weapon.ammoType + '。');
+        logs.push(member.name + '站岗消耗1发' + (AMMO_NAMES[weapon.ammoType] || '弹药') + '。');
       }
       var staminaCost = MemberSystem.consumeStamina(member, 30);
       logs.push(member.name + '完成哨塔值守，消耗' + staminaCost + '点体力。');
@@ -6255,12 +6679,123 @@ module.exports = CanteenSystem;
 
 };
 
+__modules["js/systems/merchant.js"] = function(module, exports, require) {
+var Items = require('../data/items');
+var EconomySystem = require('./economy');
+
+var BASE_PRICES = {
+  weapon: { N: 50, R: 120, SR: 300, SSR: 800 },
+  armor: { N: 40, R: 100, SR: 250, SSR: 700 }
+};
+
+var MATERIAL_ITEMS = [
+  { id: 'mat_food', name: '罐头食品×10', type: 'material', material: 'food', amount: 10, basePrice: 30 },
+  { id: 'mat_medkit', name: '医疗包×2', type: 'material', material: 'medkit', amount: 2, basePrice: 80 },
+  { id: 'mat_electronics', name: '电子元件×1', type: 'material', material: 'electronics', amount: 1, basePrice: 150 }
+];
+
+function randomVariance(base) {
+  var factor = 0.8 + Math.random() * 0.4;
+  return Math.round(base * factor);
+}
+
+function randomInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function buildPool() {
+  var pool = [];
+  for (var i = 0; i < Items.weapons.length; i++) {
+    var w = Items.weapons[i];
+    pool.push({ item: w, category: 'weapon', basePrice: BASE_PRICES.weapon[w.tier] || 50 });
+  }
+  for (var j = 0; j < Items.armors.length; j++) {
+    var a = Items.armors[j];
+    pool.push({ item: a, category: 'armor', basePrice: BASE_PRICES.armor[a.tier] || 40 });
+  }
+  for (var k = 0; k < MATERIAL_ITEMS.length; k++) {
+    var m = MATERIAL_ITEMS[k];
+    pool.push({ item: m, category: 'material', basePrice: m.basePrice });
+  }
+  return pool;
+}
+
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i];
+    arr[i] = arr[j];
+    arr[j] = t;
+  }
+  return arr;
+}
+
+var MerchantSystem = {
+  generateShop: function (gameState) {
+    var pool = buildPool();
+    shuffle(pool);
+    var count = randomInt(3, 6);
+    var shop = [];
+
+    for (var i = 0; i < count && i < pool.length; i++) {
+      var entry = pool[i];
+      shop.push({
+        item: entry.item,
+        price: randomVariance(entry.basePrice),
+        sold: false
+      });
+    }
+
+    gameState.merchantShop = shop;
+    gameState.merchantAvailable = true;
+    return shop;
+  },
+
+  canBuy: function (gameState, shopIndex) {
+    if (!gameState.merchantShop) return false;
+    var entry = gameState.merchantShop[shopIndex];
+    if (!entry || entry.sold) return false;
+    return (gameState.money || 0) >= entry.price;
+  },
+
+  buy: function (gameState, shopIndex) {
+    if (!this.canBuy(gameState, shopIndex)) return false;
+    var entry = gameState.merchantShop[shopIndex];
+
+    if (!EconomySystem.spendMoney(gameState, entry.price)) return false;
+    entry.sold = true;
+
+    var item = entry.item;
+    if (item.type === 'material') {
+      EconomySystem.addMaterial(gameState, item.material, item.amount);
+    } else {
+      EconomySystem.addItem(gameState, item);
+    }
+    return true;
+  },
+
+  isAvailable: function (gameState) {
+    return !!gameState.merchantAvailable;
+  },
+
+  dismiss: function (gameState) {
+    gameState.merchantAvailable = false;
+    gameState.merchantShop = [];
+  }
+};
+
+module.exports = MerchantSystem;
+
+};
+
 __modules["js/data/events.js"] = function(module, exports, require) {
 var EconomySystem = require('../systems/economy');
 var MemberSystem = require('../systems/member');
 var ResidenceSystem = require('../systems/residence');
+var MerchantSystem = require('../systems/merchant');
+var characters = require('./characters');
 
-var MATERIAL_NAMES = { wood: '木材', steel: '钢铁', food: '食物', cloth: '布料' };
+var MATERIAL_NAMES = { wood: '木材', steel: '钢铁', food: '进食机会', cloth: '布料' };
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -6278,54 +6813,82 @@ function pickTwo(arr) {
   return [arr[i], arr[j]];
 }
 
-var characters = require('./characters');
+function voice(member, key) {
+  return MemberSystem.getVoiceLine(member, key);
+}
+
+function joinStory(lines) {
+  return lines.filter(function (line) { return !!line; }).join('\n');
+}
 
 module.exports = [
   {
-    id: 'wanderer', name: '流浪者来访', weight: 10,
+    id: 'wanderer', name: '门外的真名', weight: 10,
     effect: function(state) {
       if (!ResidenceSystem.canRecruit(state)) {
-        return '一名流浪者来到营地，但宿舍已满，无法接纳新成员';
+        return joinStory([
+          '后半夜，门外有人放下武器，隔着铁皮门报出自己的真名。营地逐张核对床位，最终没有找到一处能安全安置来客的空间。',
+          '结果：宿舍已满，来访者带着一份附近道路草图离开。'
+        ]);
       }
+      var owned = {};
+      var members = state.members || [];
+      for (var i = 0; i < members.length; i++) owned[members[i].charId || members[i].id] = true;
       var pool = [];
-      for (var i = 0; i < characters.length; i++) {
-        if (characters[i].rarity === 'N' || characters[i].rarity === 'R') pool.push(characters[i]);
+      for (var j = 0; j < characters.length; j++) {
+        if (!owned[characters[j].id] && (characters[j].rarity === 'N' || characters[j].rarity === 'R')) pool.push(characters[j]);
       }
-      var char = pick(pool);
-      var member = MemberSystem.createMember(char.id);
+      if (pool.length === 0) {
+        return '门外的来客听完守夜簿上的名字，认出其中几位故人。他没有留下，只把沿途见到的尸群方向画在门板上。';
+      }
+      var member = MemberSystem.createMember(pick(pool).id);
       if (!state.members) state.members = [];
       state.members.push(member);
-      return '一名叫' + member.name + '的流浪者加入了营地';
+      return joinStory([
+        '探照灯下的来客没有求食物，只请求营地把自己的名字写进守夜簿。他说，至少失踪时要有人知道该找谁。',
+        member.name + '：“' + voice(member, 'camp') + '”',
+        '结果：' + member.name + '加入七号营地。'
+      ]);
     }
   },
   {
-    id: 'airdrop', name: '物资空投', weight: 5,
+    id: 'airdrop', name: '没有署名的投放箱', weight: 5,
     effect: function(state) {
       var items = ['wood', 'steel', 'food', 'cloth'];
       var got = [];
       for (var i = 0; i < 3; i++) {
-        var mat = pick(items);
-        var amt = randInt(5, 15);
-        EconomySystem.addMaterial(state, mat, amt);
-        got.push((MATERIAL_NAMES[mat] || mat) + '+' + amt);
+        var material = pick(items);
+        var amount = randInt(5, 15);
+        EconomySystem.addMaterial(state, material, amount);
+        got.push((MATERIAL_NAMES[material] || material) + '+' + amount);
       }
-      return '发现一个物资空投箱！获得了: ' + got.join(', ');
+      return joinStory([
+        '凌晨，一只没有降落伞的灰色投放箱砸进营地外的泥地。箱锁已被震开，内部物资按旧救灾标准封装，标签上的发放单位却被刀刮得干干净净。',
+        '守夜人确认箱体没有信标后才将物资运入仓库。',
+        '收获：' + got.join('、') + '。'
+      ]);
     }
   },
   {
-    id: 'conflict', name: '内部矛盾', weight: 10,
+    id: 'conflict', name: '守夜簿上的缺口', weight: 10,
     effect: function(state) {
-      if (!state.members || state.members.length < 2) return '营地相安无事';
+      if (!state.members || state.members.length < 2) return '夜里没有人争执。守夜簿按时交到下一班手中，纸角被雨气卷得发软。';
       var pair = pickTwo(state.members);
       MemberSystem.updateMorale(pair[0], -15);
       MemberSystem.updateMorale(pair[1], -15);
-      return pair[0].name + '和' + pair[1].name + '发生了激烈争吵，士气下降';
+      return joinStory([
+        '换岗时，守夜簿少了一段弹药领取记录。' + pair[0].name + '认为必须立刻封库核查，' + pair[1].name + '则坚持先补上防线缺口。两个人的声音越过铁皮墙，引得整排宿舍都亮起灯。',
+        pair[0].name + '：“' + voice(pair[0], 'decision') + '”',
+        pair[1].name + '：“' + voice(pair[1], 'decision') + '”',
+        '直到天快亮，缺失记录才在潮湿的桌脚下找到。争执有了答案，伤人的话却没能收回。',
+        '结果：两人士气各下降15点。'
+      ]);
     }
   },
   {
-    id: 'chat', name: '成员夜谈', weight: 15,
+    id: 'chat', name: '屋顶的后半夜', weight: 15,
     effect: function(state) {
-      if (!state.members || state.members.length < 2) return '夜晚平静地过去了';
+      if (!state.members || state.members.length < 2) return '后半夜没有警报。唯一的守夜人把远处每一次闪光都记进了簿子。';
       var pair = pickTwo(state.members);
       if (!pair[0].affinity) pair[0].affinity = {};
       if (!pair[1].affinity) pair[1].affinity = {};
@@ -6333,28 +6896,40 @@ module.exports = [
       pair[1].affinity[pair[0].id] = (pair[1].affinity[pair[0].id] || 0) + 10;
       MemberSystem.updateMorale(pair[0], 5);
       MemberSystem.updateMorale(pair[1], 5);
-      return pair[0].name + '和' + pair[1].name + '彻夜长谈，关系更近了';
+      return joinStory([
+        '后半夜的风吹散云层，临江市久违地露出几颗星。' + pair[0].name + '和' + pair[1].name + '隔着一盏低亮度营灯交接守夜簿，谁也没有急着下楼。',
+        pair[0].name + '：“' + voice(pair[0], 'camp') + '”',
+        pair[1].name + '：“' + voice(pair[1], 'camp') + '”',
+        '他们没有谈论黎明会不会来，只约好下一次换岗仍替对方留半杯热水。',
+        '结果：两人关系提升，士气各恢复5点。'
+      ]);
     }
   },
   {
-    id: 'animal', name: '野生动物', weight: 8,
+    id: 'animal', name: '围墙下的活物', weight: 8,
     effect: function(state) {
       if (Math.random() < 0.6) {
         var food = randInt(5, 15);
         EconomySystem.addMaterial(state, 'food', food);
-        return '捕获了野生动物，获得' + food + '次进食机会';
-      } else {
-        if (state.members && state.members.length > 0) {
-          var m = pick(state.members);
-          MemberSystem.applyInjury(m, 'light');
-          return m.name + '在追赶野生动物时受了轻伤';
-        }
-        return '发现野生动物，但没能捕获';
+        return joinStory([
+          '围墙下的套索被拖出一道长痕。搜寻队循着痕迹找到一头闯进废弃菜圃的野鹿，在枪声可能引来尸群之前完成了处理。',
+          '收获：增加' + food + '次进食机会。'
+        ]);
       }
+      if (state.members && state.members.length > 0) {
+        var member = pick(state.members);
+        MemberSystem.applyInjury(member, 'light');
+        return joinStory([
+          '围墙下传来幼兽的哀叫。' + member.name + '翻过矮墙检查时，一头受惊的野猪从暗处撞出；同伴及时拉住了人，裤腿仍被獠牙划开。',
+          member.name + '：“' + voice(member, 'decision') + '”',
+          '结果：' + member.name + '受到轻伤。'
+        ]);
+      }
+      return '围墙外有活物在泥地上留下新鲜蹄印，但营地无人冒险追进黑暗。';
     }
   },
   {
-    id: 'storm', name: '暴风雨', weight: 8,
+    id: 'storm', name: '黑雨压顶', weight: 8,
     effect: function(state) {
       var dayStage = Math.min(5, Math.floor((Math.max(1, state.day || 1) - 1) / 10));
       var inventory = state.inventory || {};
@@ -6363,51 +6938,67 @@ module.exports = [
       inventory.food = Math.max(0, (inventory.food || 0) - foodLoss);
       inventory.wood = Math.max(0, (inventory.wood || 0) - woodLoss);
       state.inventory = inventory;
-      if (foodLoss === 0 && woodLoss === 0) return '暴风雨冲击了营地，但物资储备没有进一步损失';
       var losses = [];
       if (foodLoss > 0) losses.push(foodLoss + '次进食机会');
       if (woodLoss > 0) losses.push(woodLoss + '木材');
-      return '暴风雨来袭！损失了' + losses.join('和');
+      return joinStory([
+        '午夜后，雨点在铁皮屋顶上骤然变重，积水呈现出灾变初夜同样的油黑色。值守人员封住蓄水口，整夜用木板加固仓库；雨水退去时，围墙外的感染者都朝电台方向转着头。',
+        losses.length > 0 ? '损失：' + losses.join('、') + '。' : '结果：仓库封堵及时，没有进一步损失物资。'
+      ]);
     }
   },
   {
-    id: 'signal', name: '神秘电台信号', weight: 3,
+    id: 'signal', name: '零号频段', weight: 3,
     effect: function(state) {
       if (!state.storyFlags) state.storyFlags = {};
       state.storyFlags.mysterySignal = (state.storyFlags.mysterySignal || 0) + 1;
       var hints = [
-        '电台收到了一段神秘信号..."这里是...基地...还有幸存者..."',
-        '信号断断续续："北方...安全区...快来..."',
-        '电台噪音中隐约听到坐标数字...'
+        '录音只重复七码坐标。每当数字播到第四位，围墙外的感染者都会同时停步半秒。',
+        '一个经过变声处理的女声读出“七号样本仍在活动”，随后要求监听者不要相信第四十五天的撤离名单。',
+        '底噪里藏着临江市气象台的旧台标；那段台标本应在黑雨前一周就停止使用。'
       ];
-      return pick(hints);
+      return joinStory([
+        '电台在所有旋钮归零后自行亮起。没有呼号，没有求救，只有一段精确插进静默间隙的窄频信号。',
+        pick(hints),
+        '结果：零号频段的异常记录被抄入守夜簿。'
+      ]);
     }
   },
   {
-    id: 'peaceful', name: '平安夜晚', weight: 31, requiresCalmNight: true,
+    id: 'peaceful', name: '真正安静的一夜', weight: 31, requiresCalmNight: true,
     effect: function(state) {
       if (state.members) {
-        for (var i = 0; i < state.members.length; i++) {
-          MemberSystem.updateMorale(state.members[i], 3);
-        }
+        for (var i = 0; i < state.members.length; i++) MemberSystem.updateMorale(state.members[i], 3);
       }
-      return '平安度过了一晚，所有人都休息得不错';
+      var watcher = state.members && state.members.length > 0 ? pick(state.members) : null;
+      return joinStory([
+        '这一夜没有枪声，也没有东西撞击围墙。风从没有玻璃的窗口穿过，把食堂门帘吹得轻轻抬起；值守人员仍按时记录每一次换岗，因为平静只有被认真守住时才算平静。',
+        watcher ? watcher.name + '：“' + voice(watcher, 'camp') + '”' : '',
+        '结果：营地成员士气恢复3点。'
+      ]);
     }
   },
   {
-    id: 'nightmare', name: '噩梦', weight: 5,
+    id: 'nightmare', name: '雨落进梦里', weight: 5,
     effect: function(state) {
-      if (!state.members || state.members.length === 0) return '夜晚平静地过去了';
-      var m = pick(state.members);
-      MemberSystem.updateMorale(m, -10);
-      return m.name + '做了噩梦，精神状态不太好';
+      if (!state.members || state.members.length === 0) return '空宿舍的床板在夜风里轻响，像有人翻了个身。';
+      var member = pick(state.members);
+      MemberSystem.updateMorale(member, -10);
+      return joinStory([
+        member.name + '在凌晨惊醒，鞋都没穿便冲向营门。他梦见黑雨第一夜仍有人在门外敲击，而自己又一次没能看清那张脸。守夜人没有追问，只陪着坐到广播里的整点报时结束。',
+        member.name + '：“我知道那只是梦。可梦里的人知道我的名字。”',
+        '结果：' + member.name + '士气下降10点。'
+      ]);
     }
   },
   {
-    id: 'merchant', name: '流浪商人到来', weight: 5,
+    id: 'merchant', name: '三短一长的敲门声', weight: 5,
     effect: function(state) {
-      state.merchantAvailable = true;
-      return '远处传来了驼铃声...一位流浪商人来到了营地';
+      var shop = MerchantSystem.generateShop(state);
+      return joinStory([
+        '临近天亮，营门响起三短一长的敲击。门外的商人把双手放在探照灯下，身后的独轮车盖着防雨布；他先报出沿途见过的营地名字，才问七号营地愿不愿意做生意。',
+        '结果：流浪商人带来了' + shop.length + '件新商品，将在白天开放交易。'
+      ]);
     }
   }
 ];
@@ -6459,7 +7050,15 @@ function formatMissionProgress(entries) {
     if (i > 0) lines.push('');
     lines.push('〔' + (i + 1) + '〕' + entries[i].name);
     var dailyLog = entries[i].dailyLog || [];
-    for (var j = 0; j < dailyLog.length; j++) lines.push('· ' + MissionSystem.localizeLogText(dailyLog[j]));
+    var groupedLog = MissionSystem.groupMissionLogs(dailyLog);
+    if (groupedLog.story.length > 0) {
+      lines.push('【事件经过】');
+      for (var j = 0; j < groupedLog.story.length; j++) lines.push('· ' + groupedLog.story[j]);
+    }
+    if (groupedLog.status.length > 0) {
+      lines.push('【补给与状态】');
+      for (var s = 0; s < groupedLog.status.length; s++) lines.push('· ' + groupedLog.status[s]);
+    }
     if (entries[i].completed) {
       lines.push('状态：小队已返营，详细物资、事件与伤情将在日出后汇报。');
     } else if (entries[i].awaitingDecision) {
@@ -6534,7 +7133,10 @@ var NightEventSystem = {
       if (eventMsg) {
         log.push('');
         log.push('【随机事件: ' + nightEvent.name + '】');
-        log.push(eventMsg);
+        var eventLines = String(eventMsg).split('\n');
+        for (var el = 0; el < eventLines.length; el++) {
+          if (eventLines[el]) log.push(eventLines[el]);
+        }
         events.push({ type: 'random', id: nightEvent.id, message: eventMsg });
       }
     }
@@ -7293,6 +7895,7 @@ var List = require('./list');
 var state = {
   visible: false,
   title: '',
+  allItems: [],
   items: [],
   selectedIds: [],
   multiple: false,
@@ -7304,6 +7907,10 @@ var state = {
   notice: '',
   noticeItemId: null,
   noticeTone: 'info',
+  filterable: false,
+  filterState: null,
+  filterOptions: null,
+  activeFilterKey: null,
   onConfirm: null,
   onCancel: null,
   regionIds: [],
@@ -7319,6 +7926,93 @@ var CONTENT_H = 924;
 var CONTENT_X = PANEL_X + 24;
 var CONTENT_W = PANEL_W - 48;
 var CARD_GAP = 16;
+var FILTER_Y = 126;
+var FILTER_H = 62;
+var FILTER_GAP = 8;
+var FILTER_W = (CONTENT_W - FILTER_GAP * 3) / 4;
+var FILTERED_CONTENT_Y = 202;
+var FILTERED_CONTENT_H = 870;
+
+var FILTER_LABELS = {
+  sort: '排序',
+  rarity: '稀有度',
+  specialty: '专精',
+  status: '状态'
+};
+
+function getContentY() {
+  return state.filterable ? FILTERED_CONTENT_Y : CONTENT_Y;
+}
+
+function getContentH() {
+  return state.filterable ? FILTERED_CONTENT_H : CONTENT_H;
+}
+
+function addUniqueOption(options, value, label) {
+  for (var i = 0; i < options.length; i++) {
+    if (options[i].value === value) return;
+  }
+  options.push({ value: value, label: label });
+}
+
+function buildFilterOptions(items) {
+  var options = {
+    sort: [
+      { value: 'default', label: '默认顺序' },
+      { value: 'power_desc', label: '战力从高到低' },
+      { value: 'star_desc', label: '星级从高到低' }
+    ],
+    rarity: [{ value: 'all', label: '全部稀有度' }],
+    specialty: [{ value: 'all', label: '全部专精' }],
+    status: [{ value: 'all', label: '全部状态' }]
+  };
+  for (var i = 0; i < items.length; i++) {
+    var data = items[i].filterData;
+    if (!data) continue;
+    addUniqueOption(options.rarity, data.rarity || 'N', data.rarity || 'N');
+    addUniqueOption(options.specialty, data.specialty || 'none', data.specialtyLabel || data.specialty || '无专精');
+    addUniqueOption(options.status, data.status || 'idle', data.statusLabel || data.status || '空闲');
+  }
+  var rarityOrder = { N: 1, R: 2, SR: 3, SSR: 4 };
+  options.rarity = [options.rarity[0]].concat(options.rarity.slice(1).sort(function (first, second) {
+    return (rarityOrder[first.value] || 99) - (rarityOrder[second.value] || 99);
+  }));
+  options.specialty = [options.specialty[0]].concat(options.specialty.slice(1).sort(function (first, second) {
+    return first.label.localeCompare(second.label);
+  }));
+  return options;
+}
+
+function getFilterOption(key, value) {
+  var options = state.filterOptions && state.filterOptions[key] || [];
+  for (var i = 0; i < options.length; i++) {
+    if (options[i].value === value) return options[i];
+  }
+  return options[0] || { value: value, label: String(value || '') };
+}
+
+function applyFilters() {
+  if (!state.filterable) {
+    state.items = state.allItems.slice();
+    return;
+  }
+  var filters = state.filterState;
+  state.items = state.allItems.filter(function (item) {
+    var data = item.filterData || {};
+    if (filters.rarity !== 'all' && data.rarity !== filters.rarity) return false;
+    if (filters.specialty !== 'all' && data.specialty !== filters.specialty) return false;
+    if (filters.status !== 'all' && data.status !== filters.status) return false;
+    return true;
+  });
+  if (filters.sort === 'default') return;
+  var sortKey = filters.sort === 'star_desc' ? 'star' : 'power';
+  state.items.sort(function (first, second) {
+    var firstValue = first.filterData && first.filterData[sortKey] || 0;
+    var secondValue = second.filterData && second.filterData[sortKey] || 0;
+    if (firstValue !== secondValue) return secondValue - firstValue;
+    return String(first.title || '').localeCompare(String(second.title || ''));
+  });
+}
 
 function contains(values, value) {
   return values.indexOf(value) !== -1;
@@ -7389,15 +8083,60 @@ function registerRegions() {
       return;
     }
     var selected = [];
-    for (var i = 0; i < state.items.length; i++) {
-      if (contains(state.selectedIds, state.items[i].id)) selected.push(state.items[i]);
+    for (var i = 0; i < state.allItems.length; i++) {
+      if (contains(state.selectedIds, state.allItems[i].id)) selected.push(state.allItems[i]);
     }
     var callback = state.onConfirm;
     SelectionPanel.hide();
     if (callback) callback(selected);
   });
+  if (state.filterable) {
+    var filterKeys = ['sort', 'rarity', 'specialty', 'status'];
+    function addFilterButton(key, index) {
+      addRegion('dialog_btn_select_filter_' + key,
+        CONTENT_X + index * (FILTER_W + FILTER_GAP), FILTER_Y, FILTER_W, FILTER_H, function () {
+          state.activeFilterKey = state.activeFilterKey === key ? null : key;
+          if (state.list) state.list.destroy();
+          state.list = null;
+          registerRegions();
+          if (!state.activeFilterKey) createScrollList();
+        });
+    }
+    for (var f = 0; f < filterKeys.length; f++) addFilterButton(filterKeys[f], f);
+    if (state.activeFilterKey) {
+      var activeOptions = state.filterOptions[state.activeFilterKey] || [];
+      var popup = getFilterPopupRect(activeOptions.length);
+      function addFilterOption(option, optionIndex) {
+        addRegion('dialog_btn_select_filter_option_' + optionIndex,
+          popup.x + 8, popup.y + 48 + optionIndex * 58, popup.w - 16, 54, function () {
+            state.filterState[state.activeFilterKey] = option.value;
+            state.activeFilterKey = null;
+            applyFilters();
+            if (state.list) state.list.destroy();
+            state.list = null;
+            registerRegions();
+            createScrollList();
+          });
+      }
+      for (var o = 0; o < activeOptions.length; o++) addFilterOption(activeOptions[o], o);
+      addRegion('dialog_btn_select_filter_popup', popup.x, popup.y, popup.w, popup.h, function () {});
+      addRegion('dialog_btn_select_filter_dismiss', PANEL_X, FILTERED_CONTENT_Y, PANEL_W, FILTERED_CONTENT_H, function () {
+        state.activeFilterKey = null;
+        registerRegions();
+        createScrollList();
+      });
+    }
+  }
   // Register the panel blocker last so actionable controls receive taps first.
   addRegion('dialog_btn_select_panel', PANEL_X, PANEL_Y, PANEL_W, PANEL_H, function () {});
+}
+
+function getFilterPopupRect(optionCount) {
+  var keyIndex = ['sort', 'rarity', 'specialty', 'status'].indexOf(state.activeFilterKey);
+  var width = 360;
+  var x = CONTENT_X + Math.max(0, keyIndex) * (FILTER_W + FILTER_GAP);
+  x = Math.min(x, PANEL_X + PANEL_W - width - 18);
+  return { x: x, y: FILTERED_CONTENT_Y, w: width, h: 58 + optionCount * 58 };
 }
 
 function drawImageCover(image, x, y, w, h, radius) {
@@ -7450,6 +8189,53 @@ function drawButton(x, y, w, h, text, color, enabled) {
     bold: true,
     maxWidth: w - 16
   });
+}
+
+function drawFilters() {
+  var keys = ['sort', 'rarity', 'specialty', 'status'];
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var value = state.filterState[key];
+    var active = value !== (key === 'sort' ? 'default' : 'all');
+    var x = CONTENT_X + i * (FILTER_W + FILTER_GAP);
+    Renderer.drawRoundRect(x, FILTER_Y, FILTER_W, FILTER_H, 6,
+      active ? 'rgba(72,91,66,0.92)' : Renderer.COLORS.surfaceRaised,
+      state.activeFilterKey === key ? Renderer.COLORS.amber : (active ? Renderer.COLORS.success : 'rgba(174,157,111,0.28)'));
+    Renderer.drawText(FILTER_LABELS[key], x + 12, FILTER_Y + 9, {
+      fontSize: 13, color: Renderer.COLORS.grayMid, bold: true, maxWidth: FILTER_W - 24
+    });
+    Renderer.drawText(getFilterOption(key, value).label + ' ▾', x + 12, FILTER_Y + 32, {
+      fontSize: 16, color: active ? Renderer.COLORS.white : Renderer.COLORS.grayLight,
+      bold: active, maxWidth: FILTER_W - 24
+    });
+  }
+  Renderer.drawText('显示 ' + state.items.length + '/' + state.allItems.length + ' 人', CONTENT_X, FILTERED_CONTENT_Y - 5, {
+    fontSize: 13, color: state.items.length ? Renderer.COLORS.grayMid : Renderer.COLORS.danger
+  });
+}
+
+function drawFilterPopup() {
+  var options = state.filterOptions[state.activeFilterKey] || [];
+  var currentValue = state.filterState[state.activeFilterKey];
+  var popup = getFilterPopupRect(options.length);
+  Renderer.drawRoundRect(popup.x, popup.y, popup.w, popup.h, 7, 'rgba(16,21,19,0.99)', Renderer.COLORS.amber);
+  Renderer.drawText(FILTER_LABELS[state.activeFilterKey] + '筛选', popup.x + 18, popup.y + 15, {
+    fontSize: 18, color: Renderer.COLORS.white, bold: true
+  });
+  for (var i = 0; i < options.length; i++) {
+    var y = popup.y + 48 + i * 58;
+    var selected = options[i].value === currentValue;
+    Renderer.drawRoundRect(popup.x + 8, y, popup.w - 16, 54, 5,
+      selected ? 'rgba(72,91,66,0.95)' : Renderer.COLORS.surfaceRaised,
+      selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.18)');
+    Renderer.drawText(options[i].label, popup.x + 24, y + 27, {
+      fontSize: 18, color: Renderer.COLORS.white, baseline: 'middle', bold: selected,
+      maxWidth: popup.w - 76
+    });
+    if (selected) Renderer.drawText('✓', popup.x + popup.w - 36, y + 27, {
+      fontSize: 20, color: Renderer.COLORS.success, align: 'center', baseline: 'middle', bold: true
+    });
+  }
 }
 
 function measureText(text, fontSize, bold) {
@@ -7552,9 +8338,9 @@ function createScrollList() {
   if (state.list) state.list.destroy();
   state.list = List.create({
     x: CONTENT_X,
-    y: CONTENT_Y,
+    y: getContentY(),
     w: CONTENT_W,
-    h: CONTENT_H,
+    h: getContentH(),
     itemHeight: state.cardHeight + CARD_GAP,
     renderItem: function (item, index, x, y, w) {
       drawCard(item, { x: x, y: y + 2, w: w - 10, h: state.cardHeight });
@@ -7571,7 +8357,14 @@ var SelectionPanel = {
     SelectionPanel.hide();
     state.visible = true;
     state.title = opts.title || '选择';
-    state.items = opts.items || [];
+    state.allItems = opts.items || [];
+    state.filterable = opts.filterable === undefined
+      ? state.allItems.some(function (item) { return !!item.filterData; })
+      : !!opts.filterable;
+    state.filterState = { sort: 'default', rarity: 'all', specialty: 'all', status: 'all' };
+    state.filterOptions = buildFilterOptions(state.allItems);
+    state.activeFilterKey = null;
+    applyFilters();
     state.selectedIds = (opts.selectedIds || []).slice();
     state.multiple = !!opts.multiple;
     state.minSelect = opts.minSelect === undefined ? 1 : opts.minSelect;
@@ -7595,6 +8388,7 @@ var SelectionPanel = {
     state.list = null;
     clearRegions();
     state.visible = false;
+    state.activeFilterKey = null;
   },
 
   update: function (dt) {
@@ -7624,13 +8418,19 @@ var SelectionPanel = {
     Renderer.drawLine([{ x: closeX + 17, y: closeY + 17 }, { x: closeX + 39, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
     Renderer.drawLine([{ x: closeX + 39, y: closeY + 17 }, { x: closeX + 17, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
 
+    if (state.filterable) {
+      drawFilters();
+    }
+
     if (state.items.length === 0) {
       Renderer.drawText('没有符合条件的选项', Renderer.designWidth / 2, 560, {
         fontSize: 24, color: Renderer.COLORS.grayMid, align: 'center'
       });
-    } else {
+    } else if (state.list) {
       state.list.render();
     }
+
+    if (state.activeFilterKey) drawFilterPopup();
 
     if (state.notice) {
       var noticeDanger = state.noticeTone === 'danger';
@@ -8830,7 +9630,7 @@ function doPull(gameState, minimumRarity) {
 
   var isDuplicate = false;
   for (var i = 0; i < gameState.members.length; i++) {
-    if (gameState.members[i].charId === char.id) {
+    if ((gameState.members[i].charId || gameState.members[i].id) === char.id) {
       isDuplicate = true;
       break;
     }
@@ -8848,6 +9648,18 @@ function doPull(gameState, minimumRarity) {
   return member;
 }
 
+function performPull(gameState, count) {
+  var results = [];
+  var hasHighRarity = false;
+  for (var i = 0; i < count; i++) {
+    var guarantee = count === 10 && i === 9 && !hasHighRarity ? 'SR' : null;
+    var result = doPull(gameState, guarantee);
+    results.push(result);
+    if (result.rarity === 'SR' || result.rarity === 'SSR') hasHighRarity = true;
+  }
+  return results;
+}
+
 var GachaSystem = {
   canPull: function (gameState, count) {
     if (!isValidPullCount(count)) return false;
@@ -8862,15 +9674,12 @@ var GachaSystem = {
     var cost = count === 10 ? TEN_PULL_COST : SINGLE_COST * count;
     if (!EconomySystem.spendGems(gameState, cost)) return null;
 
-    var results = [];
-    var hasHighRarity = false;
-    for (var i = 0; i < count; i++) {
-      var guarantee = count === 10 && i === 9 && !hasHighRarity ? 'SR' : null;
-      var result = doPull(gameState, guarantee);
-      results.push(result);
-      if (result.rarity === 'SR' || result.rarity === 'SSR') hasHighRarity = true;
-    }
-    return results;
+    return performPull(gameState, count);
+  },
+
+  useRewardedTenPull: function (gameState) {
+    initGachaState(gameState);
+    return performPull(gameState, 10);
   },
 
   getPoolInfo: function (gameState) {
@@ -8912,114 +9721,6 @@ var GachaSystem = {
 };
 
 module.exports = GachaSystem;
-
-};
-
-__modules["js/systems/merchant.js"] = function(module, exports, require) {
-var Items = require('../data/items');
-var EconomySystem = require('./economy');
-
-var BASE_PRICES = {
-  weapon: { N: 50, R: 120, SR: 300, SSR: 800 },
-  armor: { N: 40, R: 100, SR: 250, SSR: 700 }
-};
-
-var MATERIAL_ITEMS = [
-  { id: 'mat_food', name: '罐头食品×10', type: 'material', material: 'food', amount: 10, basePrice: 30 },
-  { id: 'mat_medkit', name: '医疗包×2', type: 'material', material: 'medkit', amount: 2, basePrice: 80 },
-  { id: 'mat_electronics', name: '电子元件×1', type: 'material', material: 'electronics', amount: 1, basePrice: 150 }
-];
-
-function randomVariance(base) {
-  var factor = 0.8 + Math.random() * 0.4;
-  return Math.round(base * factor);
-}
-
-function randomInt(min, max) {
-  return min + Math.floor(Math.random() * (max - min + 1));
-}
-
-function buildPool() {
-  var pool = [];
-  for (var i = 0; i < Items.weapons.length; i++) {
-    var w = Items.weapons[i];
-    pool.push({ item: w, category: 'weapon', basePrice: BASE_PRICES.weapon[w.tier] || 50 });
-  }
-  for (var j = 0; j < Items.armors.length; j++) {
-    var a = Items.armors[j];
-    pool.push({ item: a, category: 'armor', basePrice: BASE_PRICES.armor[a.tier] || 40 });
-  }
-  for (var k = 0; k < MATERIAL_ITEMS.length; k++) {
-    var m = MATERIAL_ITEMS[k];
-    pool.push({ item: m, category: 'material', basePrice: m.basePrice });
-  }
-  return pool;
-}
-
-function shuffle(arr) {
-  for (var i = arr.length - 1; i > 0; i--) {
-    var j = Math.floor(Math.random() * (i + 1));
-    var t = arr[i];
-    arr[i] = arr[j];
-    arr[j] = t;
-  }
-  return arr;
-}
-
-var MerchantSystem = {
-  generateShop: function (gameState) {
-    var pool = buildPool();
-    shuffle(pool);
-    var count = randomInt(3, 6);
-    var shop = [];
-
-    for (var i = 0; i < count && i < pool.length; i++) {
-      var entry = pool[i];
-      shop.push({
-        item: entry.item,
-        price: randomVariance(entry.basePrice),
-        sold: false
-      });
-    }
-
-    gameState.merchantShop = shop;
-    gameState.merchantAvailable = true;
-    return shop;
-  },
-
-  canBuy: function (gameState, shopIndex) {
-    if (!gameState.merchantShop) return false;
-    var entry = gameState.merchantShop[shopIndex];
-    if (!entry || entry.sold) return false;
-    return (gameState.money || 0) >= entry.price;
-  },
-
-  buy: function (gameState, shopIndex) {
-    if (!this.canBuy(gameState, shopIndex)) return false;
-    var entry = gameState.merchantShop[shopIndex];
-
-    if (!EconomySystem.spendMoney(gameState, entry.price)) return false;
-    entry.sold = true;
-
-    var item = entry.item;
-    if (item.type === 'material') {
-      EconomySystem.addMaterial(gameState, item.material, item.amount);
-    } else {
-      EconomySystem.addItem(gameState, item);
-    }
-    return true;
-  },
-
-  isAvailable: function (gameState) {
-    return !!gameState.merchantAvailable;
-  },
-
-  dismiss: function (gameState) {
-    gameState.merchantAvailable = false;
-  }
-};
-
-module.exports = MerchantSystem;
 
 };
 
@@ -9116,6 +9817,7 @@ var EconomySystem = require('./economy');
 var MAX_DAILY_RUNS = 4;
 var FOOD_COST = 1;
 var STAMINA_COST = 15;
+var AUTO_GEM_DROP_CHANCE = 0.35;
 
 var MATERIALS = {
   wood: { name: '木材', min: 12, max: 18, source: '拆解废弃家具与木制品' },
@@ -9184,6 +9886,13 @@ function getBestTarget(targets) {
   return best;
 }
 
+function rollAutoGemReward(state) {
+  if (Math.random() >= AUTO_GEM_DROP_CHANCE) return 0;
+  var amount = 1 + Math.floor(Math.random() * 3);
+  EconomySystem.addGems(state, amount);
+  return amount;
+}
+
 var SalvageSystem = {
   getMaterialInfo: function (material) {
     return MATERIALS[material] || null;
@@ -9239,7 +9948,7 @@ var SalvageSystem = {
     };
   },
 
-  autoSalvage: function (state, shortages) {
+  autoSalvage: function (state, shortages, options) {
     var targets = [];
     shortages = shortages || [];
     for (var i = 0; i < shortages.length; i++) {
@@ -9284,6 +9993,7 @@ var SalvageSystem = {
       target.remaining = Math.max(0, target.remaining - result.amount);
     }
 
+    var gems = results.length > 0 && (!options || options.rewardGems !== false) ? rollAutoGemReward(state) : 0;
     return {
       success: results.length > 0,
       reason: results.length > 0 ? stopReason : stopReason || '无法执行一键回收',
@@ -9292,6 +10002,7 @@ var SalvageSystem = {
       materials: materials,
       totalFoodCost: totalFoodCost,
       totalStaminaCost: totalStaminaCost,
+      gems: gems,
       remainingRuns: this.getRemainingRuns(state)
     };
   },
@@ -9303,11 +10014,16 @@ var SalvageSystem = {
     if (this.getRemainingRuns(state) <= 0) {
       return { success: false, reason: '今日采集次数已用完', results: [], runsUsed: 0, remainingRuns: 0 };
     }
-    return this.autoSalvage(state, [{ material: material, missing: 1 }]);
+    return this.autoSalvage(state, [{ material: material, missing: 1 }], { rewardGems: false });
   },
 
   getRules: function () {
-    return { maxDailyRuns: MAX_DAILY_RUNS, foodCost: FOOD_COST, staminaCost: STAMINA_COST };
+    return {
+      maxDailyRuns: MAX_DAILY_RUNS,
+      foodCost: FOOD_COST,
+      staminaCost: STAMINA_COST,
+      autoGemDropChance: AUTO_GEM_DROP_CHANCE
+    };
   }
 };
 
@@ -9577,6 +10293,219 @@ module.exports = InventorySystem;
 
 };
 
+__modules["js/systems/team-view.js"] = function(module, exports, require) {
+var MemberSystem = require('./member');
+var StarSystem = require('./star');
+
+function getStatus(member) {
+  if (member && member.injury) return 'injured';
+  var status = member && member.status || 'idle';
+  return status === 'injured' ? 'idle' : status;
+}
+
+function hasUnlockedTrait(member, traitName) {
+  var traits = MemberSystem.getUnlockedTraits(member);
+  for (var i = 0; i < traits.length; i++) {
+    if (traits[i].name === traitName) return true;
+  }
+  return false;
+}
+
+function compareNumber(first, second, direction) {
+  if (first === second) return 0;
+  return direction === 'asc' ? first - second : second - first;
+}
+
+var TeamViewSystem = {
+  getStatus: getStatus,
+
+  getTraitNames: function (members) {
+    var names = [];
+    members = members || [];
+    for (var i = 0; i < members.length; i++) {
+      var traits = MemberSystem.getUnlockedTraits(members[i]);
+      for (var j = 0; j < traits.length; j++) {
+        if (names.indexOf(traits[j].name) === -1) names.push(traits[j].name);
+      }
+    }
+    return names.sort();
+  },
+
+  apply: function (gameState, members, options) {
+    options = options || {};
+    var result = (members || []).filter(function (member) {
+      if (options.star && StarSystem.getStar(member) !== Number(options.star)) return false;
+      if (options.status && options.status !== 'all' && getStatus(member) !== options.status) return false;
+      if (options.trait && options.trait !== 'all' && !hasUnlockedTrait(member, options.trait)) return false;
+      return true;
+    });
+    var sort = options.sort || 'default';
+    if (sort === 'default') return result;
+    var parts = sort.split('_');
+    var key = parts[0];
+    var direction = parts[1] || 'desc';
+    result.sort(function (first, second) {
+      var firstValue = key === 'star'
+        ? StarSystem.getStar(first)
+        : MemberSystem.getCombatPower(first, gameState);
+      var secondValue = key === 'star'
+        ? StarSystem.getStar(second)
+        : MemberSystem.getCombatPower(second, gameState);
+      var compared = compareNumber(firstValue, secondValue, direction);
+      if (compared !== 0) return compared;
+      return String(first.name || '').localeCompare(String(second.name || ''));
+    });
+    return result;
+  }
+};
+
+module.exports = TeamViewSystem;
+
+};
+
+__modules["js/config/ads.js"] = function(module, exports, require) {
+module.exports = {
+  // 在 TapTap 开发者中心创建激励视频广告位后填写真实 adUnitId。
+  rewardedTenPullAdUnitId: ''
+};
+
+};
+
+__modules["js/systems/ad.js"] = function(module, exports, require) {
+var AdConfig = require('../config/ads');
+
+var AD_TYPES = {
+  rewarded_ten_pull: { limit: 1, label: '广告免费十连' }
+};
+
+var rewardedAd = null;
+var isShowing = false;
+var configuredAdUnitId = '';
+
+function isBrowserPreview() {
+  return typeof tap !== 'undefined' && !!tap.__isBrowserShim;
+}
+
+function getAdUnitId() {
+  return configuredAdUnitId || AdConfig.rewardedTenPullAdUnitId || (isBrowserPreview() ? 'preview_rewarded_ten_pull' : '');
+}
+
+function removeCloseListener(listener) {
+  if (rewardedAd && typeof rewardedAd.offClose === 'function') rewardedAd.offClose(listener);
+}
+
+var AdSystem = {
+  configure: function (adUnitId) {
+    configuredAdUnitId = String(adUnitId || '');
+    this.destroy();
+  },
+
+  init: function () {
+    if (rewardedAd) return true;
+    var adUnitId = getAdUnitId();
+    if (!adUnitId || typeof tap === 'undefined' || typeof tap.createRewardedVideoAd !== 'function') return false;
+    try {
+      rewardedAd = tap.createRewardedVideoAd({ adUnitId: adUnitId });
+      rewardedAd.onLoad(function () {
+        console.log('[Ad] Rewarded video loaded');
+      });
+      rewardedAd.onError(function (err) {
+        console.error('[Ad] Load error:', err);
+      });
+      if (typeof rewardedAd.load === 'function') rewardedAd.load().catch(function () {});
+      return true;
+    } catch (error) {
+      console.error('[Ad] Init failed:', error);
+      rewardedAd = null;
+      return false;
+    }
+  },
+
+  showRewardedAd: function (callback) {
+    if (isShowing) {
+      if (callback) callback(false, '广告正在播放，请勿重复操作');
+      return;
+    }
+    if (!this.init() || !rewardedAd) {
+      if (callback) callback(false, '激励视频广告位尚未配置');
+      return;
+    }
+
+    var handled = false;
+    isShowing = true;
+    function finish(success, reason) {
+      if (handled) return;
+      handled = true;
+      isShowing = false;
+      removeCloseListener(onClose);
+      if (callback) callback(success, reason || '');
+      if (rewardedAd && typeof rewardedAd.load === 'function') rewardedAd.load().catch(function () {});
+    }
+    function onClose(res) {
+      var completed = !!(res && res.isEnded === true);
+      finish(completed, completed ? '' : '需要完整观看视频才能获得十连奖励');
+    }
+
+    rewardedAd.onClose(onClose);
+    rewardedAd.show().catch(function () {
+      return rewardedAd.load().then(function () {
+        return rewardedAd.show();
+      }).catch(function () {
+        finish(false, '广告暂时无法播放，请稍后再试');
+      });
+    });
+  },
+
+  isConfigured: function () {
+    return !!getAdUnitId();
+  },
+
+  canShowAd: function (type, gameState) {
+    var def = AD_TYPES[type];
+    if (!def || !this.isConfigured()) return false;
+    this._resetIfNewDay(gameState);
+    var counts = gameState.adCounts || {};
+    return (counts[type] || 0) < def.limit;
+  },
+
+  recordAdView: function (type, gameState) {
+    this._resetIfNewDay(gameState);
+    if (!gameState.adCounts) gameState.adCounts = {};
+    gameState.adCounts[type] = (gameState.adCounts[type] || 0) + 1;
+  },
+
+  getRemainingCount: function (type, gameState) {
+    var def = AD_TYPES[type];
+    if (!def) return 0;
+    this._resetIfNewDay(gameState);
+    var used = gameState.adCounts && gameState.adCounts[type] || 0;
+    return Math.max(0, def.limit - used);
+  },
+
+  destroy: function () {
+    if (rewardedAd && typeof rewardedAd.destroy === 'function') rewardedAd.destroy();
+    rewardedAd = null;
+    isShowing = false;
+  },
+
+  _resetIfNewDay: function (gameState) {
+    if (!gameState.adCounts) {
+      gameState.adCounts = { lastResetDay: gameState.day || 1 };
+      return;
+    }
+    var currentDay = gameState.day || 1;
+    if (gameState.adCounts.lastResetDay !== currentDay) {
+      var keys = Object.keys(AD_TYPES);
+      for (var i = 0; i < keys.length; i++) gameState.adCounts[keys[i]] = 0;
+      gameState.adCounts.lastResetDay = currentDay;
+    }
+  }
+};
+
+module.exports = AdSystem;
+
+};
+
 __modules["js/scenes/camp-scene.js"] = function(module, exports, require) {
 var Renderer = require('../core/renderer');
 var Input = require('../core/input');
@@ -9606,6 +10535,8 @@ var WorkshopSystem = require('../systems/workshop');
 var EconomySystem = require('../systems/economy');
 var SalvageSystem = require('../systems/salvage');
 var InventorySystem = require('../systems/inventory');
+var TeamViewSystem = require('../systems/team-view');
+var AdSystem = require('../systems/ad');
 var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
@@ -9778,6 +10709,7 @@ function create(gameState) {
   var gachaOverlayActive = false;
   var gachaRevealState = null;
   var teamList = null;
+  var teamViewState = { sort: 'default', star: 0, trait: 'all', status: 'all' };
   var starOverlayRender = null;
   var starOverlayState = null;
 
@@ -10136,10 +11068,17 @@ function create(gameState) {
       buttons.push({ text: '派遣', callback: function () { handleMissionDispatch(); } });
     } else if (key === 'radio') {
       var hasFreeRecruit = !!state.freeRecruit || GachaSystem.hasFreePull(state);
+      var adTenPullAvailable = AdSystem.canShowAd('rewarded_ten_pull', state);
+      lines.push(!AdSystem.isConfigured()
+        ? '激励视频广告: 尚未配置广告位'
+        : (adTenPullAvailable ? '激励视频广告: 今日可领取1次免费十连' : '激励视频广告: 今日免费十连已领取'));
       buttons.push({ text: hasFreeRecruit ? '免费单抽' : '单抽(10💎)', callback: function () {
         handleGachaPull(1);
       }});
       buttons.push({ text: '十连(90💎)', callback: function () { handleGachaPull(10); } });
+      if (adTenPullAvailable) {
+        buttons.push({ text: '观看广告 · 免费十连', callback: handleRewardedTenPull });
+      }
     } else if (key === 'canteen') {
       lines.push('基础食材: ' + (state.inventory && state.inventory.food || 0));
       lines.push('已制作餐食: ' + CanteenSystem.getTotalMealStock(state) + '份');
@@ -10458,6 +11397,7 @@ function create(gameState) {
         lines.push(action.member.name + ' · ' + action.materialName + ' +' + action.amount + ' · 体力 -' + action.staminaCost);
       }
       lines.push('共消耗食物' + result.totalFoodCost + '份，体力' + result.totalStaminaCost + '点。');
+      if (result.gems > 0) lines.push('回收途中发现少量钻石 +' + result.gems + '。');
       if (result.remainingRuns === 0) lines.push('今日可回收次数已全部使用。');
       else if (result.reason) lines.push(result.reason + '，剩余' + result.remainingRuns + '次。');
     } else {
@@ -10482,6 +11422,7 @@ function create(gameState) {
   function getMemberCard(member) {
     var status = MEMBER_STATUS_NAMES[member.status || 'idle'] || member.status || '空闲';
     var specialty = SPECIALTY_NAMES[member.specialty] || member.specialty || '无';
+    var filterStatus = TeamViewSystem.getStatus(member);
     var traits = MemberSystem.getTraits(member);
     var unlockedTraits = MemberSystem.getUnlockedTraits(member);
     if (member.injury) status += ' · ' + (INJURY_NAMES[member.injury] || member.injury);
@@ -10500,7 +11441,16 @@ function create(gameState) {
         '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0)
       ],
       titleAccessory: StarSystem.getStarsText(member),
-      titleAccessoryColor: COLORS.amber
+      titleAccessoryColor: COLORS.amber,
+      filterData: {
+        rarity: member.rarity || 'N',
+        specialty: member.specialty || 'none',
+        specialtyLabel: specialty + '专精',
+        status: filterStatus,
+        statusLabel: filterStatus === 'injured' ? '受伤' : (MEMBER_STATUS_NAMES[filterStatus] || filterStatus),
+        star: StarSystem.getStar(member),
+        power: MemberSystem.getCombatPower(member, state)
+      }
     };
   }
 
@@ -11215,6 +12165,24 @@ function create(gameState) {
     showGachaResults(results, 0);
   }
 
+  function handleRewardedTenPull() {
+    if (!AdSystem.canShowAd('rewarded_ten_pull', state)) {
+      UI.showDialog({ title: '广告免费十连', message: '今日奖励已领取，明天可以再次观看。', buttons: [{ text: '确定' }] });
+      return;
+    }
+    AdSystem.showRewardedAd(function (completed, reason) {
+      if (!completed) {
+        UI.showDialog({ title: '未获得奖励', message: reason || '需要完整观看视频才能领取免费十连。', buttons: [{ text: '确定' }] });
+        return;
+      }
+      if (!AdSystem.canShowAd('rewarded_ten_pull', state)) return;
+      AdSystem.recordAdView('rewarded_ten_pull', state);
+      var results = GachaSystem.useRewardedTenPull(state);
+      Storage.save(state);
+      showGachaResults(results, 0);
+    });
+  }
+
   function findNextMerchantItem(shop, startIndex) {
     if (!shop || shop.length === 0) return -1;
     for (var offset = 0; offset < shop.length; offset++) {
@@ -11604,19 +12572,141 @@ function create(gameState) {
     var closeX = panelX + panelW - closeSize - 10;
     var closeY = panelY + 10;
     var listX = panelX + 12;
-    var listY = panelY + 92;
+    var listY = panelY + 234;
     var listW = panelW - 24;
-    var listH = panelH - 108;
+    var listH = panelH - 250;
+    var upgradeButtonX = panelX + 364;
+    var upgradeButtonY = panelY + 18;
+    var upgradeButtonW = 252;
+    var upgradeButtonH = 48;
+    var filterX = panelX + 12;
+    var filterY = panelY + 88;
+    var filterGap = 10;
+    var filterW = (panelW - 34) / 2;
+    var filterH = 52;
 
-    var oldIds = ['dialog_overlay', 'dialog_btn_team_panel', 'dialog_btn_tclose'];
+    var sortLabels = {
+      'default': '默认顺序', 'star_desc': '星级从高到低', 'star_asc': '星级从低到高',
+      'power_desc': '战力从高到低', 'power_asc': '战力从低到高'
+    };
+    var statusLabels = {
+      all: '全部状态', idle: '空闲', mission: '任务中', guard: '守卫中',
+      injured: '受伤', growing: '成长中', resting: '休息中'
+    };
+
+    function getVisibleMembers() {
+      return TeamViewSystem.apply(state, members, teamViewState);
+    }
+
+    function reopenTeam() {
+      showTeamCards(state.members || []);
+    }
+
+    function openFilterPanel(title, items, key) {
+      closeTeamOverlay();
+      UI.showSelectionPanel({
+        title: title,
+        items: items,
+        selectedIds: [String(teamViewState[key])],
+        cardHeight: 126,
+        confirmText: '应用',
+        onCancel: reopenTeam,
+        onConfirm: function (selected) {
+          teamViewState[key] = selected[0].value;
+          reopenTeam();
+        }
+      });
+    }
+
+    function openSortFilter() {
+      var values = ['default', 'star_desc', 'star_asc', 'power_desc', 'power_asc'];
+      openFilterPanel('小队排序', values.map(function (value) {
+        return {
+          id: value, value: value, title: sortLabels[value],
+          subtitle: value === 'default' ? '保持角色原有顺序' : (value.indexOf('star') === 0 ? '按角色当前星级排列' : '按角色当前综合战力排列')
+        };
+      }), 'sort');
+    }
+
+    function openStarFilter() {
+      var items = [{ id: '0', value: 0, title: '全部星级', subtitle: '不限制角色星级' }];
+      for (var star = 1; star <= StarSystem.getMaxStar(); star++) {
+        items.push({ id: String(star), value: star, title: star + '星角色', subtitle: '仅显示当前为' + star + '星的角色' });
+      }
+      openFilterPanel('筛选星级', items, 'star');
+    }
+
+    function openTraitFilter() {
+      var names = TeamViewSystem.getTraitNames(members);
+      var items = [{ id: 'all', value: 'all', title: '全部特质', subtitle: '不限制已解锁特质' }];
+      for (var i = 0; i < names.length; i++) {
+        items.push({ id: names[i], value: names[i], title: names[i], subtitle: '仅显示已解锁该特质的角色' });
+      }
+      openFilterPanel('筛选特质', items, 'trait');
+    }
+
+    function openStatusFilter() {
+      var values = ['all', 'idle', 'mission', 'guard', 'injured', 'growing', 'resting'];
+      openFilterPanel('筛选人物状态', values.map(function (value) {
+        return { id: value, value: value, title: statusLabels[value], subtitle: value === 'all' ? '不限制人物状态' : '仅显示' + statusLabels[value] + '角色' };
+      }), 'status');
+    }
+
+    function resetTeamFilters() {
+      teamViewState = { sort: 'default', star: 0, trait: 'all', status: 'all' };
+      showTeamCards(state.members || []);
+    }
+
+    function getUpgradeableMembers() {
+      return members.filter(function (member) {
+        return StarSystem.canUpgrade(state, member);
+      });
+    }
+
+    function upgradeAllMembers() {
+      var result = StarSystem.upgradeAll(state, members);
+      if (!result.success) return;
+      Storage.save(state);
+      closeTeamOverlay();
+      var details = result.members.map(function (entry) {
+        return entry.name + '  ' + entry.previousStar + '★ → ' + entry.star + '★' +
+          (entry.upgrades > 1 ? '（连续' + entry.upgrades + '次）' : '');
+      });
+      UI.showDialog({
+        title: '一键升星完成',
+        message: '已为' + result.memberCount + '名角色完成' + result.upgrades + '次升星，消耗' + result.spent + '枚角色碎片。\n\n' + details.join('\n'),
+        buttons: [{ text: '返回小队', callback: function () { showTeamCards(state.members || []); } }]
+      });
+    }
+
+    var oldIds = [
+      'dialog_overlay', 'dialog_btn_team_panel', 'dialog_btn_tclose', 'dialog_btn_team_upgrade_all',
+      'dialog_btn_team_sort', 'dialog_btn_team_star_filter', 'dialog_btn_team_trait_filter',
+      'dialog_btn_team_status_filter', 'dialog_btn_team_filter_reset'
+    ];
     for (var r = 0; r < oldIds.length; r++) Input.removeTouchRegion(oldIds[r]);
     Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeTeamOverlay);
     Input.addTouchRegion('dialog_btn_tclose', closeX, closeY, closeSize, closeSize, closeTeamOverlay);
+    if (getUpgradeableMembers().length > 0) {
+      Input.addTouchRegion('dialog_btn_team_upgrade_all', upgradeButtonX, upgradeButtonY, upgradeButtonW, upgradeButtonH, upgradeAllMembers);
+    }
+    Input.addTouchRegion('dialog_btn_team_sort', filterX, filterY, filterW, filterH, openSortFilter);
+    Input.addTouchRegion('dialog_btn_team_star_filter', filterX + filterW + filterGap, filterY, filterW, filterH, openStarFilter);
+    Input.addTouchRegion('dialog_btn_team_trait_filter', filterX, filterY + filterH + 8, filterW, filterH, openTraitFilter);
+    Input.addTouchRegion('dialog_btn_team_status_filter', filterX + filterW + filterGap, filterY + filterH + 8, filterW, filterH, openStatusFilter);
+    Input.addTouchRegion('dialog_btn_team_filter_reset', panelX + panelW - 94, panelY + 201, 72, 28, resetTeamFilters);
     Input.addTouchRegion('dialog_btn_team_panel', panelX, panelY, panelW, panelH, function() {});
 
     function drawMemberCard(m, cx, cy, cw) {
       var rarBg = RARITY_BG[m.rarity] || '#555';
-      Renderer.drawRoundRect(cx, cy, cw, cardH, 7, COLORS.surfaceRaised, rarBg);
+      var canUpgrade = StarSystem.canUpgrade(state, m);
+      Renderer.drawRoundRect(cx, cy, cw, cardH, 7,
+        canUpgrade ? 'rgba(52,48,29,0.98)' : COLORS.surfaceRaised,
+        canUpgrade ? COLORS.amber : rarBg);
+      if (canUpgrade) {
+        Renderer.fillRect(cx, cy + 8, 7, cardH - 16, COLORS.amber);
+        Renderer.drawLine([{ x: cx + 12, y: cy + 4 }, { x: cx + cw - 12, y: cy + 4 }], COLORS.amber, 3);
+      }
 
       var avW = 164;
       var avH = cardH - 20;
@@ -11637,8 +12727,14 @@ function create(gameState) {
       if (hasInjury) sText += '（' + (INJURY_NAMES[m.injury] || m.injury) + '）';
       var sColor = normalizedStatus === 'idle' ? COLORS.success : (hasInjury ? COLORS.danger : COLORS.amber);
       Renderer.drawText(sText + '  体力 ' + Math.floor(m.stamina || 0) + '  士气 ' + Math.floor(m.morale || 0), ix, cy + 53, {
-        fontSize: 17, color: sColor, maxWidth: infoW
+        fontSize: 17, color: sColor, maxWidth: canUpgrade ? infoW - 106 : infoW
       });
+      if (canUpgrade) {
+        Renderer.drawRoundRect(cx + cw - 104, cy + 46, 90, 32, 5, COLORS.amber, null);
+        Renderer.drawText('可升星 ↑', cx + cw - 59, cy + 62, {
+          fontSize: 15, color: COLORS.bgDeep, align: 'center', baseline: 'middle', bold: true
+        });
+      }
 
       var es = MemberSystem.getEffectiveStats(m, state);
       var cp = MemberSystem.getCombatPower(m, state);
@@ -11687,9 +12783,11 @@ function create(gameState) {
         showStarPanel(member);
       }
     });
-    teamList.setItems(members);
+    teamList.setItems(getVisibleMembers());
 
     teamOverlayRender = function() {
+      var upgradeableCount = getUpgradeableMembers().length;
+      var visibleMembers = getVisibleMembers();
       Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.74)');
       Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, COLORS.bgDeep, COLORS.panelBorder);
       Renderer.drawText('幸存者档案', panelX + 24, panelY + 24, {
@@ -11698,9 +12796,44 @@ function create(gameState) {
       Renderer.drawText(members.length + '/' + ResidenceSystem.getCapacity(state), panelX + 228, panelY + 30, {
         fontSize: 19, color: COLORS.grayMid
       });
+      Renderer.drawRoundRect(upgradeButtonX, upgradeButtonY, upgradeButtonW, upgradeButtonH, 6,
+        upgradeableCount > 0 ? COLORS.danger : COLORS.grayDark,
+        upgradeableCount > 0 ? COLORS.amber : 'rgba(255,255,255,0.1)');
+      Renderer.drawText(upgradeableCount > 0 ? '↑ 一键升星 · ' + upgradeableCount + '人' : '暂无可升星角色',
+        upgradeButtonX + upgradeButtonW / 2, upgradeButtonY + upgradeButtonH / 2, {
+          fontSize: 17, color: upgradeableCount > 0 ? COLORS.white : COLORS.grayMid,
+          align: 'center', baseline: 'middle', bold: true, maxWidth: upgradeButtonW - 20
+        });
       Renderer.drawRoundRect(closeX, closeY, closeSize, closeSize, 6, COLORS.surfaceRaised, 'rgba(174,157,111,0.34)');
       Renderer.drawLine([{ x: closeX + 18, y: closeY + 18 }, { x: closeX + 38, y: closeY + 38 }], COLORS.grayLight, 3);
       Renderer.drawLine([{ x: closeX + 38, y: closeY + 18 }, { x: closeX + 18, y: closeY + 38 }], COLORS.grayLight, 3);
+      function drawFilterButton(x, y, icon, label, value, active) {
+        Renderer.drawRoundRect(x, y, filterW, filterH, 5,
+          active ? 'rgba(77,91,64,0.72)' : COLORS.surfaceRaised,
+          active ? COLORS.success : 'rgba(174,157,111,0.25)');
+        Renderer.drawText(icon, x + 18, y + filterH / 2, {
+          fontSize: 18, color: active ? COLORS.success : COLORS.amber, baseline: 'middle', bold: true
+        });
+        Renderer.drawText(label, x + 46, y + 8, { fontSize: 12, color: COLORS.grayMid, bold: true });
+        Renderer.drawText(value + '  ▾', x + 46, y + 27, {
+          fontSize: 16, color: COLORS.white, bold: true, maxWidth: filterW - 62
+        });
+      }
+      drawFilterButton(filterX, filterY, '⇅', '排序', sortLabels[teamViewState.sort], teamViewState.sort !== 'default');
+      drawFilterButton(filterX + filterW + filterGap, filterY, '★', '星级', teamViewState.star ? teamViewState.star + '星' : '全部星级', !!teamViewState.star);
+      drawFilterButton(filterX, filterY + filterH + 8, '◆', '特质', teamViewState.trait === 'all' ? '全部特质' : teamViewState.trait, teamViewState.trait !== 'all');
+      drawFilterButton(filterX + filterW + filterGap, filterY + filterH + 8, '●', '状态', statusLabels[teamViewState.status], teamViewState.status !== 'all');
+      Renderer.drawText('显示 ' + visibleMembers.length + ' / ' + members.length + ' 名角色', panelX + 18, panelY + 205, {
+        fontSize: 14, color: visibleMembers.length === 0 ? COLORS.danger : COLORS.grayMid, bold: true
+      });
+      Renderer.drawText('重置', panelX + panelW - 58, panelY + 205, {
+        fontSize: 14, color: COLORS.amber, align: 'center', bold: true
+      });
+      if (visibleMembers.length === 0) {
+        Renderer.drawText('没有符合当前条件的角色', DW / 2, listY + 118, {
+          fontSize: 21, color: COLORS.grayMid, align: 'center', bold: true
+        });
+      }
       teamList.render();
     };
     teamOverlayActive = true;
@@ -11717,6 +12850,12 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_overlay');
     Input.removeTouchRegion('dialog_btn_team_panel');
     Input.removeTouchRegion('dialog_btn_tclose');
+    Input.removeTouchRegion('dialog_btn_team_upgrade_all');
+    Input.removeTouchRegion('dialog_btn_team_sort');
+    Input.removeTouchRegion('dialog_btn_team_star_filter');
+    Input.removeTouchRegion('dialog_btn_team_trait_filter');
+    Input.removeTouchRegion('dialog_btn_team_status_filter');
+    Input.removeTouchRegion('dialog_btn_team_filter_reset');
   }
 
   function showStarPanel(member) {
@@ -12178,11 +13317,11 @@ function create(gameState) {
     Renderer.fillRect(0, 0, DW, DH, COLORS.bgDark);
     Renderer.fillRect(0, 0, DW, 4, COLORS.amber);
 
-    Renderer.drawText('🎉 通关！', DW / 2, 250, {
+    Renderer.drawText('广播完成', DW / 2, 250, {
       fontSize: 56, color: COLORS.amber, align: 'center', bold: true,
     });
 
-    Renderer.drawText('你成功坚守45天，等到了救援直升机！', DW / 2, 370, {
+    Renderer.drawText('七号营地坚守45天，黑雨真相已经越过封锁线。', DW / 2, 370, {
       fontSize: 28, color: COLORS.white, align: 'center',
     });
 
@@ -12196,20 +13335,20 @@ function create(gameState) {
       fontSize: 26, color: COLORS.grayLight, align: 'center',
     });
 
-    Renderer.drawText('--- 无尽模式已解锁 ---', DW / 2, 660, {
+    Renderer.drawText('留守模式已解锁', DW / 2, 660, {
       fontSize: 30, color: COLORS.bloodRed, align: 'center', bold: true,
     });
-    Renderer.drawText('丧尸会越来越强，看你能撑多久！', DW / 2, 720, {
+    Renderer.drawText('摆渡人会继续接应幸存者，白塔也不会停止追踪。', DW / 2, 720, {
       fontSize: 24, color: COLORS.grayLight, align: 'center',
     });
-    Renderer.drawText('每10天一次超级尸潮', DW / 2, 760, {
+    Renderer.drawText('每10天可能出现一次超级尸潮', DW / 2, 760, {
       fontSize: 22, color: COLORS.grayMid, align: 'center',
     });
 
     var btnW = 400;
     var btnX = (DW - btnW) / 2;
     Renderer.drawRoundRect(btnX, 900, btnW, 80, 12, COLORS.militaryGreen, null);
-    Renderer.drawText('继续挑战', DW / 2, 940, {
+    Renderer.drawText('继续守夜', DW / 2, 940, {
       fontSize: 34, color: COLORS.white, align: 'center', baseline: 'middle', bold: true,
     });
   }
@@ -12245,6 +13384,125 @@ function create(gameState) {
   }
   var CampScene = require('./camp-scene');
   return CampScene.create(gameState);
+}
+
+module.exports = { create: create };
+
+};
+
+__modules["js/data/world.js"] = function(module, exports, require) {
+module.exports = {
+  name: '黑雨协议',
+  city: '临江市',
+  camp: '七号营地',
+  coreTheme: '文明不是被围墙保存，而是被人们在匮乏中仍愿意承担的选择保存。',
+  motifs: ['失真的天气预报', '永远慢七分钟的站钟', '写满名字的守夜簿', '黑雨落在铁皮上的声音'],
+  factions: {
+    whiteTower: '白塔应急委员会掌握封锁区广播和撤离名额，坚信牺牲少数区域才能保住更多城市。',
+    ferrymen: '摆渡人由运输工、医护和散兵组成，在封锁线之间转移平民，不服从白塔的名单制度。',
+    ashMarket: '灰市联盟控制旧城仓库，以物资和情报换取忠诚，认为末日里信用比法律更可靠。'
+  },
+  prologue: [
+    '黑雨落下时，临江市的天气预报仍在播报晴天。雨点砸在车顶上，没有水声，只有细沙摩擦铁皮的沙沙响。十七分钟后，全城断电。',
+    '六小时后，第一批感染者开始追逐声音。二十四小时后，白塔应急委员会封死跨江桥，在广播里把这场灾难称作“局部污染事故”。从那天起，再没有人见过蓝色的天空。',
+    '灾变第十四日，你沿着防洪渠找到一座废弃泵站。门牌被火熏黑，只剩下“CAMP 07”几个白字。你把它叫作七号营地；院里有水井、围墙的地基，还有一本没有写完的守夜簿。',
+    '守夜簿最后一页只有一句话：不要相信天气预报。字迹下面压着一组电台频率，以及一个被反复描粗的日期——四十五天后。',
+    '当天夜里，旧电台自行亮了七秒。一个没有呼号的声音重复道：“封锁区仍有人活着。保住频率，四十五日会有一次广播窗口。”随后只剩电流声。',
+    '你无法确认那是救援、诱饵，还是某个临死之人的执念。远处已有零散脚步越过积水，城市另一端也亮起了求救的火。',
+    '你合上守夜簿，启动发电机，在第一页写下新的日期：黑雨第十四日，营地第一天。目标不是等待奇迹，而是让这里的人活到能够回答真相的那一天。'
+  ]
+};
+
+};
+
+__modules["js/scenes/prologue-scene.js"] = function(module, exports, require) {
+var Renderer = require('../core/renderer');
+var Input = require('../core/input');
+var GameLoop = require('../core/game-loop');
+var TextBox = require('../ui/text-box');
+var World = require('../data/world');
+
+var COLORS = Renderer.COLORS;
+var DW = Renderer.designWidth;
+var DH = Renderer.designHeight;
+
+function create(gameState) {
+  var textBox = null;
+  var buttonReady = false;
+  var leaving = false;
+
+  function enterCamp() {
+    if (leaving) return;
+    leaving = true;
+    if (!gameState.story) gameState.story = {};
+    gameState.story.prologueSeen = true;
+    var CampScene = require('./camp-scene');
+    GameLoop.replaceScene(CampScene.create(gameState));
+  }
+
+  function registerButton() {
+    if (buttonReady) return;
+    buttonReady = true;
+    Input.addTouchRegion('prologue_enter_camp', 24, DH - 118, DW - 48, 72, enterCamp);
+  }
+
+  function onEnter() {
+    Input.clearAllRegions();
+    textBox = TextBox.create({
+      x: 24,
+      y: 262,
+      w: DW - 48,
+      h: 868,
+      lines: World.prologue,
+      onComplete: enterCamp
+    });
+    textBox.setText(World.prologue);
+  }
+
+  function onExit() {
+    if (textBox) textBox.destroy();
+    textBox = null;
+    Input.clearAllRegions();
+  }
+
+  function update(dt) {
+    if (!textBox) return;
+    textBox.update(dt);
+    if (textBox.isComplete()) registerButton();
+  }
+
+  function render() {
+    Renderer.clear();
+    Renderer.fillGradientRect(0, 0, DW, DH, '#18201d', '#050707');
+    for (var i = 0; i < 28; i++) {
+      var x = (i * 97 + 41) % DW;
+      var y = (i * 151 + 23) % 1040;
+      Renderer.drawLine([{ x: x, y: y }, { x: x - 22, y: y + 62 }], 'rgba(139,155,139,0.17)', 2);
+    }
+    Renderer.fillRect(0, 0, 8, DH, COLORS.danger);
+    Renderer.drawText('PROLOGUE / BLACK RAIN DAY 14', 24, 38, {
+      fontSize: 17, color: COLORS.amber, bold: true
+    });
+    Renderer.drawText('黑雨协议', 24, 78, {
+      fontSize: 48, color: COLORS.white, bold: true
+    });
+    Renderer.drawText('七号营地守夜簿 · 第一页', 24, 148, {
+      fontSize: 23, color: COLORS.grayLight
+    });
+    Renderer.drawRoundRect(24, 196, DW - 48, 42, 4, 'rgba(201,81,61,0.13)', 'rgba(201,81,61,0.5)');
+    Renderer.drawText('天气预报：晴  /  实际观测：黑雨持续', 44, 217, {
+      fontSize: 17, color: COLORS.danger, baseline: 'middle', bold: true
+    });
+    if (textBox) textBox.render();
+    if (buttonReady) {
+      Renderer.drawRoundRect(24, DH - 118, DW - 48, 72, 5, COLORS.militaryGreen, COLORS.amber);
+      Renderer.drawText('接管七号营地', DW / 2, DH - 82, {
+        fontSize: 26, color: COLORS.white, align: 'center', baseline: 'middle', bold: true
+      });
+    }
+  }
+
+  return { init: function () {}, onEnter: onEnter, onExit: onExit, update: update, render: render };
 }
 
 module.exports = { create: create };
@@ -12300,8 +13558,8 @@ function createTitleScene() {
 
       Input.addTouchRegion('btn_new', btnX, startY + (hasSave ? 92 : 0), btnW, btnH, function () {
         var gameState = Storage.getDefaultState();
-        var CampScene = require('./scenes/camp-scene');
-        GameLoop.replaceScene(CampScene.create(gameState));
+        var PrologueScene = require('./scenes/prologue-scene');
+        GameLoop.replaceScene(PrologueScene.create(gameState));
       });
 
       if (hasSave) {
@@ -12335,7 +13593,7 @@ function createTitleScene() {
       Renderer.drawText('黎明之前', 46, 182, {
         fontSize: 38, color: COLORS.danger, bold: true
       });
-      Renderer.drawText('黑雨后的第七处幸存者营地', 48, 245, {
+      Renderer.drawText('一座营地 · 四十五天 · 一次说出真相的机会', 48, 245, {
         fontSize: 23, color: COLORS.grayLight
       });
 

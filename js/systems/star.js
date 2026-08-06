@@ -122,6 +122,44 @@ var StarSystem = {
       remaining: gameState.fragments[charId],
       unlock: this.getUnlock(member.star, member)
     };
+  },
+
+  upgradeAll: function (gameState, members) {
+    members = members || [];
+    var memberResults = [];
+    var totalUpgrades = 0;
+    var totalSpent = 0;
+    for (var i = 0; i < members.length; i++) {
+      if (!this.canUpgrade(gameState, members[i])) continue;
+      var entry = {
+        memberId: members[i].id,
+        name: members[i].name,
+        previousStar: normalizeStar(members[i]),
+        star: normalizeStar(members[i]),
+        upgrades: 0,
+        spent: 0,
+        unlocks: []
+      };
+      while (this.canUpgrade(gameState, members[i])) {
+        var result = this.upgrade(gameState, members[i]);
+        if (!result.success) break;
+        entry.star = result.star;
+        entry.upgrades++;
+        entry.spent += result.spent;
+        if (result.unlock) entry.unlocks.push(result.unlock);
+        totalUpgrades++;
+        totalSpent += result.spent;
+      }
+      if (entry.upgrades > 0) memberResults.push(entry);
+    }
+    return {
+      success: totalUpgrades > 0,
+      reason: totalUpgrades > 0 ? '' : '当前没有可以升星的角色',
+      memberCount: memberResults.length,
+      upgrades: totalUpgrades,
+      spent: totalSpent,
+      members: memberResults
+    };
   }
 };
 

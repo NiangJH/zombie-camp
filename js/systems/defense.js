@@ -1,5 +1,6 @@
 var BuildingData = require('../data/buildings');
 var MemberSystem = require('./member');
+var AMMO_NAMES = { lightAmmo: '轻型子弹', rifleAmmo: '步枪子弹' };
 
 function getMember(gameState, memberId) {
   var members = gameState.members || [];
@@ -83,7 +84,7 @@ var DefenseSystem = {
       var weapon = member.equipment && member.equipment.weapon;
       if (weapon && weapon.firearm && weapon.ammoType && gameState.inventory && gameState.inventory[weapon.ammoType] > 0) {
         gameState.inventory[weapon.ammoType]--;
-        logs.push(member.name + '站岗消耗1发' + weapon.ammoType + '。');
+        logs.push(member.name + '站岗消耗1发' + (AMMO_NAMES[weapon.ammoType] || '弹药') + '。');
       }
       var staminaCost = MemberSystem.consumeStamina(member, 30);
       logs.push(member.name + '完成哨塔值守，消耗' + staminaCost + '点体力。');

@@ -8,6 +8,14 @@ var data = {
       {
         narrative: '{unit}跟着褪色路牌进入旧仓储区。装卸平台上散着新鲜罐头包装，说明不久前还有人来过；铁门后的撞击声时断时续，远征人员只能压低脚步，在陌生拾荒者回来前完成搜索。',
         dialogue: ['{leader}：“先查保质期和封口，别把一背包废品带回营地。”', '{partner}：“西侧通道还能走，我会盯住入口。”']
+      },
+      {
+        narrative: '清晨的雾压在低矮店铺之间，{unit}沿排水沟找到一串被雨水冲淡的搬运痕迹。痕迹经过药房后门，又在一辆侧翻货车旁突然中断；车厢里仍有封装物资，驾驶室的收音机却刚被人取走电池。',
+        dialogue: ['{leader}：“物资能带走，先找清楚拿走电池的人去了哪里。”', '{partner}：“巷口有鞋印，我守车，你查到转角就回来。”']
+      },
+      {
+        narrative: '{unit}在目标区域发现一处用床单遮住的临时货栈。木箱按重量重新做过记号，地上还留着两种不同尺寸的车辙；仓主可能刚撤离，也可能躲在高处等拾荒者替他打开有问题的箱子。',
+        dialogue: ['{partner}：“最外面的箱子太干净，像是故意留给人碰的。”', '{leader}：“先查绳结和地面，真正值钱的东西不会放在第一眼看见的地方。”']
       }
     ],
     rescue: [
@@ -18,6 +26,14 @@ var data = {
       {
         narrative: '天色压低后，远处窗口再次闪过约定好的灯光。{unit}避开停满废车的主路，从相连店铺后门接近目标；沿途留下的粉笔箭头表明受困者仍在尝试自救，也让撤离方向逐渐清晰。',
         dialogue: ['{leader}：“我们已经接近。先确认人数和伤势，再决定怎么撤。”', '{partner}：“后巷能通向河堤，带上行动不便的人也能走。”']
+      },
+      {
+        narrative: '无线电里的求救声突然中断，{unit}只能根据最后出现的汽笛声寻找目标。废弃公交站后方留有一副担架和半瓶温水，血滴一路通向地下通道；那里能避开街面尸群，也可能已经被别的幸存者封锁。',
+        dialogue: ['{partner}：“水还是温的，他们离开不到一刻钟。”', '{leader}：“沿血迹走，但每个岔口都留下回程标记，伤员经不起第二次迷路。”']
+      },
+      {
+        narrative: '{unit}抵达目标建筑时，受困者正用镜片向对面楼顶传递信号。另一端也有人回应，却始终不肯报出身份；楼下感染者被闪光吸引得越来越密，救援对象必须在两条互不信任的路线之间尽快选择。',
+        dialogue: ['{leader}：“告诉他们七号营地的撤离规则，不要求他们立刻相信。”', '{partner}：“对面楼的人在数我们的队员，我会盯住那扇窗。”']
       }
     ],
     explore: [
@@ -28,6 +44,14 @@ var data = {
       {
         narrative: '旧城区主路被连环相撞的车辆彻底截断。{unit}从消防梯登上楼顶，借水塔和远处烟柱重新校准方向，又发现一条穿过学校操场的隐蔽路线；操场铁门上挂着刚换不久的锁。',
         dialogue: ['{leader}：“以水塔为基准修正地图，把那扇新锁也标成未知威胁。”', '{partner}：“路线记下了，回程能快半小时，但我们不能从原路暴露营地。”']
+      },
+      {
+        narrative: '{unit}沿着断续电缆进入一片地图未标注的维修区。几盏应急灯仍按顺序亮灭，配电箱上有人写下每天的电压变化；记录今天早晨才更新，维护者却没有留下任何生活物资或睡过的痕迹。',
+        dialogue: ['{partner}：“有人只来维护设备，不在这里过夜。”', '{leader}：“把亮灯顺序记下来，它可能不是照明，而是在给谁传路标。”']
+      },
+      {
+        narrative: '雨后积水映出远处楼顶一面短暂升起的白旗。{unit}绕过正门，从相邻厂房的连廊接近，却发现白旗只是绑在定时装置上；楼内脚印有进无出，墙上还新画了一条通向地下的箭头。',
+        dialogue: ['{leader}：“旗子在替某个人吸引注意，地下才是他不想让人看见的地方。”', '{partner}：“入口能开，我先确认里面有没有第二套机关。”']
       }
     ],
     eliminate: [
@@ -38,6 +62,14 @@ var data = {
       {
         narrative: '{unit}在外围发现成片拖行痕迹，干涸血迹一直延伸到半塌的公交总站。零散感染者正被里面的声响吸引过去，威胁数量还在增长；好消息是预定撤离路线尚未被堵死。',
         dialogue: ['{partner}：“现在动手还能分批处理，再晚一点就会聚成尸群。”', '{leader}：“按撤离线推进，不追击落单目标；活着完成任务比多杀几个重要。”']
+      },
+      {
+        narrative: '目标区外围散着一圈被割断的警报线，说明有人比{unit}更早准备过清剿。几具感染者倒在狭窄火力口内，致命伤方向却来自两处不同屋顶；布置者可能内讧，也可能故意留下半套陷阱等别人接手。',
+        dialogue: ['{leader}：“别站进别人画好的射界，先把两侧屋顶都查清。”', '{partner}：“警报线还能接回去，撤离时可以替我们拖住后面。”']
+      },
+      {
+        narrative: '{unit}接近目标后，原本聚在广场的感染者突然分成两股，分别追向不同频率的蜂鸣声。声源藏在排水井和废弃广告牌里，线路都很新；有人正在测试尸群反应，也把整个清剿区域变成了随时会改变方向的陷阱。',
+        dialogue: ['{partner}：“两个声源不同步，关掉一个会把另一股全引过来。”', '{leader}：“先找控制者。只处理尸群，我们永远跟在他的按钮后面。”']
       }
     ]
   },
@@ -120,18 +152,54 @@ var data = {
 };
 
 var MISSION_ROOTS = [
-  { missionId: 'search_easy', type: 'collect', title: '街区里的新鲜车辙', locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'], scene: '搜索街区边缘时，队伍在积灰路面上发现两道刚留下的手推车车辙。轨迹绕过便利店，最后消失在一栋封死侧门的五金铺后巷；窗内货架仍有木料和罐头，屋顶却挂着陌生拾荒者用来示警的红布。' },
-  { missionId: 'collect_farm', type: 'collect', title: '农场水塔下的灯光', locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'], scene: '队伍抵达废弃农场时，灌溉渠里还有缓慢流动的水，仓房门口散着新剥的玉米叶。水塔下每隔几十秒就闪过一次手电光，谷仓内也传来压低的交谈声；目标物资近在眼前，但这里显然已有另一批搜寻者。' },
-  { missionId: 'rescue_house', type: 'rescue', title: '居民楼里的三次敲击', locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'], scene: '求救频率把队伍引到一栋倾斜的居民楼。四层窗户按约定闪了三次灯，楼道里却堆满被拖动过的家具；门后有人努力压住哭声，地下车库同时传来撞击卷帘门的闷响，留给救援的时间正在缩短。' },
-  { missionId: 'explore_market', type: 'explore', title: '超市冷库的备用电源', locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'], scene: '废弃超市的自动门早已碎裂，冷库方向却传来低沉的发电机声。货架间有人用荧光粉标出一条路线，终点旁写着“别开二号门”；队伍既需要完成区域勘察，也必须判断这些标记来自善意提醒还是诱饵。' },
-  { missionId: 'rescue_station', type: 'rescue', title: '车站广播里的暗号', locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'], scene: '车站广播每隔五分钟就重复一段残缺报站词，其中夹着求救者约定的暗号。候车大厅被行李和护栏分成数个盲区，站台尽头还停着一列车门敞开的旧列车；幸存者可能藏在控制室，也可能已经被迫转移。' },
-  { missionId: 'eliminate_block', type: 'eliminate', title: '商业街的诱饵铃声', locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'], scene: '商业街深处不断响起商店迎客铃，零散感染者因此向同一个十字路口聚集。队伍在二楼橱窗后发现拉动铃绳的简易机关，附近屋顶还有新鲜脚印；有人正在用尸群封锁街区，清剿行动可能会撞上布置机关的人。' },
-  { missionId: 'explore_lab', type: 'explore', title: '实验室的第二套门禁', locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'], scene: '地下实验室主门已经断电，墙内却传出第二套门禁系统工作的轻响。观察窗后散着防护服和翻倒的样本箱，一条用记号笔写下的撤离编号延伸到通风井；队伍必须判断编号是在引导幸存者，还是记录感染扩散顺序。' },
-  { missionId: 'collect_arsenal', type: 'collect', title: '军械库外的伪装信标', locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'], scene: '军事仓库外围的旧信标仍在发送识别码，但编码属于已经撤销的部队。铁丝网上新剪开的缺口只够一人通过，里面的弹药箱被分批搬向装甲车库；无论信标来自散兵还是武装团伙，目标物资都正在减少。' },
-  { missionId: 'eliminate_horde', type: 'eliminate', title: '尸群背后的移动声源', locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'], scene: '游荡尸群没有像往常一样分散，而是持续追随远处规律移动的金属撞击声。队伍在高坡上看见一辆改装货车正拖着铁链缓慢前行，驾驶者似乎想把尸群引向别处；清剿计划必须先处理这个不断变化的声源。' },
-  { missionId: 'explore_base', type: 'explore', title: '基地塔台的黑匣子信号', locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'], scene: '军事基地塔台每隔一小时会短暂发出黑匣子定位信号，随后所有频段同时沉默。跑道上布满被人为拖动的障碍车，维修库方向还有柴油机排烟；这里可能保存着撤离记录，也可能仍由残存部队控制。' },
-  { missionId: 'rescue_convoy', type: 'rescue', title: '车队断开的尾车', locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'], scene: '幸存者车队通过立交桥后失去了最后一辆车。无线电里只能听见司机断续报告刹车故障，背景还有孩子和伤员的声音；主车队不敢停下，护送队必须决定如何在不暴露整条撤离路线的情况下接回尾车。' },
-  { missionId: 'eliminate_nest', type: 'eliminate', title: '巢穴外围的活体标记', locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'], scene: '感染巢穴外围的墙面上钉着几枚带编号的金属牌，编号旁还有刚采集过的组织切口。远处厂房里传出发电机和拖动物体的声音，说明除了感染者，还有人长期观察这里；摧毁巢穴前必须弄清对方是否会干扰行动。' }
+  { missionId: 'search_easy', type: 'collect', title: '街区里的新鲜车辙', locationTags: ['residential', 'street'], peopleTags: ['scavenger'], contentTags: ['wood', 'food'], scene: '搜索街区边缘时，队伍在积灰路面上发现两道刚留下的手推车车辙。轨迹绕过便利店，最后消失在一栋封死侧门的五金铺后巷；窗内货架仍有木料和罐头，屋顶却挂着陌生拾荒者用来示警的红布。', alternatives: [
+    { key: 'shutter', title: '卷帘门后的敲击', scene: '五金铺的卷帘门从里面锁着，每隔一阵便传出两轻一重的敲击。门缝下没有血迹，旁边堆放的木板却刚被人重新分类；队伍可以回应敲击，也可以先从隔壁楼梯绕到屋顶确认里面究竟是幸存者还是诱饵。' },
+    { key: 'freezer', title: '仍有余温的便利店', scene: '街角便利店的冷柜早已停电，压缩机外壳却残留着温度。收银台后散着今天才拆开的食品包装，仓库门上还夹着一根细线；附近有人使用过发电机，并在离开前故意留下了触碰警报。' }
+  ] },
+  { missionId: 'collect_farm', type: 'collect', title: '农场水塔下的灯光', locationTags: ['farm', 'rural'], peopleTags: ['farmer', 'scavenger'], contentTags: ['food', 'cloth'], scene: '队伍抵达废弃农场时，灌溉渠里还有缓慢流动的水，仓房门口散着新剥的玉米叶。水塔下每隔几十秒就闪过一次手电光，谷仓内也传来压低的交谈声；目标物资近在眼前，但这里显然已有另一批搜寻者。', alternatives: [
+    { key: 'scarecrow', title: '稻草人胸口的收音机', scene: '农田中央的稻草人胸前绑着一台旧收音机，循环播放拖拉机工作的声音，把零散感染者引向干涸池塘。田埂上留有刚踩出的靴印，说明布置机关的人仍在附近，粮仓也可能处于他的监视范围。' },
+    { key: 'greenhouse', title: '温室后方的炊烟', scene: '废弃温室后方升起一缕很淡的炊烟，塑料棚内成排蔬菜被重新浇过水。仓房外没有尸群，门把上却涂着新鲜动物血；有人在这里恢复生产，也可能用看似安全的农场吸引缺粮队伍靠近。' }
+  ] },
+  { missionId: 'rescue_house', type: 'rescue', title: '居民楼里的三次敲击', locationTags: ['residential', 'apartment'], peopleTags: ['civilian', 'family'], contentTags: ['rescue', 'medical'], scene: '求救频率把队伍引到一栋倾斜的居民楼。四层窗户按约定闪了三次灯，楼道里却堆满被拖动过的家具；门后有人努力压住哭声，地下车库同时传来撞击卷帘门的闷响，留给救援的时间正在缩短。', alternatives: [
+    { key: 'intercom', title: '电梯对讲机里的呼吸', scene: '居民楼电梯停在七层，轿厢对讲机却仍有微弱电流。一个孩子压低声音报告屋内人数，话到一半便被成年人捂住麦克风；与此同时，楼梯间的防火门正在被什么东西从下方反复撞击。' },
+    { key: 'rooftop', title: '屋顶晾起的白床单', scene: '目标楼顶晾着一张写有伤员数量的白床单，风向每变一次，数字后方就会露出另一行被遮住的字。受困者似乎不敢公开说明威胁来源；相邻楼顶还有镜片反光，救援行动可能正被第三方观察。' }
+  ] },
+  { missionId: 'explore_market', type: 'explore', title: '超市冷库的备用电源', locationTags: ['market', 'urban'], peopleTags: ['scavenger', 'civilian'], contentTags: ['map', 'food'], scene: '废弃超市的自动门早已碎裂，冷库方向却传来低沉的发电机声。货架间有人用荧光粉标出一条路线，终点旁写着“别开二号门”；队伍既需要完成区域勘察，也必须判断这些标记来自善意提醒还是诱饵。', alternatives: [
+    { key: 'receipt', title: '收银机吐出的新小票', scene: '超市入口的收银机突然吐出一张带有今天时间的小票，商品栏全是坐标数字。电源线穿过货架通向监控室，沿途摄像头都被转向同一条通道；有人正借这套系统向外传递位置，或者引导闯入者深入。' },
+    { key: 'footprints', title: '冷库门前的赤脚印', scene: '冷库门前凝着一层薄霜，上面留有一串成年人的赤脚印，进去后却没有出来的痕迹。门旁温度记录显示内部曾短暂升温，排风口还夹着一角地图；队伍必须确认冷库里保存的是食物、活人还是感染样本。' }
+  ] },
+  { missionId: 'rescue_station', type: 'rescue', title: '车站广播里的暗号', locationTags: ['station', 'transit'], peopleTags: ['civilian', 'survivor'], contentTags: ['rescue', 'transport'], scene: '车站广播每隔五分钟就重复一段残缺报站词，其中夹着求救者约定的暗号。候车大厅被行李和护栏分成数个盲区，站台尽头还停着一列车门敞开的旧列车；幸存者可能藏在控制室，也可能已经被迫转移。', alternatives: [
+    { key: 'luggage', title: '行李传送带上的药瓶', scene: '停运多日的行李传送带忽然转动，把一只贴着伤员姓名的药瓶送到大厅。传送带来自封闭安检区，里面有人用不同颜色行李标记安全路线；感染者也正被机器声从站台另一端吸引过来。' },
+    { key: 'tunnel', title: '维修隧道里的求救灯', scene: '车站主厅没有活人回应，轨道旁的维修隧道却亮起三次检修灯。门禁记录显示不久前有一群人进入，其中一张卡属于车站保安；隧道能绕过站台尸群，但狭窄空间一旦堵死便没有第二条退路。' }
+  ] },
+  { missionId: 'eliminate_block', type: 'eliminate', title: '商业街的诱饵铃声', locationTags: ['commercial', 'urban'], peopleTags: ['merchant', 'raider'], contentTags: ['horde', 'ammo'], scene: '商业街深处不断响起商店迎客铃，零散感染者因此向同一个十字路口聚集。队伍在二楼橱窗后发现拉动铃绳的简易机关，附近屋顶还有新鲜脚印；有人正在用尸群封锁街区，清剿行动可能会撞上布置机关的人。', alternatives: [
+    { key: 'cutbells', title: '被依次剪断的警报线', scene: '队伍进入商业街时，沿路店铺的警报线正在从远到近逐根断开，像有人提前替他们清出通道。最后一根线连接着目标区中央的汽油桶，屋顶上还有新摆放的沙袋；未知协助者显然希望清剿开始，却没有说明代价。' },
+    { key: 'spotter', title: '药房屋顶的观察手', scene: '目标街区的感染者被几声短促口哨牵着移动，声源来自药房屋顶。一个戴防毒面具的人正记录尸群转向时间，发现队伍后没有逃跑，只把一盒弹药放在栏杆边；这可能是合作邀请，也可能是在测量小队反应。' }
+  ] },
+  { missionId: 'explore_lab', type: 'explore', title: '实验室的第二套门禁', locationTags: ['laboratory', 'underground'], peopleTags: ['scientist', 'security'], contentTags: ['data', 'medical'], scene: '地下实验室主门已经断电，墙内却传出第二套门禁系统工作的轻响。观察窗后散着防护服和翻倒的样本箱，一条用记号笔写下的撤离编号延伸到通风井；队伍必须判断编号是在引导幸存者，还是记录感染扩散顺序。', alternatives: [
+    { key: 'sterilize', title: '无人启动的消毒程序', scene: '实验室外廊忽然亮起紫外灯，自动语音要求所有人员在九十秒内进入隔离间。控制台显示程序由内部手动启动，但监控画面只有几件被风吹动的防护服；启动者可能躲在盲区，也可能已经不再是人。' },
+    { key: 'lift', title: '样本电梯送来的空箱', scene: '墙内的样本电梯自行上升，送出一只封条完整却重量为零的冷藏箱。箱底刻着下一次运送时间，正好是十分钟后；地下仍有设备运行，也有人按照固定节奏清空重要样本。' }
+  ] },
+  { missionId: 'collect_arsenal', type: 'collect', title: '军械库外的伪装信标', locationTags: ['military', 'warehouse'], peopleTags: ['soldier', 'raider'], contentTags: ['ammo', 'steel'], scene: '军事仓库外围的旧信标仍在发送识别码，但编码属于已经撤销的部队。铁丝网上新剪开的缺口只够一人通过，里面的弹药箱被分批搬向装甲车库；无论信标来自散兵还是武装团伙，目标物资都正在减少。', alternatives: [
+    { key: 'inventory', title: '少了七箱的军械清单', scene: '军械库值班室里压着一张刚被修改的库存表，七箱步枪弹药被划掉，领取栏却没有签名。地面拖痕分别通向靶场和地下车库，两边都传来金属碰撞；搬运者可能分兵，也可能故意制造错误路线。' },
+    { key: 'range', title: '靶场尽头的一盏灯', scene: '废弃靶场尽头亮着一盏遮光灯，每次明灭都伴随远处库门开启的声音。弹壳集中在同一个射击位，落尘却显示最近至少有三个人经过；仍占据军械库的人训练有素，并且知道如何隐藏真实人数。' }
+  ] },
+  { missionId: 'eliminate_horde', type: 'eliminate', title: '尸群背后的移动声源', locationTags: ['highway', 'outskirts'], peopleTags: ['raider', 'survivor'], contentTags: ['horde', 'defense'], scene: '游荡尸群没有像往常一样分散，而是持续追随远处规律移动的金属撞击声。队伍在高坡上看见一辆改装货车正拖着铁链缓慢前行，驾驶者似乎想把尸群引向别处；清剿计划必须先处理这个不断变化的声源。', alternatives: [
+    { key: 'toll', title: '收费站循环播放的车流声', scene: '高速收费站的扬声器不断播放灾变前的车流录音，数百只感染者挤在车道之间缓慢移动。控制室窗帘偶尔晃动，线路还接着一台便携电源；有人维持这段录音，并在等尸群聚到特定位置。' },
+    { key: 'flare', title: '隔离带外的红色信号弹', scene: '清剿区域外连续升起两枚红色信号弹，尸群随爆响向隔离带缺口转移。发射点留有倒地伤员和一张画到一半的引导图，第三枚信号弹仍装在发射器里；队伍必须决定是否接手这个未完成的计划。' }
+  ] },
+  { missionId: 'explore_base', type: 'explore', title: '基地塔台的黑匣子信号', locationTags: ['military', 'airfield'], peopleTags: ['soldier', 'engineer'], contentTags: ['data', 'electronics'], scene: '军事基地塔台每隔一小时会短暂发出黑匣子定位信号，随后所有频段同时沉默。跑道上布满被人为拖动的障碍车，维修库方向还有柴油机排烟；这里可能保存着撤离记录，也可能仍由残存部队控制。', alternatives: [
+    { key: 'beacon', title: '逆序亮起的跑道灯', scene: '基地跑道灯从尽头向塔台逆序亮起，与飞机降落方向完全相反。灯光尽头停着一辆开门的维修车，车载电台保持发射状态；这串灯可能在引导地面人员，也可能是塔台留给外来者的测试。' },
+    { key: 'barracks', title: '营房里更新到今天的日志', scene: '营房桌上的值勤日志一直写到今天早晨，最后一页记录着塔台每次异常发射的时间。床铺没有人睡过，储物柜却少了三套防护装备；记录者仍在基地行动，并刻意避开所有常规休息区域。' }
+  ] },
+  { missionId: 'rescue_convoy', type: 'rescue', title: '车队断开的尾车', locationTags: ['highway', 'convoy'], peopleTags: ['civilian', 'driver'], contentTags: ['escort', 'rescue'], scene: '幸存者车队通过立交桥后失去了最后一辆车。无线电里只能听见司机断续报告刹车故障，背景还有孩子和伤员的声音；主车队不敢停下，护送队必须决定如何在不暴露整条撤离路线的情况下接回尾车。', alternatives: [
+    { key: 'coolant', title: '护栏边断续的冷却液', scene: '队伍沿护栏找到一条断断续续的绿色冷却液痕迹，途中夹着用绷带系成的方向标。痕迹最后离开公路进入废弃服务区，那里停着数辆同型号货车；失联尾车可能主动躲藏，也可能被迫混入其中。' },
+    { key: 'phone', title: '应急电话里的儿童报数', scene: '公路应急电话突然接通，一个孩子不断重复车内人数和远处路牌，却不知道车辆停在哪里。通话背景每隔半分钟响起同样的金属摩擦声；队伍可以根据声音定位，也必须赶在车体进一步滑移前找到他们。' }
+  ] },
+  { missionId: 'eliminate_nest', type: 'eliminate', title: '巢穴外围的活体标记', locationTags: ['nest', 'industrial'], peopleTags: ['scientist', 'cultist'], contentTags: ['infection', 'explosive'], scene: '感染巢穴外围的墙面上钉着几枚带编号的金属牌，编号旁还有刚采集过的组织切口。远处厂房里传出发电机和拖动物体的声音，说明除了感染者，还有人长期观察这里；摧毁巢穴前必须弄清对方是否会干扰行动。', alternatives: [
+    { key: 'vent', title: '巢穴上方温热的排风口', scene: '巢穴上方一处废弃排风口仍在向外送出温热气流，滤网上粘着新鲜组织碎片。电缆通向旁边封闭厂房，那里有人定时记录温度；这套设备可能在抑制巢穴扩张，也可能正为内部变化提供条件。' },
+    { key: 'drums', title: '编号燃料桶组成的边界', scene: '目标区域外围摆着一圈装有燃料的编号铁桶，间距足以形成连续火墙，却有两桶被故意抽空。地面脚印从空桶位置通向巢穴深处；布置者既准备摧毁这里，也预留了一条只供自己使用的通道。' }
+  ] }
 ];
 
 var TYPE_PROFILES = {
@@ -143,7 +211,7 @@ var TYPE_PROFILES = {
   },
   rescue: {
     direct: ['立即突破救援', '高风险 · 优先救出目标', '在威胁合围前强行打开通道，依靠队伍战力迅速接近受困者。'],
-    careful: ['建立分段撤离通道', '低风险 · 降低后续遭遇', '标记安全房间和退路，逐段清理后再带受困者移动。'],
+    careful: ['建立分段撤离通道', '低风险 · 撤离路线更稳定', '标记安全房间和退路，逐段清理后再带受困者移动。'],
     chance: ['先与受困者核对情况', '中风险 · 获得人物情报', '通过无线电确认人数、伤势和目击内容，再利用现场信息调整方案。'],
     reward: { medkit: [1, 2], cloth: [2, 5], gems: [1, 3] }
   },
@@ -199,17 +267,11 @@ var STAGE_DEFINITIONS = {
 function getNextEvents(type, stage, strategy) {
   if (stage >= 4) return [];
   if (stage === 1) {
-    if (strategy === 'direct') return [type + '_pressure_2'];
-    if (strategy === 'careful') return [type + '_trace_2'];
     return [type + '_pressure_2', type + '_trace_2'];
   }
   if (stage === 2) {
-    if (strategy === 'direct') return [type + '_threat_3'];
-    if (strategy === 'careful') return [type + '_opportunity_3'];
     return [type + '_threat_3', type + '_opportunity_3'];
   }
-  if (strategy === 'direct') return [type + '_resolution_4'];
-  if (strategy === 'careful') return [type + '_secret_4'];
   return [type + '_resolution_4', type + '_secret_4'];
 }
 
@@ -220,10 +282,7 @@ function createChoices(type, stage) {
       id: 'direct', label: profile.direct[0], risk: profile.direct[1], desc: profile.direct[2],
       nextEvents: getNextEvents(type, stage, 'direct'),
       effect: {
-        handler: 'combat', enemyPower: 42 + stage * 22, rewards: profile.reward, powerBonus: 0.04,
-        outcomeTitle: '强行动方案执行完毕',
-        winText: '队伍按照营地指令抢占关键位置，在威胁形成合围前完成行动。现场优势已经转化为后续推进条件。',
-        failText: '正面行动遭到顽强阻击，队伍在受伤风险扩大前撤出接触区。后续路线仍然存在，但状态已经受到影响。'
+        handler: 'combat', enemyPower: 42 + stage * 22, rewards: profile.reward, powerBonus: 0.04
       }
     },
     {
@@ -232,7 +291,7 @@ function createChoices(type, stage) {
       effect: {
         handler: 'prepare', powerBonus: 0.07, encounterReduction: 0.05,
         outcomeTitle: '侦察方案取得进展',
-        resultText: '队伍没有贸然扩大接触，而是完成路线、声源和人员活动记录。新的情报降低了后续遭遇风险，也打开了另一条事件分支。'
+        resultText: '队伍没有贸然扩大接触，而是完成路线、声源和人员活动记录。新的情报降低了风险，也让队伍发现了另一条可行路线。'
       }
     },
     {
@@ -241,7 +300,7 @@ function createChoices(type, stage) {
       effect: {
         handler: 'search', injuryRisk: 0.10 + stage * 0.02, rewards: profile.reward, powerBonus: 0.03,
         outcomeTitle: '现场机会得到利用',
-        resultText: '队伍利用现场人物、设备和残留线索取得额外进展。收获伴随着一定暴露风险，但也让下一阶段拥有不止一个可选方向。'
+        resultText: '队伍利用现场人物、设备和残留线索取得额外进展。收获伴随着一定暴露风险，同时确认了两条可以继续推进的路线。'
       }
     }
   ];
@@ -249,7 +308,7 @@ function createChoices(type, stage) {
 
 function buildRootEvent(definition) {
   return {
-    id: 'root_' + definition.missionId,
+    id: 'root_' + definition.missionId + (definition.variantKey ? '_' + definition.variantKey : ''),
     chainId: definition.missionId,
     stage: 1,
     root: true,
@@ -261,8 +320,8 @@ function buildRootEvent(definition) {
     contentTags: definition.contentTags,
     weight: 3,
     title: definition.title,
-    narrative: definition.scene + '这次开场情况已经被完整记录，后续遭遇将沿着本次决定产生的线索继续发展，而不是重新抽取无关事件。',
-    dialogue: '{leader}：“这里是{mission}小队。现场与简报高度吻合，但存在新的人员和环境变量；我们有三种推进方式，请营地决定第一步，之后每天会继续汇报同一条线索。”',
+    narrative: definition.scene,
+    dialogue: '{leader}：“营地，{leaderAssessment}{leaderApproach}下一步由营地确认：直接推进、查明路线，或利用现场条件。”',
     choices: createChoices(definition.type, 1)
   };
 }
@@ -280,8 +339,8 @@ function buildStageEvent(type, definition) {
     types: [type],
     weight: 2,
     title: definition.title,
-    narrative: definition.scene + '这一节点明确承接前一天的决定，队伍只会根据已经获得的线索和当前任务环境继续推进，不会跳转到无关遭遇。',
-    dialogue: '{leader}：“营地，前次决定已经改变现场。我们确认这仍是{mission}行动的同一条线索，现在有三种后续方案；请结合剩余口粮{food}份、医疗包{medkit}个下达指令。”',
+    narrative: definition.scene,
+    dialogue: '{leader}：“营地，现场条件发生变化。现有口粮{food}份、医疗包{medkit}个。{leaderApproach}下一步可以正面推进、继续排查，或利用当前机会。”',
     choices: createChoices(type, definition.stage)
   };
 }
@@ -300,7 +359,21 @@ for (var legacyIndex = 0; legacyIndex < data.events.length; legacyIndex++) {
 }
 
 for (var rootIndex = 0; rootIndex < MISSION_ROOTS.length; rootIndex++) {
-  data.events.push(buildRootEvent(MISSION_ROOTS[rootIndex]));
+  var rootDefinition = MISSION_ROOTS[rootIndex];
+  data.events.push(buildRootEvent(rootDefinition));
+  var alternatives = rootDefinition.alternatives || [];
+  for (var alternativeIndex = 0; alternativeIndex < alternatives.length; alternativeIndex++) {
+    data.events.push(buildRootEvent({
+      missionId: rootDefinition.missionId,
+      type: rootDefinition.type,
+      title: alternatives[alternativeIndex].title,
+      scene: alternatives[alternativeIndex].scene,
+      variantKey: alternatives[alternativeIndex].key,
+      locationTags: rootDefinition.locationTags,
+      peopleTags: rootDefinition.peopleTags,
+      contentTags: rootDefinition.contentTags
+    }));
+  }
 }
 var stageTypes = Object.keys(STAGE_DEFINITIONS);
 for (var typeIndex = 0; typeIndex < stageTypes.length; typeIndex++) {

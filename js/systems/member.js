@@ -216,6 +216,19 @@ var MemberSystem = {
     return findCharacter(charId);
   },
 
+  getVoiceLine: function (member, key) {
+    var profile = member && findCharacter(member.charId || member.id);
+    var voice = profile && profile.voice || member && member.voice;
+    if (voice && voice[key]) return voice[key];
+    var fallback = {
+      contact: '营地，收到请回答。',
+      decision: '把情况说清，我们再做决定。',
+      travel: '保持队形，记住返程路线。',
+      camp: '今晚也要有人把灯守住。'
+    };
+    return fallback[key] || '';
+  },
+
   getTrait: function (member) {
     var traits = this.getTraits(member);
     return traits.length > 0 ? traits[0] : null;

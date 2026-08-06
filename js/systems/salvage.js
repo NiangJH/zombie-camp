@@ -4,6 +4,7 @@ var EconomySystem = require('./economy');
 var MAX_DAILY_RUNS = 4;
 var FOOD_COST = 1;
 var STAMINA_COST = 15;
+var AUTO_GEM_DROP_CHANCE = 0.35;
 
 var MATERIALS = {
   wood: { name: '木材', min: 12, max: 18, source: '拆解废弃家具与木制品' },
@@ -72,6 +73,13 @@ function getBestTarget(targets) {
   return best;
 }
 
+function rollAutoGemReward(state) {
+  if (Math.random() >= AUTO_GEM_DROP_CHANCE) return 0;
+  var amount = 1 + Math.floor(Math.random() * 3);
+  EconomySystem.addGems(state, amount);
+  return amount;
+}
+
 var SalvageSystem = {
   getMaterialInfo: function (material) {
     return MATERIALS[material] || null;
@@ -127,7 +135,7 @@ var SalvageSystem = {
     };
   },
 
-  autoSalvage: function (state, shortages) {
+  autoSalvage: function (state, shortages, options) {
     var targets = [];
     shortages = shortages || [];
     for (var i = 0; i < shortages.length; i++) {
@@ -172,6 +180,7 @@ var SalvageSystem = {
       target.remaining = Math.max(0, target.remaining - result.amount);
     }
 
+    var gems = results.length > 0 && (!options || options.rewardGems !== false) ? rollAutoGemReward(state) : 0;
     return {
       success: results.length > 0,
       reason: results.length > 0 ? stopReason : stopReason || '无法执行一键回收',
@@ -180,6 +189,7 @@ var SalvageSystem = {
       materials: materials,
       totalFoodCost: totalFoodCost,
       totalStaminaCost: totalStaminaCost,
+      gems: gems,
       remainingRuns: this.getRemainingRuns(state)
     };
   },
@@ -191,11 +201,16 @@ var SalvageSystem = {
     if (this.getRemainingRuns(state) <= 0) {
       return { success: false, reason: '今日采集次数已用完', results: [], runsUsed: 0, remainingRuns: 0 };
     }
-    return this.autoSalvage(state, [{ material: material, missing: 1 }]);
+    return this.autoSalvage(state, [{ material: material, missing: 1 }], { rewardGems: false });
   },
 
   getRules: function () {
-    return { maxDailyRuns: MAX_DAILY_RUNS, foodCost: FOOD_COST, staminaCost: STAMINA_COST };
+    return {
+      maxDailyRuns: MAX_DAILY_RUNS,
+      foodCost: FOOD_COST,
+      staminaCost: STAMINA_COST,
+      autoGemDropChance: AUTO_GEM_DROP_CHANCE
+    };
   }
 };
 

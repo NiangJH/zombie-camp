@@ -26,6 +26,8 @@ var WorkshopSystem = require('../systems/workshop');
 var EconomySystem = require('../systems/economy');
 var SalvageSystem = require('../systems/salvage');
 var InventorySystem = require('../systems/inventory');
+var TeamViewSystem = require('../systems/team-view');
+var AdSystem = require('../systems/ad');
 var CampVisuals = require('../ui/camp-visuals');
 
 var COLORS = Renderer.COLORS;
@@ -198,6 +200,7 @@ function create(gameState) {
   var gachaOverlayActive = false;
   var gachaRevealState = null;
   var teamList = null;
+  var teamViewState = { sort: 'default', star: 0, trait: 'all', status: 'all' };
   var starOverlayRender = null;
   var starOverlayState = null;
 
@@ -556,10 +559,17 @@ function create(gameState) {
       buttons.push({ text: '派遣', callback: function () { handleMissionDispatch(); } });
     } else if (key === 'radio') {
       var hasFreeRecruit = !!state.freeRecruit || GachaSystem.hasFreePull(state);
+      var adTenPullAvailable = AdSystem.canShowAd('rewarded_ten_pull', state);
+      lines.push(!AdSystem.isConfigured()
+        ? '激励视频广告: 尚未配置广告位'
+        : (adTenPullAvailable ? '激励视频广告: 今日可领取1次免费十连' : '激励视频广告: 今日免费十连已领取'));
       buttons.push({ text: hasFreeRecruit ? '免费单抽' : '单抽(10💎)', callback: function () {
         handleGachaPull(1);
       }});
       buttons.push({ text: '十连(90💎)', callback: function () { handleGachaPull(10); } });
+      if (adTenPullAvailable) {
+        buttons.push({ text: '观看广告 · 免费十连', callback: handleRewardedTenPull });
+      }
     } else if (key === 'canteen') {
       lines.push('基础食材: ' + (state.inventory && state.inventory.food || 0));
       lines.push('已制作餐食: ' + CanteenSystem.getTotalMealStock(state) + '份');
@@ -878,6 +888,7 @@ function create(gameState) {
         lines.push(action.member.name + ' · ' + action.materialName + ' +' + action.amount + ' · 体力 -' + action.staminaCost);
       }
       lines.push('共消耗食物' + result.totalFoodCost + '份，体力' + result.totalStaminaCost + '点。');
+      if (result.gems > 0) lines.push('回收途中发现少量钻石 +' + result.gems + '。');
       if (result.remainingRuns === 0) lines.push('今日可回收次数已全部使用。');
       else if (result.reason) lines.push(result.reason + '，剩余' + result.remainingRuns + '次。');
     } else {
@@ -902,6 +913,7 @@ function create(gameState) {
   function getMemberCard(member) {
     var status = MEMBER_STATUS_NAMES[member.status || 'idle'] || member.status || '空闲';
     var specialty = SPECIALTY_NAMES[member.specialty] || member.specialty || '无';
+    var filterStatus = TeamViewSystem.getStatus(member);
     var traits = MemberSystem.getTraits(member);
     var unlockedTraits = MemberSystem.getUnlockedTraits(member);
     if (member.injury) status += ' · ' + (INJURY_NAMES[member.injury] || member.injury);
@@ -920,7 +932,16 @@ function create(gameState) {
         '体力 ' + Math.floor(member.stamina || 0) + '  士气 ' + Math.floor(member.morale || 0)
       ],
       titleAccessory: StarSystem.getStarsText(member),
-      titleAccessoryColor: COLORS.amber
+      titleAccessoryColor: COLORS.amber,
+      filterData: {
+        rarity: member.rarity || 'N',
+        specialty: member.specialty || 'none',
+        specialtyLabel: specialty + '专精',
+        status: filterStatus,
+        statusLabel: filterStatus === 'injured' ? '受伤' : (MEMBER_STATUS_NAMES[filterStatus] || filterStatus),
+        star: StarSystem.getStar(member),
+        power: MemberSystem.getCombatPower(member, state)
+      }
     };
   }
 
@@ -1635,6 +1656,24 @@ function create(gameState) {
     showGachaResults(results, 0);
   }
 
+  function handleRewardedTenPull() {
+    if (!AdSystem.canShowAd('rewarded_ten_pull', state)) {
+      UI.showDialog({ title: '广告免费十连', message: '今日奖励已领取，明天可以再次观看。', buttons: [{ text: '确定' }] });
+      return;
+    }
+    AdSystem.showRewardedAd(function (completed, reason) {
+      if (!completed) {
+        UI.showDialog({ title: '未获得奖励', message: reason || '需要完整观看视频才能领取免费十连。', buttons: [{ text: '确定' }] });
+        return;
+      }
+      if (!AdSystem.canShowAd('rewarded_ten_pull', state)) return;
+      AdSystem.recordAdView('rewarded_ten_pull', state);
+      var results = GachaSystem.useRewardedTenPull(state);
+      Storage.save(state);
+      showGachaResults(results, 0);
+    });
+  }
+
   function findNextMerchantItem(shop, startIndex) {
     if (!shop || shop.length === 0) return -1;
     for (var offset = 0; offset < shop.length; offset++) {
@@ -2024,19 +2063,141 @@ function create(gameState) {
     var closeX = panelX + panelW - closeSize - 10;
     var closeY = panelY + 10;
     var listX = panelX + 12;
-    var listY = panelY + 92;
+    var listY = panelY + 234;
     var listW = panelW - 24;
-    var listH = panelH - 108;
+    var listH = panelH - 250;
+    var upgradeButtonX = panelX + 364;
+    var upgradeButtonY = panelY + 18;
+    var upgradeButtonW = 252;
+    var upgradeButtonH = 48;
+    var filterX = panelX + 12;
+    var filterY = panelY + 88;
+    var filterGap = 10;
+    var filterW = (panelW - 34) / 2;
+    var filterH = 52;
 
-    var oldIds = ['dialog_overlay', 'dialog_btn_team_panel', 'dialog_btn_tclose'];
+    var sortLabels = {
+      'default': '默认顺序', 'star_desc': '星级从高到低', 'star_asc': '星级从低到高',
+      'power_desc': '战力从高到低', 'power_asc': '战力从低到高'
+    };
+    var statusLabels = {
+      all: '全部状态', idle: '空闲', mission: '任务中', guard: '守卫中',
+      injured: '受伤', growing: '成长中', resting: '休息中'
+    };
+
+    function getVisibleMembers() {
+      return TeamViewSystem.apply(state, members, teamViewState);
+    }
+
+    function reopenTeam() {
+      showTeamCards(state.members || []);
+    }
+
+    function openFilterPanel(title, items, key) {
+      closeTeamOverlay();
+      UI.showSelectionPanel({
+        title: title,
+        items: items,
+        selectedIds: [String(teamViewState[key])],
+        cardHeight: 126,
+        confirmText: '应用',
+        onCancel: reopenTeam,
+        onConfirm: function (selected) {
+          teamViewState[key] = selected[0].value;
+          reopenTeam();
+        }
+      });
+    }
+
+    function openSortFilter() {
+      var values = ['default', 'star_desc', 'star_asc', 'power_desc', 'power_asc'];
+      openFilterPanel('小队排序', values.map(function (value) {
+        return {
+          id: value, value: value, title: sortLabels[value],
+          subtitle: value === 'default' ? '保持角色原有顺序' : (value.indexOf('star') === 0 ? '按角色当前星级排列' : '按角色当前综合战力排列')
+        };
+      }), 'sort');
+    }
+
+    function openStarFilter() {
+      var items = [{ id: '0', value: 0, title: '全部星级', subtitle: '不限制角色星级' }];
+      for (var star = 1; star <= StarSystem.getMaxStar(); star++) {
+        items.push({ id: String(star), value: star, title: star + '星角色', subtitle: '仅显示当前为' + star + '星的角色' });
+      }
+      openFilterPanel('筛选星级', items, 'star');
+    }
+
+    function openTraitFilter() {
+      var names = TeamViewSystem.getTraitNames(members);
+      var items = [{ id: 'all', value: 'all', title: '全部特质', subtitle: '不限制已解锁特质' }];
+      for (var i = 0; i < names.length; i++) {
+        items.push({ id: names[i], value: names[i], title: names[i], subtitle: '仅显示已解锁该特质的角色' });
+      }
+      openFilterPanel('筛选特质', items, 'trait');
+    }
+
+    function openStatusFilter() {
+      var values = ['all', 'idle', 'mission', 'guard', 'injured', 'growing', 'resting'];
+      openFilterPanel('筛选人物状态', values.map(function (value) {
+        return { id: value, value: value, title: statusLabels[value], subtitle: value === 'all' ? '不限制人物状态' : '仅显示' + statusLabels[value] + '角色' };
+      }), 'status');
+    }
+
+    function resetTeamFilters() {
+      teamViewState = { sort: 'default', star: 0, trait: 'all', status: 'all' };
+      showTeamCards(state.members || []);
+    }
+
+    function getUpgradeableMembers() {
+      return members.filter(function (member) {
+        return StarSystem.canUpgrade(state, member);
+      });
+    }
+
+    function upgradeAllMembers() {
+      var result = StarSystem.upgradeAll(state, members);
+      if (!result.success) return;
+      Storage.save(state);
+      closeTeamOverlay();
+      var details = result.members.map(function (entry) {
+        return entry.name + '  ' + entry.previousStar + '★ → ' + entry.star + '★' +
+          (entry.upgrades > 1 ? '（连续' + entry.upgrades + '次）' : '');
+      });
+      UI.showDialog({
+        title: '一键升星完成',
+        message: '已为' + result.memberCount + '名角色完成' + result.upgrades + '次升星，消耗' + result.spent + '枚角色碎片。\n\n' + details.join('\n'),
+        buttons: [{ text: '返回小队', callback: function () { showTeamCards(state.members || []); } }]
+      });
+    }
+
+    var oldIds = [
+      'dialog_overlay', 'dialog_btn_team_panel', 'dialog_btn_tclose', 'dialog_btn_team_upgrade_all',
+      'dialog_btn_team_sort', 'dialog_btn_team_star_filter', 'dialog_btn_team_trait_filter',
+      'dialog_btn_team_status_filter', 'dialog_btn_team_filter_reset'
+    ];
     for (var r = 0; r < oldIds.length; r++) Input.removeTouchRegion(oldIds[r]);
     Input.addTouchRegion('dialog_overlay', 0, 0, DW, Renderer.designHeight, closeTeamOverlay);
     Input.addTouchRegion('dialog_btn_tclose', closeX, closeY, closeSize, closeSize, closeTeamOverlay);
+    if (getUpgradeableMembers().length > 0) {
+      Input.addTouchRegion('dialog_btn_team_upgrade_all', upgradeButtonX, upgradeButtonY, upgradeButtonW, upgradeButtonH, upgradeAllMembers);
+    }
+    Input.addTouchRegion('dialog_btn_team_sort', filterX, filterY, filterW, filterH, openSortFilter);
+    Input.addTouchRegion('dialog_btn_team_star_filter', filterX + filterW + filterGap, filterY, filterW, filterH, openStarFilter);
+    Input.addTouchRegion('dialog_btn_team_trait_filter', filterX, filterY + filterH + 8, filterW, filterH, openTraitFilter);
+    Input.addTouchRegion('dialog_btn_team_status_filter', filterX + filterW + filterGap, filterY + filterH + 8, filterW, filterH, openStatusFilter);
+    Input.addTouchRegion('dialog_btn_team_filter_reset', panelX + panelW - 94, panelY + 201, 72, 28, resetTeamFilters);
     Input.addTouchRegion('dialog_btn_team_panel', panelX, panelY, panelW, panelH, function() {});
 
     function drawMemberCard(m, cx, cy, cw) {
       var rarBg = RARITY_BG[m.rarity] || '#555';
-      Renderer.drawRoundRect(cx, cy, cw, cardH, 7, COLORS.surfaceRaised, rarBg);
+      var canUpgrade = StarSystem.canUpgrade(state, m);
+      Renderer.drawRoundRect(cx, cy, cw, cardH, 7,
+        canUpgrade ? 'rgba(52,48,29,0.98)' : COLORS.surfaceRaised,
+        canUpgrade ? COLORS.amber : rarBg);
+      if (canUpgrade) {
+        Renderer.fillRect(cx, cy + 8, 7, cardH - 16, COLORS.amber);
+        Renderer.drawLine([{ x: cx + 12, y: cy + 4 }, { x: cx + cw - 12, y: cy + 4 }], COLORS.amber, 3);
+      }
 
       var avW = 164;
       var avH = cardH - 20;
@@ -2057,8 +2218,14 @@ function create(gameState) {
       if (hasInjury) sText += '（' + (INJURY_NAMES[m.injury] || m.injury) + '）';
       var sColor = normalizedStatus === 'idle' ? COLORS.success : (hasInjury ? COLORS.danger : COLORS.amber);
       Renderer.drawText(sText + '  体力 ' + Math.floor(m.stamina || 0) + '  士气 ' + Math.floor(m.morale || 0), ix, cy + 53, {
-        fontSize: 17, color: sColor, maxWidth: infoW
+        fontSize: 17, color: sColor, maxWidth: canUpgrade ? infoW - 106 : infoW
       });
+      if (canUpgrade) {
+        Renderer.drawRoundRect(cx + cw - 104, cy + 46, 90, 32, 5, COLORS.amber, null);
+        Renderer.drawText('可升星 ↑', cx + cw - 59, cy + 62, {
+          fontSize: 15, color: COLORS.bgDeep, align: 'center', baseline: 'middle', bold: true
+        });
+      }
 
       var es = MemberSystem.getEffectiveStats(m, state);
       var cp = MemberSystem.getCombatPower(m, state);
@@ -2107,9 +2274,11 @@ function create(gameState) {
         showStarPanel(member);
       }
     });
-    teamList.setItems(members);
+    teamList.setItems(getVisibleMembers());
 
     teamOverlayRender = function() {
+      var upgradeableCount = getUpgradeableMembers().length;
+      var visibleMembers = getVisibleMembers();
       Renderer.fillRect(0, 0, DW, Renderer.designHeight, 'rgba(0,0,0,0.74)');
       Renderer.drawRoundRect(panelX, panelY, panelW, panelH, 8, COLORS.bgDeep, COLORS.panelBorder);
       Renderer.drawText('幸存者档案', panelX + 24, panelY + 24, {
@@ -2118,9 +2287,44 @@ function create(gameState) {
       Renderer.drawText(members.length + '/' + ResidenceSystem.getCapacity(state), panelX + 228, panelY + 30, {
         fontSize: 19, color: COLORS.grayMid
       });
+      Renderer.drawRoundRect(upgradeButtonX, upgradeButtonY, upgradeButtonW, upgradeButtonH, 6,
+        upgradeableCount > 0 ? COLORS.danger : COLORS.grayDark,
+        upgradeableCount > 0 ? COLORS.amber : 'rgba(255,255,255,0.1)');
+      Renderer.drawText(upgradeableCount > 0 ? '↑ 一键升星 · ' + upgradeableCount + '人' : '暂无可升星角色',
+        upgradeButtonX + upgradeButtonW / 2, upgradeButtonY + upgradeButtonH / 2, {
+          fontSize: 17, color: upgradeableCount > 0 ? COLORS.white : COLORS.grayMid,
+          align: 'center', baseline: 'middle', bold: true, maxWidth: upgradeButtonW - 20
+        });
       Renderer.drawRoundRect(closeX, closeY, closeSize, closeSize, 6, COLORS.surfaceRaised, 'rgba(174,157,111,0.34)');
       Renderer.drawLine([{ x: closeX + 18, y: closeY + 18 }, { x: closeX + 38, y: closeY + 38 }], COLORS.grayLight, 3);
       Renderer.drawLine([{ x: closeX + 38, y: closeY + 18 }, { x: closeX + 18, y: closeY + 38 }], COLORS.grayLight, 3);
+      function drawFilterButton(x, y, icon, label, value, active) {
+        Renderer.drawRoundRect(x, y, filterW, filterH, 5,
+          active ? 'rgba(77,91,64,0.72)' : COLORS.surfaceRaised,
+          active ? COLORS.success : 'rgba(174,157,111,0.25)');
+        Renderer.drawText(icon, x + 18, y + filterH / 2, {
+          fontSize: 18, color: active ? COLORS.success : COLORS.amber, baseline: 'middle', bold: true
+        });
+        Renderer.drawText(label, x + 46, y + 8, { fontSize: 12, color: COLORS.grayMid, bold: true });
+        Renderer.drawText(value + '  ▾', x + 46, y + 27, {
+          fontSize: 16, color: COLORS.white, bold: true, maxWidth: filterW - 62
+        });
+      }
+      drawFilterButton(filterX, filterY, '⇅', '排序', sortLabels[teamViewState.sort], teamViewState.sort !== 'default');
+      drawFilterButton(filterX + filterW + filterGap, filterY, '★', '星级', teamViewState.star ? teamViewState.star + '星' : '全部星级', !!teamViewState.star);
+      drawFilterButton(filterX, filterY + filterH + 8, '◆', '特质', teamViewState.trait === 'all' ? '全部特质' : teamViewState.trait, teamViewState.trait !== 'all');
+      drawFilterButton(filterX + filterW + filterGap, filterY + filterH + 8, '●', '状态', statusLabels[teamViewState.status], teamViewState.status !== 'all');
+      Renderer.drawText('显示 ' + visibleMembers.length + ' / ' + members.length + ' 名角色', panelX + 18, panelY + 205, {
+        fontSize: 14, color: visibleMembers.length === 0 ? COLORS.danger : COLORS.grayMid, bold: true
+      });
+      Renderer.drawText('重置', panelX + panelW - 58, panelY + 205, {
+        fontSize: 14, color: COLORS.amber, align: 'center', bold: true
+      });
+      if (visibleMembers.length === 0) {
+        Renderer.drawText('没有符合当前条件的角色', DW / 2, listY + 118, {
+          fontSize: 21, color: COLORS.grayMid, align: 'center', bold: true
+        });
+      }
       teamList.render();
     };
     teamOverlayActive = true;
@@ -2137,6 +2341,12 @@ function create(gameState) {
     Input.removeTouchRegion('dialog_overlay');
     Input.removeTouchRegion('dialog_btn_team_panel');
     Input.removeTouchRegion('dialog_btn_tclose');
+    Input.removeTouchRegion('dialog_btn_team_upgrade_all');
+    Input.removeTouchRegion('dialog_btn_team_sort');
+    Input.removeTouchRegion('dialog_btn_team_star_filter');
+    Input.removeTouchRegion('dialog_btn_team_trait_filter');
+    Input.removeTouchRegion('dialog_btn_team_status_filter');
+    Input.removeTouchRegion('dialog_btn_team_filter_reset');
   }
 
   function showStarPanel(member) {

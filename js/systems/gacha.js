@@ -108,7 +108,7 @@ function doPull(gameState, minimumRarity) {
 
   var isDuplicate = false;
   for (var i = 0; i < gameState.members.length; i++) {
-    if (gameState.members[i].charId === char.id) {
+    if ((gameState.members[i].charId || gameState.members[i].id) === char.id) {
       isDuplicate = true;
       break;
     }
@@ -126,6 +126,18 @@ function doPull(gameState, minimumRarity) {
   return member;
 }
 
+function performPull(gameState, count) {
+  var results = [];
+  var hasHighRarity = false;
+  for (var i = 0; i < count; i++) {
+    var guarantee = count === 10 && i === 9 && !hasHighRarity ? 'SR' : null;
+    var result = doPull(gameState, guarantee);
+    results.push(result);
+    if (result.rarity === 'SR' || result.rarity === 'SSR') hasHighRarity = true;
+  }
+  return results;
+}
+
 var GachaSystem = {
   canPull: function (gameState, count) {
     if (!isValidPullCount(count)) return false;
@@ -140,15 +152,12 @@ var GachaSystem = {
     var cost = count === 10 ? TEN_PULL_COST : SINGLE_COST * count;
     if (!EconomySystem.spendGems(gameState, cost)) return null;
 
-    var results = [];
-    var hasHighRarity = false;
-    for (var i = 0; i < count; i++) {
-      var guarantee = count === 10 && i === 9 && !hasHighRarity ? 'SR' : null;
-      var result = doPull(gameState, guarantee);
-      results.push(result);
-      if (result.rarity === 'SR' || result.rarity === 'SSR') hasHighRarity = true;
-    }
-    return results;
+    return performPull(gameState, count);
+  },
+
+  useRewardedTenPull: function (gameState) {
+    initGachaState(gameState);
+    return performPull(gameState, 10);
   },
 
   getPoolInfo: function (gameState) {

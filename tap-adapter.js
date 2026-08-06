@@ -156,10 +156,16 @@
     this.onLoad = function (cb) { loadCbs.push(cb); };
     this.onError = function (cb) { errorCbs.push(cb); };
     this.onClose = function (cb) { closeCbs.push(cb); };
+    this.offClose = function (cb) {
+      var idx = closeCbs.indexOf(cb);
+      if (idx !== -1) closeCbs.splice(idx, 1);
+    };
+    this.destroy = function () { loadCbs = []; errorCbs = []; closeCbs = []; };
   }
 
   // --- tap namespace ---
   window.tap = {
+    __isBrowserShim: true,
     createCanvas: function () {
       if (!mainCanvas) {
         mainCanvas = createMainCanvas();

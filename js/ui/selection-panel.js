@@ -6,6 +6,7 @@ var List = require('./list');
 var state = {
   visible: false,
   title: '',
+  allItems: [],
   items: [],
   selectedIds: [],
   multiple: false,
@@ -17,6 +18,10 @@ var state = {
   notice: '',
   noticeItemId: null,
   noticeTone: 'info',
+  filterable: false,
+  filterState: null,
+  filterOptions: null,
+  activeFilterKey: null,
   onConfirm: null,
   onCancel: null,
   regionIds: [],
@@ -32,6 +37,93 @@ var CONTENT_H = 924;
 var CONTENT_X = PANEL_X + 24;
 var CONTENT_W = PANEL_W - 48;
 var CARD_GAP = 16;
+var FILTER_Y = 126;
+var FILTER_H = 62;
+var FILTER_GAP = 8;
+var FILTER_W = (CONTENT_W - FILTER_GAP * 3) / 4;
+var FILTERED_CONTENT_Y = 202;
+var FILTERED_CONTENT_H = 870;
+
+var FILTER_LABELS = {
+  sort: '排序',
+  rarity: '稀有度',
+  specialty: '专精',
+  status: '状态'
+};
+
+function getContentY() {
+  return state.filterable ? FILTERED_CONTENT_Y : CONTENT_Y;
+}
+
+function getContentH() {
+  return state.filterable ? FILTERED_CONTENT_H : CONTENT_H;
+}
+
+function addUniqueOption(options, value, label) {
+  for (var i = 0; i < options.length; i++) {
+    if (options[i].value === value) return;
+  }
+  options.push({ value: value, label: label });
+}
+
+function buildFilterOptions(items) {
+  var options = {
+    sort: [
+      { value: 'default', label: '默认顺序' },
+      { value: 'power_desc', label: '战力从高到低' },
+      { value: 'star_desc', label: '星级从高到低' }
+    ],
+    rarity: [{ value: 'all', label: '全部稀有度' }],
+    specialty: [{ value: 'all', label: '全部专精' }],
+    status: [{ value: 'all', label: '全部状态' }]
+  };
+  for (var i = 0; i < items.length; i++) {
+    var data = items[i].filterData;
+    if (!data) continue;
+    addUniqueOption(options.rarity, data.rarity || 'N', data.rarity || 'N');
+    addUniqueOption(options.specialty, data.specialty || 'none', data.specialtyLabel || data.specialty || '无专精');
+    addUniqueOption(options.status, data.status || 'idle', data.statusLabel || data.status || '空闲');
+  }
+  var rarityOrder = { N: 1, R: 2, SR: 3, SSR: 4 };
+  options.rarity = [options.rarity[0]].concat(options.rarity.slice(1).sort(function (first, second) {
+    return (rarityOrder[first.value] || 99) - (rarityOrder[second.value] || 99);
+  }));
+  options.specialty = [options.specialty[0]].concat(options.specialty.slice(1).sort(function (first, second) {
+    return first.label.localeCompare(second.label);
+  }));
+  return options;
+}
+
+function getFilterOption(key, value) {
+  var options = state.filterOptions && state.filterOptions[key] || [];
+  for (var i = 0; i < options.length; i++) {
+    if (options[i].value === value) return options[i];
+  }
+  return options[0] || { value: value, label: String(value || '') };
+}
+
+function applyFilters() {
+  if (!state.filterable) {
+    state.items = state.allItems.slice();
+    return;
+  }
+  var filters = state.filterState;
+  state.items = state.allItems.filter(function (item) {
+    var data = item.filterData || {};
+    if (filters.rarity !== 'all' && data.rarity !== filters.rarity) return false;
+    if (filters.specialty !== 'all' && data.specialty !== filters.specialty) return false;
+    if (filters.status !== 'all' && data.status !== filters.status) return false;
+    return true;
+  });
+  if (filters.sort === 'default') return;
+  var sortKey = filters.sort === 'star_desc' ? 'star' : 'power';
+  state.items.sort(function (first, second) {
+    var firstValue = first.filterData && first.filterData[sortKey] || 0;
+    var secondValue = second.filterData && second.filterData[sortKey] || 0;
+    if (firstValue !== secondValue) return secondValue - firstValue;
+    return String(first.title || '').localeCompare(String(second.title || ''));
+  });
+}
 
 function contains(values, value) {
   return values.indexOf(value) !== -1;
@@ -102,15 +194,60 @@ function registerRegions() {
       return;
     }
     var selected = [];
-    for (var i = 0; i < state.items.length; i++) {
-      if (contains(state.selectedIds, state.items[i].id)) selected.push(state.items[i]);
+    for (var i = 0; i < state.allItems.length; i++) {
+      if (contains(state.selectedIds, state.allItems[i].id)) selected.push(state.allItems[i]);
     }
     var callback = state.onConfirm;
     SelectionPanel.hide();
     if (callback) callback(selected);
   });
+  if (state.filterable) {
+    var filterKeys = ['sort', 'rarity', 'specialty', 'status'];
+    function addFilterButton(key, index) {
+      addRegion('dialog_btn_select_filter_' + key,
+        CONTENT_X + index * (FILTER_W + FILTER_GAP), FILTER_Y, FILTER_W, FILTER_H, function () {
+          state.activeFilterKey = state.activeFilterKey === key ? null : key;
+          if (state.list) state.list.destroy();
+          state.list = null;
+          registerRegions();
+          if (!state.activeFilterKey) createScrollList();
+        });
+    }
+    for (var f = 0; f < filterKeys.length; f++) addFilterButton(filterKeys[f], f);
+    if (state.activeFilterKey) {
+      var activeOptions = state.filterOptions[state.activeFilterKey] || [];
+      var popup = getFilterPopupRect(activeOptions.length);
+      function addFilterOption(option, optionIndex) {
+        addRegion('dialog_btn_select_filter_option_' + optionIndex,
+          popup.x + 8, popup.y + 48 + optionIndex * 58, popup.w - 16, 54, function () {
+            state.filterState[state.activeFilterKey] = option.value;
+            state.activeFilterKey = null;
+            applyFilters();
+            if (state.list) state.list.destroy();
+            state.list = null;
+            registerRegions();
+            createScrollList();
+          });
+      }
+      for (var o = 0; o < activeOptions.length; o++) addFilterOption(activeOptions[o], o);
+      addRegion('dialog_btn_select_filter_popup', popup.x, popup.y, popup.w, popup.h, function () {});
+      addRegion('dialog_btn_select_filter_dismiss', PANEL_X, FILTERED_CONTENT_Y, PANEL_W, FILTERED_CONTENT_H, function () {
+        state.activeFilterKey = null;
+        registerRegions();
+        createScrollList();
+      });
+    }
+  }
   // Register the panel blocker last so actionable controls receive taps first.
   addRegion('dialog_btn_select_panel', PANEL_X, PANEL_Y, PANEL_W, PANEL_H, function () {});
+}
+
+function getFilterPopupRect(optionCount) {
+  var keyIndex = ['sort', 'rarity', 'specialty', 'status'].indexOf(state.activeFilterKey);
+  var width = 360;
+  var x = CONTENT_X + Math.max(0, keyIndex) * (FILTER_W + FILTER_GAP);
+  x = Math.min(x, PANEL_X + PANEL_W - width - 18);
+  return { x: x, y: FILTERED_CONTENT_Y, w: width, h: 58 + optionCount * 58 };
 }
 
 function drawImageCover(image, x, y, w, h, radius) {
@@ -163,6 +300,53 @@ function drawButton(x, y, w, h, text, color, enabled) {
     bold: true,
     maxWidth: w - 16
   });
+}
+
+function drawFilters() {
+  var keys = ['sort', 'rarity', 'specialty', 'status'];
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var value = state.filterState[key];
+    var active = value !== (key === 'sort' ? 'default' : 'all');
+    var x = CONTENT_X + i * (FILTER_W + FILTER_GAP);
+    Renderer.drawRoundRect(x, FILTER_Y, FILTER_W, FILTER_H, 6,
+      active ? 'rgba(72,91,66,0.92)' : Renderer.COLORS.surfaceRaised,
+      state.activeFilterKey === key ? Renderer.COLORS.amber : (active ? Renderer.COLORS.success : 'rgba(174,157,111,0.28)'));
+    Renderer.drawText(FILTER_LABELS[key], x + 12, FILTER_Y + 9, {
+      fontSize: 13, color: Renderer.COLORS.grayMid, bold: true, maxWidth: FILTER_W - 24
+    });
+    Renderer.drawText(getFilterOption(key, value).label + ' ▾', x + 12, FILTER_Y + 32, {
+      fontSize: 16, color: active ? Renderer.COLORS.white : Renderer.COLORS.grayLight,
+      bold: active, maxWidth: FILTER_W - 24
+    });
+  }
+  Renderer.drawText('显示 ' + state.items.length + '/' + state.allItems.length + ' 人', CONTENT_X, FILTERED_CONTENT_Y - 5, {
+    fontSize: 13, color: state.items.length ? Renderer.COLORS.grayMid : Renderer.COLORS.danger
+  });
+}
+
+function drawFilterPopup() {
+  var options = state.filterOptions[state.activeFilterKey] || [];
+  var currentValue = state.filterState[state.activeFilterKey];
+  var popup = getFilterPopupRect(options.length);
+  Renderer.drawRoundRect(popup.x, popup.y, popup.w, popup.h, 7, 'rgba(16,21,19,0.99)', Renderer.COLORS.amber);
+  Renderer.drawText(FILTER_LABELS[state.activeFilterKey] + '筛选', popup.x + 18, popup.y + 15, {
+    fontSize: 18, color: Renderer.COLORS.white, bold: true
+  });
+  for (var i = 0; i < options.length; i++) {
+    var y = popup.y + 48 + i * 58;
+    var selected = options[i].value === currentValue;
+    Renderer.drawRoundRect(popup.x + 8, y, popup.w - 16, 54, 5,
+      selected ? 'rgba(72,91,66,0.95)' : Renderer.COLORS.surfaceRaised,
+      selected ? Renderer.COLORS.success : 'rgba(174,157,111,0.18)');
+    Renderer.drawText(options[i].label, popup.x + 24, y + 27, {
+      fontSize: 18, color: Renderer.COLORS.white, baseline: 'middle', bold: selected,
+      maxWidth: popup.w - 76
+    });
+    if (selected) Renderer.drawText('✓', popup.x + popup.w - 36, y + 27, {
+      fontSize: 20, color: Renderer.COLORS.success, align: 'center', baseline: 'middle', bold: true
+    });
+  }
 }
 
 function measureText(text, fontSize, bold) {
@@ -265,9 +449,9 @@ function createScrollList() {
   if (state.list) state.list.destroy();
   state.list = List.create({
     x: CONTENT_X,
-    y: CONTENT_Y,
+    y: getContentY(),
     w: CONTENT_W,
-    h: CONTENT_H,
+    h: getContentH(),
     itemHeight: state.cardHeight + CARD_GAP,
     renderItem: function (item, index, x, y, w) {
       drawCard(item, { x: x, y: y + 2, w: w - 10, h: state.cardHeight });
@@ -284,7 +468,14 @@ var SelectionPanel = {
     SelectionPanel.hide();
     state.visible = true;
     state.title = opts.title || '选择';
-    state.items = opts.items || [];
+    state.allItems = opts.items || [];
+    state.filterable = opts.filterable === undefined
+      ? state.allItems.some(function (item) { return !!item.filterData; })
+      : !!opts.filterable;
+    state.filterState = { sort: 'default', rarity: 'all', specialty: 'all', status: 'all' };
+    state.filterOptions = buildFilterOptions(state.allItems);
+    state.activeFilterKey = null;
+    applyFilters();
     state.selectedIds = (opts.selectedIds || []).slice();
     state.multiple = !!opts.multiple;
     state.minSelect = opts.minSelect === undefined ? 1 : opts.minSelect;
@@ -308,6 +499,7 @@ var SelectionPanel = {
     state.list = null;
     clearRegions();
     state.visible = false;
+    state.activeFilterKey = null;
   },
 
   update: function (dt) {
@@ -337,13 +529,19 @@ var SelectionPanel = {
     Renderer.drawLine([{ x: closeX + 17, y: closeY + 17 }, { x: closeX + 39, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
     Renderer.drawLine([{ x: closeX + 39, y: closeY + 17 }, { x: closeX + 17, y: closeY + 39 }], Renderer.COLORS.grayLight, 3);
 
+    if (state.filterable) {
+      drawFilters();
+    }
+
     if (state.items.length === 0) {
       Renderer.drawText('没有符合条件的选项', Renderer.designWidth / 2, 560, {
         fontSize: 24, color: Renderer.COLORS.grayMid, align: 'center'
       });
-    } else {
+    } else if (state.list) {
       state.list.render();
     }
+
+    if (state.activeFilterKey) drawFilterPopup();
 
     if (state.notice) {
       var noticeDanger = state.noticeTone === 'danger';

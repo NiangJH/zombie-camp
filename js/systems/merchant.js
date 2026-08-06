@@ -98,6 +98,7 @@ var MerchantSystem = {
 
   dismiss: function (gameState) {
     gameState.merchantAvailable = false;
+    gameState.merchantShop = [];
   }
 };
 
